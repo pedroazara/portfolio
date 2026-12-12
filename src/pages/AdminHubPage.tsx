@@ -21,6 +21,7 @@ import {
   History,
   Sunrise,
   Loader2,
+  GraduationCap,
 } from "lucide-react";
 import TasksBoard from "../components/TasksBoard";
 import LinkVault from "../components/LinkVault";
@@ -33,6 +34,7 @@ import ProjectsPanel from "../components/admin/ProjectsPanel";
 import WorkspaceProjectsOverview from "../components/admin/WorkspaceProjectsOverview";
 import EditLogPanel from "../components/admin/EditLogPanel";
 import DailyUpdatesPanel from "../components/admin/DailyUpdatesPanel";
+import StudyPanel from "../components/admin/StudyPanel";
 import type { PortfolioAdminPanelProps } from "../components/admin/PortfolioAdminPanel";
 import { AdminHubTab, ADMIN_HUB_TABS } from "../lib/adminHubTabs";
 import { createTask, createLink } from "../lib/adminToolsService";
@@ -66,6 +68,11 @@ const TAB_META: Record<
     label: "Projetos",
     description: "Objetivos, próximas ações e materiais reunidos por projeto.",
     icon: FolderKanban,
+  },
+  estudos: {
+    label: "Estudos",
+    description: "Plano de estudo do estágio: horas por tema, checklist e sessões.",
+    icon: GraduationCap,
   },
   tarefas: {
     label: "Tarefas",
@@ -454,6 +461,7 @@ export default function AdminHubPage({
                     }}
                   />
                 )}
+                {tab === "estudos" && <StudyPanel />}
                 {tab === "tarefas" && <TasksBoard requestedId={requestedId} />}
                 {tab === "links" && <LinkVault requestedId={requestedId} />}
                 {tab === "meu-espaco" && <DailyUpdatesPanel />}

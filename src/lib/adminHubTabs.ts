@@ -10,6 +10,7 @@ export type AdminHubTab =
   | "meu-espaco"
   | "visao-geral"
   | "projetos"
+  | "estudos"
   | "tarefas"
   | "links"
   | "rascunhos"
@@ -20,6 +21,7 @@ export const ADMIN_HUB_TABS: AdminHubTab[] = [
   "meu-espaco",
   "visao-geral",
   "projetos",
+  "estudos",
   "tarefas",
   "links",
   "rascunhos",
