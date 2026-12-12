@@ -1315,6 +1315,7 @@
   color: var(--ws-muted);
 }
 .ws-capture-form input,
+.ws-capture-form select,
 .ws-capture-form textarea {
   display: block;
   width: 100%;
@@ -1329,6 +1330,9 @@
 .ws-capture-form input::placeholder,
 .ws-capture-form textarea::placeholder {
   color: var(--ws-muted);
+}
+.ws-capture-form .ws-capture-types + input {
+  margin-top: -12px;
 }
 .ws-form-footer {
   display: flex;
