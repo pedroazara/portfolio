@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LumeN · Refratômetro de Brewster</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="icone-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icone-192.png">
+  <link rel="stylesheet" href="lumen.css">
+  <link rel="stylesheet" href="tutorial.css">
+  <link rel="stylesheet" href="demo.css">
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem('lumen-tema') || 'light'; } catch (e) {}</script>
+</head>
+<body>
+
+<!-- ícones -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.2v9.6L12.5 8z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-dot" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><rect x="4" y="3.5" width="3" height="9" rx=".8" fill="currentColor" stroke="none"/><rect x="9" y="3.5" width="3" height="9" rx=".8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.3v3.2H9.8"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16"><path d="M2.5 5h5M11.5 5h2M2.5 11h2M8.5 11h5"/><circle cx="9.5" cy="5" r="1.8"/><circle cx="6.5" cy="11" r="1.8"/></symbol>
+    <symbol id="i-target" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.2"/><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7.2L8 10.7l3.5-3.5M3 13.5h10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3M2.5 6.5h6.8a3.6 3.6 0 0 1 0 7.2H6.5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.6 9h5.8l.6-9"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.2 9.6A5.6 5.6 0 1 1 6.4 2.8a4.5 4.5 0 0 0 6.8 6.8z"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.2 6.4a1.9 1.9 0 1 1 2.7 1.7c-.6.3-.9.7-.9 1.4"/><circle cx="8" cy="11.6" r=".7" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 8L8 3l5.5 5M4 7v6h8V7"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 16 16"><rect x="3.5" y="7.5" width="9" height="6" rx="1.2"/><path d="M5.5 7.5V5a2.5 2.5 0 0 1 4.8-1"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3.5" y="7.5" width="9" height="6" rx="1.2"/><path d="M5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2.5l6 10.5H2z"/><path d="M8 6.5v3"/><circle cx="8" cy="11.3" r=".6" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 16 16"><path d="M6 2v3M10 2v3M4.5 5h7v2.5a3.5 3.5 0 0 1-7 0zM8 11v3"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="icon-btn demo-voltar" href="/projetos/lumen" title="Voltar ao projeto" aria-label="Voltar ao projeto"><svg class="ic"><use href="#i-arrow"/></svg></a>
+  <div class="brand" aria-label="LumeN">
+    <svg class="brand-mark" viewBox="0 30 360 330" aria-hidden="true">
+      <path d="M93.9,93.9 A150,150 0 1 1 70.1,275" fill="none" class="lg-s" stroke-width="18"/>
+      <path d="M8,244 H178 L315,104" fill="none" stroke="#F5B300" stroke-width="11"/>
+      <rect x="291.9" y="80.6" width="46" height="46" class="lg-f" transform="rotate(-40 314.9 103.6)"/>
+      <rect x="150.3" y="243.1" width="64" height="22" class="lg-f" transform="rotate(-22.8 182.3 254.1)"/>
+    </svg>
+    <svg class="brand-word" viewBox="0 0 496 110" aria-hidden="true">
+      <g class="lg-f"><rect x="0" y="0" width="20" height="110"/><rect x="0" y="90" width="78" height="20"/><rect x="148" y="60" width="20" height="50"/><rect x="408" y="0" width="20" height="110"/><rect x="476" y="0" width="20" height="110"/><polygon points="408,0 434,0 496,110 470,110"/></g>
+      <g fill="none" class="lg-s" stroke-width="20"><path d="M102,32 V72 A28,28 0 0 0 158,72 V32"/><path d="M192,32 V110 M192,67 A25,25 0 0 1 242,67 V110 M242,67 A25,25 0 0 1 292,67 V110"/><path d="M383.0,63.5 A29,29 0 1 0 377.2,89.6"/></g>
+      <rect x="349" y="64" width="59" height="14" fill="#F5B300"/>
+    </svg>
+    <span class="brand-sub">Refratômetro de Brewster</span>
+    <span class="tag">Simulação</span>
+  </div>
+  <div class="appbar-right">
+    <button id="pause" class="live-mini" type="button" title="Leitura ao vivo do detector. Clique para pausar.">
+      <svg id="spark" class="spark" viewBox="0 0 400 110" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <span id="live" class="live-value stale">—</span>
+    </button>
+    <button id="stop-all" class="btn btn-danger" type="button" title="Para o motor e a varredura na hora (Esc)" hidden><svg class="ic"><use href="#i-stop"/></svg>Parar</button>
+    <button id="theme" class="icon-btn" type="button" title="Tema claro ou escuro" aria-label="Alternar tema"><svg class="ic"><use href="#i-moon"/></svg></button>
+    <button id="help" class="icon-btn" type="button" title="Como medir" aria-label="Ajuda"><svg class="ic"><use href="#i-help"/></svg></button>
+  </div>
+</header>
+
+<div class="content">
+
+  <main class="painel">
+
+    <!-- ============ 1 e 2 · preparar ============ -->
+    <div class="col" id="col-prep">
+      <section class="card passo" id="card-con">
+        <header class="card-top">
+          <span class="step-title"><b>Conectar</b></span>
+        </header>
+        <div class="card-body">
+          <div class="con-linha" id="card-meter">
+            <i class="ponto run" id="dot-meter"></i>
+            <span class="con-nome"><b>Detector</b><small id="sum-meter">procurando…</small></span>
+            <button id="meter-open" class="btn btn-icon" type="button" title="Ajustes do detector" aria-label="Ajustes do detector"><svg class="ic"><use href="#i-gear"/></svg></button>
+          </div>
+          <div id="conn-msg"></div>
+          <div class="con-linha" id="card-motor">
+            <i class="ponto" id="dot-motor"></i>
+            <span class="con-nome"><b>Motor</b><small id="sum-motor">desconectado</small></span>
+            <button id="m-cfg-open" class="btn btn-icon" type="button" title="Configurações" aria-label="Configurações do motor e do desenho"><svg class="ic"><use href="#i-gear"/></svg></button>
+          </div>
+          <div class="row row-porta">
+            <select id="m-port" aria-label="Porta do Arduino"><option value="">Procurando portas…</option></select>
+            <button id="m-refresh" class="btn btn-icon" type="button" title="Atualizar a lista de portas" aria-label="Atualizar a lista de portas"><svg class="ic"><use href="#i-refresh"/></svg></button>
+            <button id="m-connect" class="btn btn-primary" type="button"><span>Conectar</span></button>
+          </div>
+          <p class="hint" id="m-tip">Deixe a amostra em <b>0°</b> antes de conectar.</p>
+          <div id="m-msg"></div>
+        </div>
+      </section>
+
+      <section class="card passo" id="card-pos" data-locked="true">
+        <header class="card-top">
+          <span class="step-title"><b>Posicionar</b></span>
+          <span class="tag warn" id="m-ref" hidden>defina o zero</span>
+        </header>
+        <div class="card-body">
+          <!-- o aparelho, na posição atual: rolar o mouse mostra de cima, com a escala da amostra -->
+          <div class="palco" id="palco">
+            <div class="pos-read">
+              <span>Amostra · θ</span>
+              <strong id="m-theta">—</strong>
+              <small>2θ = <b id="m-2theta">—</b></small>
+            </div>
+            <div class="palco-2d" id="palco-2d" hidden>
+          <svg id="dial" class="dial off" viewBox="0 0 220 150" role="img" aria-label="Esquema: laser, amostra e detector">
+            <path id="dial-track" class="d-track" d=""/>
+            <g id="dial-ticks"></g>
+            <line id="dial-normal" class="d-normal" x1="110" y1="118" x2="110" y2="118"/>
+            <line class="d-beam" x1="8" y1="118" x2="110" y2="118"/>
+            <line id="dial-out" class="d-beam" x1="110" y1="118" x2="110" y2="118"/>
+            <rect class="d-solid" x="2" y="112" width="12" height="12" rx="2"/>
+            <rect id="dial-sample" class="d-solid" x="92" y="115" width="36" height="6" rx="1"/>
+            <rect id="dial-det" class="d-solid" x="-7" y="-7" width="14" height="14" rx="2"/>
+          </svg>
+            </div>
+          </div>
+          <div class="jog" role="group" aria-label="Ajuste fino do ângulo">
+            <button class="btn" data-jog="-1" type="button">−1°</button>
+            <button class="btn" data-jog="-0.1" type="button">−0,1°</button>
+            <button class="btn" data-jog="0.1" type="button">+0,1°</button>
+            <button class="btn" data-jog="1" type="button">+1°</button>
+          </div>
+          <div class="row">
+            <div class="unit"><input id="m-goto" type="number" step="0.1" min="-5" max="85" value="45" inputmode="decimal" aria-label="Ângulo de destino"><span>°</span></div>
+            <button id="m-go" class="btn" type="button" title="Leva a amostra ao ângulo digitado">Ir para θ</button>
+            <button id="m-back" class="btn" type="button" title="Volta a amostra ao 0°">Voltar ao 0°</button>
+          </div>
+          <details class="sub" id="zero-box">
+            <summary>Definir o zero</summary>
+            <div class="row row-zero">
+              <span class="inline-label">A amostra está em</span>
+              <div class="unit"><input id="m-zero-deg" type="number" step="0.1" value="0" aria-label="Ângulo real da amostra agora" inputmode="decimal"><span>°</span></div>
+              <button id="m-zero" class="btn btn-primary" type="button">Definir</button>
+            </div>
+            <div class="row">
+              <button id="m-release" class="btn" type="button" title="Solta o motor para girar a amostra à mão. A referência é perdida e precisa ser definida de novo."><svg class="ic"><use href="#i-unlock"/></svg><span>Soltar motor</span></button>
+              <button id="m-home" class="btn" type="button" title="Procura o fim de curso"><svg class="ic"><use href="#i-home"/></svg>Fim de curso</button>
+            </div>
+          </details>
+          <button id="m-stop" type="button" hidden>Parar motor</button>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ============ 3 · medir ============ -->
+    <div class="col" id="col-med">
+      <section class="card passo" id="card-measure">
+        <header class="card-top">
+          <span class="step-title"><b>Medir</b></span>
+        </header>
+        <div class="card-body">
+          <div class="seg" role="tablist" aria-label="Modo de medição">
+            <button role="tab" type="button" data-tab="scan" aria-selected="true" title="O motor percorre a faixa de ângulos e mede sozinho">Varredura</button>
+            <button role="tab" type="button" data-tab="manual" aria-selected="false" title="Você posiciona a amostra e registra cada ponto">Ponto a ponto</button>
+          </div>
+
+          <div id="tab-scan" role="tabpanel">
+            <div class="grid-2">
+              <div class="field"><label for="s-start">Início</label><div class="unit"><input id="s-start" type="number" step="0.1" value="10" inputmode="decimal"><span>°</span></div></div>
+              <div class="field"><label for="s-end">Fim</label><div class="unit"><input id="s-end" type="number" step="0.1" value="85" inputmode="decimal"><span>°</span></div></div>
+            </div>
+            <div class="field">
+              <label for="s-step">Passo</label>
+              <div class="row">
+                <div class="unit unit-sm"><input id="s-step" type="number" step="0.05" min="0.01" value="1" inputmode="decimal"><span>°</span></div>
+                <div class="chips">
+                  <button class="chip" data-s="2" type="button" title="Exploração: achar onde está o mínimo">2°</button>
+                  <button class="chip" data-s="0.5" type="button" title="Normal">0,5°</button>
+                  <button class="chip" data-s="0.1" type="button" title="Fina: em torno do mínimo">0,1°</button>
+                </div>
+              </div>
+            </div>
+            <details class="sub">
+              <summary>Mais opções</summary>
+              <div class="grid-2">
+                <div class="field"><label for="s-settle" title="Espera depois de cada movimento">Assentamento</label><div class="unit"><input id="s-settle" type="number" step="50" min="0" value="300" inputmode="numeric"><span>ms</span></div></div>
+                <div class="field"><label for="s-n" title="Cada ponto é a média dessas leituras">Leituras por ponto</label><input id="s-n" type="number" min="1" max="500" value="20" inputmode="numeric"></div>
+              </div>
+            </details>
+            <button id="s-run" class="btn btn-primary btn-lg btn-block" type="button"><svg class="ic"><use href="#i-play"/></svg><span>Iniciar varredura</span></button>
+            <div class="scan-linha"><p id="s-est" class="est"></p><div class="progress" id="s-progress"><div id="s-bar"></div></div></div>
+            <button id="s-refine" class="btn btn-block" type="button" title="Faixa de ±5° em torno do θB, com passo 4 vezes menor" hidden><svg class="ic"><use href="#i-target"/></svg>Refinar em torno do mínimo</button>
+          </div>
+
+          <div id="tab-manual" role="tabpanel" hidden>
+            <div class="grid-2">
+              <div class="field"><label for="angle">Ângulo atual</label><div class="unit"><input id="angle" type="number" step="0.1" min="0" max="90" value="45" inputmode="decimal"><span>°</span></div></div>
+              <div class="field"><label for="advance" id="adv-label">Avançar depois</label><div class="unit"><input id="advance" type="number" step="0.1" min="0" max="10" value="1" inputmode="decimal"><span>°</span></div></div>
+            </div>
+            <div class="field"><label for="navg">Leituras por ponto</label><input id="navg" type="number" min="1" max="500" step="1" value="20" inputmode="numeric"></div>
+            <button id="record" class="btn btn-primary btn-lg btn-block" type="button"><svg class="ic"><use href="#i-dot"/></svg><span>Registrar ponto</span></button>
+            <p id="form-error" class="err-text" role="alert"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="card data-card" id="card-data">
+        <header class="card-head">
+          <h2>Pontos medidos <span id="pt-count" class="count">0</span></h2>
+          <div class="actions">
+            <button id="undo" class="btn btn-sm btn-icon" type="button" title="Desfazer o último ponto" aria-label="Desfazer o último ponto"><svg class="ic"><use href="#i-undo"/></svg></button>
+            <button id="clear" class="btn btn-sm btn-icon" type="button" title="Limpar todos os pontos" aria-label="Limpar todos os pontos"><svg class="ic"><use href="#i-trash"/></svg></button>
+            <button id="csv" class="btn btn-sm btn-primary" type="button" title="Salva todos os pontos num arquivo CSV"><svg class="ic"><use href="#i-down"/></svg>CSV</button>
+          </div>
+        </header>
+        <div class="table-wrap">
+          <table class="pts">
+            <thead><tr><th>#</th><th>Ângulo</th><th>Potência</th><th>Desvio</th><th>Leituras</th><th>Origem</th><th></th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+          <div id="empty-table" class="empty-row">Sem pontos</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ============ resultado ============ -->
+    <div class="col-res">
+      <section class="kpis" id="kpis">
+        <div class="card kpi">
+          <div class="kicker">Ângulo de Brewster</div>
+          <strong id="theta-result">—</strong>
+          <small id="theta-note" hidden></small>
+        </div>
+        <div class="card kpi kpi-accent">
+          <div class="kicker">Índice de refração</div>
+          <strong id="n-result">—</strong>
+        </div>
+        <div class="card kpi">
+          <div class="kicker">Erro do ajuste</div>
+          <strong id="rmse-result">—</strong>
+        </div>
+      </section>
+      <section class="card chart-card" id="card-chart">
+        <header class="card-head">
+          <h2>Potência refletida × ângulo de incidência</h2>
+          <div class="legend">
+            <span><i class="lg-pt"></i>Medidas</span>
+            <span><i class="lg-fit"></i>Ajuste de Fresnel</span>
+          </div>
+        </header>
+        <div class="chart-wrap" id="chart-wrap">
+          <svg id="chart" role="img" aria-label="Potência em função do ângulo"></svg>
+          <div id="chart-tip" class="chart-tip" hidden></div>
+          <button id="chart-reset" class="chart-reset" type="button" hidden >Ver tudo</button>
+          <div id="empty-chart" class="empty">
+            <svg viewBox="0 0 120 60" aria-hidden="true"><path d="M6 14 C 40 40, 52 54, 66 54 S 96 38, 114 6" fill="none"/><circle cx="66" cy="54" r="4"/></svg>
+            <strong>Sem medidas</strong>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<!-- ajustes do detector -->
+<dialog id="dlg-meter" class="dlg">
+  <form method="dialog" class="dlg-head"><h2>Detector PM16</h2><button class="icon-btn" aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button></form>
+  <div class="dlg-body">
+    <div class="field">
+      <label for="wl">Comprimento de onda do laser <span id="wl-range" class="muted"></span></label>
+      <div class="row">
+        <div class="unit"><input id="wl" type="number" step="0.1" min="100" max="20000" value="632.8" inputmode="decimal"><span>nm</span></div>
+        <button id="wl-btn" class="btn" type="button">Aplicar</button>
+      </div>
+      <p class="hint">Converte o sinal do fotodiodo em potência. Não muda o θ<sub>B</sub> medido.</p>
+      <p id="wl-err" class="err-text" role="alert"></p>
+    </div>
+    <dl class="kv">
+      <dt>Modelo</dt><dd id="d-model">—</dd>
+      <dt>Série</dt><dd id="d-serial">—</dd>
+      <dt>Sensor</dt><dd id="d-sensor">—</dd>
+      <dt>Driver</dt><dd id="d-driver">—</dd>
+    </dl>
+    <button id="reconnect" class="btn btn-block" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Reconectar detector</button>
+  </div>
+  <div class="dlg-foot"><form method="dialog"><button class="btn btn-primary">Fechar</button></form></div>
+</dialog>
+
+<!-- =================== diálogos =================== -->
+<dialog id="dlg-cfg" class="dlg dlg-wide">
+  <form method="dialog" class="dlg-head"><h2>Configurações</h2><button class="icon-btn" aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button></form>
+  <div class="dlg-body">
+    <h3>Desenho e ângulo inicial</h3>
+    <div class="opc-grid">
+      <label>O 0° aponta para<select id="v-zero"><option value="baixo">baixo</option><option value="esquerda">a esquerda</option><option value="cima">cima</option><option value="direita">a direita</option><option value="outro" hidden disabled>escala girada</option></select></label>
+      <label>Os ângulos crescem<select id="v-sent"><option value="h">para a esquerda</option><option value="a">para a direita</option></select></label>
+      <label title="Onde a amostra está ao conectar o motor e para onde ela volta">Ângulo inicial (°)<input id="v-ini" type="number" min="0" max="90" step="1" value="0" inputmode="decimal"></label>
+    </div>
+    <p class="hint">Vista de cima, com o motor para cima.</p>
+    <div id="cfg-msg"></div>
+    <h3>Pulsos por grau</h3>
+    <div class="calc">
+      <div class="calc-row">
+        <select id="c-ppr" aria-label="Micropasso do driver" title="Pulsos por volta: chaves DIP do TB6600"><option value="200">200 pulsos/volta</option><option value="400">400</option><option value="800">800</option><option value="1600">1600</option><option value="3200" selected>3200 pulsos/volta</option><option value="6400">6400</option></select>
+        <span>×</span>
+        <input id="c-ratio" type="number" step="0.0001" min="0.01" value="3.1111" title="Redução: voltas do motor por volta da amostra (112/36)" aria-label="Redução">
+        <span>÷ 360 =</span>
+        <b id="c-out">27,654</b>
+        <button id="c-use" class="btn btn-sm" type="button">Usar</button>
+      </div>
+    </div>
+    <h3>Motor</h3>
+    <div class="cfg-grid">
+      <label>Pulsos por grau<input id="k-spd" type="number" step="0.0001"></label>
+      <label>Velocidade máxima (°/s)<input id="k-vmax" type="number" step="0.1"></label>
+      <label>Aceleração (°/s²)<input id="k-acc" type="number" step="0.1"></label>
+      <label>Folga das correias (°)<input id="k-bl" type="number" step="0.05"></label>
+      <label>θ mínimo (°)<input id="k-min" type="number" step="0.5"></label>
+      <label>θ máximo (°)<input id="k-max" type="number" step="0.5"></label>
+      <label>Inverter sentido<select id="k-inv"><option value="0">não</option><option value="1">sim</option></select></label>
+      <label>Fim de curso<select id="k-home"><option value="0">não instalado</option><option value="1">instalado</option></select></label>
+      <label>θ no fim de curso (°)<input id="k-hang" type="number" step="0.1"></label>
+      <label>Sentido do fim de curso<select id="k-hdir"><option value="-1">ângulo diminuindo</option><option value="1">ângulo aumentando</option></select></label>
+      <label>Velocidade da busca (°/s)<input id="k-hspd" type="number" step="0.1"></label>
+    </div>
+    <h3>Calibração</h3>
+    <div class="calc-row">
+      <span>pedido</span><input id="cal-cmd" type="number" step="0.1" value="30" aria-label="Ângulo pedido" title="Ângulo pedido ao motor">
+      <span>medido</span><input id="cal-real" type="number" step="0.1" value="30" aria-label="Ângulo real" title="Giro real da amostra">
+      <button id="cal-apply" class="btn btn-sm" type="button">Corrigir pulsos por grau</button>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <form method="dialog"><button class="btn">Fechar</button></form>
+    <button id="k-save" class="btn btn-primary" type="button">Salvar no Arduino</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-help" class="dlg">
+  <form method="dialog" class="dlg-head"><h2>Como medir</h2><button class="icon-btn" aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button></form>
+  <div class="dlg-body">
+    <ol class="howto">
+      <li>Ligue o laser em polarização p.</li>
+      <li>Deixe a amostra no ângulo inicial e conecte o motor.</li>
+      <li>Escolha início, fim e passo e inicie a varredura.</li>
+      <li>Refine em torno do mínimo e exporte o CSV.</li>
+      <li>Volte ao ângulo inicial antes de desconectar.</li>
+    </ol>
+    <h3>Gestos e atalhos</h3>
+    <dl class="keys">
+      <dt>Rolar sobre o desenho</dt><dd>Vista de cima, com a escala.</dd>
+      <dt>Clique na escala</dt><dd>Leva a amostra ao ângulo.</dd>
+      <dt>Arrastar a escala</dt><dd>Gira o goniômetro no desenho.</dd>
+      <dt>Bolinha âmbar</dt><dd>Ângulo inicial: clique para voltar, arraste para mudar.</dd>
+      <dt>Rolar sobre o gráfico</dt><dd>Zoom. Dois cliques mostram tudo.</dd>
+      <dt>Clique na potência</dt><dd>Pausa a leitura ao vivo.</dd>
+      <dt>Sem motor</dt><dd>Use Ponto a ponto e digite o ângulo.</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Para o motor e a varredura.</dd>
+      <dt><kbd>Enter</kbd></dt><dd>Registra o ponto, em Ponto a ponto.</dd>
+    </dl>
+  </div>
+  <div class="dlg-foot"><button id="tut-abrir" class="btn" type="button">Ver o tutorial</button><form method="dialog"><button class="btn btn-primary">Fechar</button></form></div>
+</dialog>
+
+<dialog id="dlg-disc" class="dlg">
+  <div class="dlg-head"><h2 id="disc-titulo">Voltar ao 0° antes de desconectar?</h2></div>
+  <div class="dlg-body">
+    <p>A amostra está em <b id="disc-pos">—</b>.</p>
+  </div>
+  <div class="dlg-foot">
+    <button id="disc-cancel" class="btn" type="button">Cancelar</button>
+    <button id="disc-anyway" class="btn" type="button">Desconectar assim mesmo</button>
+    <button id="disc-back" class="btn btn-primary" type="button">Voltar ao 0° e desconectar</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-clear" class="dlg">
+  <div class="dlg-head"><h2>Apagar todos os pontos?</h2></div>
+  <div class="dlg-body"><p><b id="clear-n">0</b> pontos serão apagados.</p></div>
+  <div class="dlg-foot">
+    <button id="clear-cancel" class="btn" type="button">Cancelar</button>
+    <button id="clear-csv" class="btn" type="button">Exportar CSV</button>
+    <button id="clear-ok" class="btn btn-danger" type="button">Apagar tudo</button>
+  </div>
+</dialog>
+
+<script src="simulador.js"></script>
+<script src="vista3d.js"></script>
+<script src="app.js"></script>
+<script src="tutorial.js"></script>
+</body>
+</html>

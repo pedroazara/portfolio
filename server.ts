@@ -19,6 +19,8 @@ app.get("/api/google-agenda-callback", googleAgendaCallback);
 app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
+    // O Vite não serve o index.html das pastas de public/: sem isto, a demo cairia no app React.
+    app.use("/demos", express.static(path.join(process.cwd(), "public/demos")));
     const vite = await createViteServer({ server: { middlewareMode: true, hmr: process.env.DISABLE_HMR === "true" ? false : { port: 24678 } }, appType: "spa" });
     app.use(vite.middlewares);
   } else {

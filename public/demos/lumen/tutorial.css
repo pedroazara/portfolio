@@ -1,0 +1,200 @@
+/* LumeN · tutorial de primeiro uso.
+   Um véu escurece a tela e deixa um recorte sobre a parte da vez; o cartão ao lado
+   traz um desenho animado, o que fazer e as tarefas, que se marcam sozinhas. */
+
+.tut { position: fixed; inset: 0; z-index: 40; pointer-events: none; opacity: 0; transition: opacity .25s; }
+.tut.on { opacity: 1; }
+.tut[hidden] { display: none; }
+/* a barra de cima fica fora do véu: o botão Parar continua à mão */
+body.tut-on .appbar { position: relative; z-index: 45; }
+
+.tut-veu { position: absolute; inset: 0; pointer-events: auto; background: rgba(9, 17, 33, .56); transition: clip-path .45s cubic-bezier(.3, .7, .2, 1); }
+:root[data-theme="dark"] .tut-veu { background: rgba(2, 5, 12, .66); }
+.tut-foco {
+  position: absolute; border-radius: 14px; pointer-events: none;
+  transition: left .45s cubic-bezier(.3, .7, .2, 1), top .45s cubic-bezier(.3, .7, .2, 1), width .45s cubic-bezier(.3, .7, .2, 1), height .45s cubic-bezier(.3, .7, .2, 1);
+}
+.tut-foco::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 16px; border: 2px solid var(--amber);
+  animation: tut-anel 1.8s ease-out infinite;
+}
+.tut.centro .tut-foco::after { display: none; }
+@keyframes tut-anel {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--amber) 60%, transparent); }
+  100% { box-shadow: 0 0 0 12px transparent; }
+}
+
+.tut-card {
+  position: absolute; left: 0; top: 0; width: 376px; max-width: calc(100vw - 20px); max-height: calc(100vh - 20px);
+  overflow: hidden auto; scrollbar-width: thin;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-pop);
+  pointer-events: auto; transition: transform .45s cubic-bezier(.3, .7, .2, 1);
+}
+.tut.centro .tut-card { width: 468px; }
+.tut.inicio .tut-card, .tut.inicio .tut-foco, .tut.inicio .tut-veu { transition: none; }
+.tut-conteudo { transition: opacity .16s; }
+.tut-card.troca .tut-conteudo { opacity: 0; }
+
+.tut-arte { background: var(--surface-2); border-bottom: 1px solid var(--line); aspect-ratio: 360 / 170; overflow: hidden; }
+.tut-sair {
+  position: absolute; right: 8px; top: 8px; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px;
+  border: 0; border-radius: 8px; background: color-mix(in srgb, var(--surface) 75%, transparent); color: var(--ink-2); cursor: pointer;
+}
+.tut-sair:hover { background: var(--surface); color: var(--ink); }
+
+.tut-corpo { display: flex; flex-direction: column; gap: 9px; padding: 14px 18px 16px; }
+.tut-n { min-height: 13px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.tut-corpo h2 { font-size: 17.5px; font-weight: 650; line-height: 1.25; }
+.tut-corpo p { font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.tut-corpo p b { color: var(--ink); font-weight: 650; }
+.tut-corpo .tut-dica { font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
+.tut-dica:empty, .tut-tarefas:empty { display: none; }
+
+.tut-tarefas { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 2px 0; }
+.tut-t {
+  display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; text-align: left;
+  font: 600 13.5px var(--font); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+  transition: background .25s, border-color .25s, color .25s;
+}
+button.tut-t { cursor: pointer; }
+button.tut-t:hover { border-color: var(--ink-3); }
+.tut-t i {
+  flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%;
+  border: 1.6px solid var(--line-2); transition: background .25s, border-color .25s;
+}
+.tut-t i svg {
+  width: 10px; height: 10px; fill: none; stroke: var(--surface); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset .3s .08s;
+}
+.tut-t.vez i { border-color: var(--brand); animation: pulse 1.2s ease-in-out infinite; }
+.tut-t.feita { background: var(--brand-soft); border-color: transparent; color: var(--ink-2); }
+.tut-t.feita i { background: var(--brand); border-color: var(--brand); animation: tut-pop .35s; }
+.tut-t.feita i svg { stroke-dashoffset: 0; }
+.tut-t small { margin-left: auto; font-size: 11.5px; font-weight: 500; color: var(--ink-3); white-space: nowrap; }
+@keyframes tut-pop { 40% { transform: scale(1.4); } }
+
+.tut-pe { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+.tut-pontos { display: flex; align-items: center; gap: 5px; margin-right: auto; }
+.tut-pontos i { width: 6px; height: 6px; border-radius: 3px; background: var(--line-2); transition: background .25s, width .25s; }
+.tut-pontos i.ja { background: color-mix(in srgb, var(--brand) 50%, var(--line-2)); }
+.tut-pontos i.on { width: 18px; background: var(--brand); }
+.tut-pe .btn { height: 34px; }
+.tut-indo { position: relative; overflow: hidden; }
+.tut-indo::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: var(--amber); animation: tut-indo var(--t, 1.5s) linear forwards; }
+@keyframes tut-indo { to { width: 100%; } }
+
+/* ---------- os desenhos animados ---------- */
+.tut-arte svg { display: block; width: 100%; height: 100%; }
+.tut-arte .an { animation-duration: var(--d, 8s); animation-timing-function: linear; animation-iteration-count: infinite; }
+.tut-arte .vai { animation-direction: alternate; }
+.tut-arte .su { animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
+.tut-arte text { font: 600 10px var(--font); fill: var(--ink-2); }
+.tut-arte .t3 { font-weight: 500; fill: var(--ink-3); }
+.tut-arte .tl { font-size: 8.5px; font-weight: 600; fill: var(--ink-3); }
+.tut-arte .tt { font-size: 11px; font-weight: 650; fill: var(--ink); }
+.tut-arte .tw { fill: #fff; }
+.tut-arte .tg { font-size: 18px; font-weight: 650; fill: var(--ink); }
+.tut-arte .ta { font-weight: 700; fill: var(--amber-ink); }
+.tut-arte .l { fill: none; stroke: var(--ink-2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tut-arte .fino { stroke: var(--ink-3); stroke-width: 1.1; }
+.tut-arte .l2 { fill: none; stroke: var(--line-2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.tut-arte .tr { fill: none; stroke: var(--line-2); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.tut-arte .s { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.6; stroke-linejoin: round; }
+.tut-arte .cx { fill: var(--surface); stroke: var(--line-2); stroke-width: 1.2; }
+.tut-arte .cxb { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+.tut-arte .disco { fill: var(--surface); stroke: var(--line-2); stroke-width: 1.5; }
+.tut-arte .linha { fill: var(--line); }
+.tut-arte .az { fill: var(--brand); }
+.tut-arte .bp { fill: var(--primary); }
+.tut-arte .am { fill: var(--amber); stroke: var(--surface); stroke-width: 1.5; }
+.tut-arte .pt { fill: var(--amber); stroke: var(--amber-line); stroke-width: 1; }
+.tut-arte .feixe { fill: none; stroke: #E5484D; stroke-width: 2.2; stroke-linecap: round; }
+.tut-arte .ag { fill: none; stroke: var(--brand); stroke-width: 2.6; stroke-linecap: round; }
+.tut-arte .curva { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tut-arte .curva.leve { stroke: var(--line-2); stroke-width: 1.6; }
+.tut-arte .tb { fill: none; stroke: var(--amber-line); stroke-width: 1.4; stroke-dasharray: 3 3; }
+.tut-arte .traco { fill: none; stroke: var(--brand); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+.tut-arte .raio { fill: none; stroke: var(--amber); stroke-width: 2.4; stroke-linecap: round; }
+.tut-arte .onda { fill: var(--brand); opacity: 0; }
+.tut-arte .onda.a { fill: var(--amber); }
+.tut-arte .cur path { fill: #fff; stroke: #0D1B34; stroke-width: 1.2; stroke-linejoin: round; }
+.tut-arte .tampa { fill: var(--amber); }
+
+@keyframes tut-ciclo { 0% { opacity: 0; } 4%, 95% { opacity: 1; } 100% { opacity: 0; } }
+
+/* A · o que o LumeN mede (as curvas do ponto e do feixe refletido são geradas em tutorial.js) */
+@keyframes tA-amostra { from { transform: rotate(30deg); } to { transform: rotate(75deg); } }
+@keyframes tA-braco { from { transform: rotate(60deg); } to { transform: rotate(150deg); } }
+
+/* B · bancada */
+@keyframes tB-led { 0%, 9% { fill: var(--line-2); } 11%, 100% { fill: #E5484D; } }
+@keyframes tB-feixe { 0%, 12% { stroke-dashoffset: 1; } 28%, 100% { stroke-dashoffset: 0; } }
+@keyframes tB-pol { 0%, 30% { opacity: 0; } 38%, 100% { opacity: 1; } }
+@keyframes tB-agulha { 0%, 46% { transform: rotate(-42deg); } 70%, 100% { transform: rotate(0deg); } }
+@keyframes tB-giro { 0%, 42% { opacity: 0; } 47%, 66% { opacity: 1; } 72%, 100% { opacity: 0; } }
+@keyframes tB-zero { 0%, 70% { fill: var(--ink-3); transform: scale(1); } 76% { fill: var(--amber-ink); transform: scale(1.55); } 84%, 100% { fill: var(--amber-ink); transform: scale(1); } }
+@keyframes tB-onda { 0%, 70% { opacity: 0; transform: scale(1); } 72% { opacity: .6; } 86%, 100% { opacity: 0; transform: scale(3.4); } }
+
+/* C · conectar */
+@keyframes tC-det { 0%, 10% { fill: var(--line-2); } 13%, 100% { fill: var(--ok); } }
+@keyframes tC-detOnda { 0%, 11% { opacity: 0; transform: scale(1); } 13% { opacity: .5; } 24%, 100% { opacity: 0; transform: scale(3.2); } }
+@keyframes tC-pm { 0%, 13% { opacity: 0; } 18%, 100% { opacity: 1; } }
+@keyframes tC-cur { 0%, 16% { transform: translate(312px, 150px); } 32%, 44% { transform: translate(150px, 129px); } 58%, 70% { transform: translate(246px, 129px); } 84%, 100% { transform: translate(312px, 150px); } }
+@keyframes tC-sel { 0%, 33% { stroke: var(--line-2); } 35%, 56% { stroke: var(--brand); } 60%, 100% { stroke: var(--line-2); } }
+@keyframes tC-ondaSel { 0%, 33% { opacity: 0; transform: scale(1); } 34% { opacity: .45; } 42%, 100% { opacity: 0; transform: scale(3); } }
+@keyframes tC-btn { 0%, 60% { transform: scale(1); } 62% { transform: scale(.94); } 66%, 100% { transform: scale(1); } }
+@keyframes tC-ondaBtn { 0%, 60% { opacity: 0; transform: scale(1); } 61% { opacity: .5; } 70%, 100% { opacity: 0; transform: scale(3); } }
+@keyframes tC-mot { 0%, 67% { fill: var(--line-2); } 70%, 100% { fill: var(--ok); } }
+@keyframes tC-motOnda { 0%, 68% { opacity: 0; transform: scale(1); } 70% { opacity: .5; } 82%, 100% { opacity: 0; transform: scale(3.2); } }
+@keyframes tC-porta { 0%, 68% { opacity: 0; } 73%, 100% { opacity: 1; } }
+
+/* D · posicionar */
+@keyframes tD-roda { 0%, 4% { transform: translateY(0); } 9% { transform: translateY(8px); } 9.1% { transform: translateY(0); } 15% { transform: translateY(8px); } 15.1% { transform: translateY(0); } 21% { transform: translateY(8px); } 21.1%, 100% { transform: translateY(0); } }
+@keyframes tD-disco { 0%, 8% { transform: scaleY(.42); } 26%, 100% { transform: scaleY(1); } }
+@keyframes tD-escala { 0%, 16% { opacity: 0; } 30%, 100% { opacity: 1; } }
+@keyframes tD-cur { 0%, 34% { transform: translate(306px, 148px); } 50%, 62% { transform: translate(162.7px, 124.4px); } 78%, 100% { transform: translate(306px, 148px); } }
+@keyframes tD-onda { 0%, 52% { opacity: 0; transform: scale(1); } 54% { opacity: .5; } 63%, 100% { opacity: 0; transform: scale(3); } }
+@keyframes tD-agulha { 0%, 56% { transform: rotate(0deg); } 80%, 100% { transform: rotate(40deg); } }
+@keyframes tD-v0 { 0%, 67% { opacity: 1; } 69%, 100% { opacity: 0; } }
+@keyframes tD-v1 { 0%, 67% { opacity: 0; } 69%, 100% { opacity: 1; } }
+
+/* E · medir */
+@keyframes tE-v1 { 0%, 5% { opacity: 0; } 8%, 100% { opacity: 1; } }
+@keyframes tE-v2 { 0%, 13% { opacity: 0; } 16%, 100% { opacity: 1; } }
+@keyframes tE-v3 { 0%, 21% { opacity: 0; } 24%, 100% { opacity: 1; } }
+@keyframes tE-c1 { 0%, 4% { stroke: var(--line-2); } 6%, 11% { stroke: var(--brand); } 13%, 100% { stroke: var(--line-2); } }
+@keyframes tE-c2 { 0%, 12% { stroke: var(--line-2); } 14%, 19% { stroke: var(--brand); } 21%, 100% { stroke: var(--line-2); } }
+@keyframes tE-c3 { 0%, 20% { stroke: var(--line-2); } 22%, 27% { stroke: var(--brand); } 29%, 100% { stroke: var(--line-2); } }
+@keyframes tE-cur { 0%, 28% { transform: translate(236px, 152px); } 41%, 52% { transform: translate(112px, 124px); } 66%, 100% { transform: translate(236px, 152px); } }
+@keyframes tE-onda { 0%, 44% { opacity: 0; transform: scale(1); } 46% { opacity: .5; } 55%, 100% { opacity: 0; transform: scale(3); } }
+@keyframes tE-btn { 0%, 45% { transform: scale(1); } 47% { transform: scale(.96); } 51%, 100% { transform: scale(1); } }
+@keyframes tE-barra { 0%, 51% { transform: scaleX(0); } 92%, 100% { transform: scaleX(1); } }
+@keyframes tE-agulha { 0%, 46% { transform: rotate(0deg); animation-timing-function: cubic-bezier(.45, 0, .2, 1); } 51% { transform: rotate(45deg); animation-timing-function: steps(10, end); } 92%, 100% { transform: rotate(65deg); } }
+
+/* F · resultado (o aparecimento de cada ponto é gerado em tutorial.js) */
+@keyframes tF-curva { 0%, 56% { stroke-dashoffset: 1; } 70%, 100% { stroke-dashoffset: 0; } }
+@keyframes tF-marca { 0%, 72% { transform: scaleY(0); } 78%, 100% { transform: scaleY(1); } }
+@keyframes tF-tag { 0%, 76% { opacity: 0; } 81%, 100% { opacity: 1; } }
+@keyframes tF-k1 { 0%, 78% { opacity: 0; transform: translateY(7px); } 84%, 100% { opacity: 1; transform: translateY(0); } }
+@keyframes tF-k2 { 0%, 82% { opacity: 0; transform: translateY(7px); } 88%, 100% { opacity: 1; transform: translateY(0); } }
+
+/* G · guardar e encerrar */
+@keyframes tG-cur { 0%, 6% { transform: translate(210px, 152px); } 18%, 27% { transform: translate(153px, 33px); } 46%, 57% { transform: translate(290px, 145px); } 72%, 100% { transform: translate(334px, 160px); } }
+@keyframes tG-onda1 { 0%, 19% { opacity: 0; transform: scale(1); } 21% { opacity: .5; } 29%, 100% { opacity: 0; transform: scale(3); } }
+@keyframes tG-btn1 { 0%, 19% { transform: scale(1); } 21% { transform: scale(.92); } 25%, 100% { transform: scale(1); } }
+@keyframes tG-arq { 0%, 22% { opacity: 0; transform: translate(-46px, -70px) scale(.45); } 27% { opacity: 1; } 42%, 100% { opacity: 1; transform: translate(0, 0) scale(1); } }
+@keyframes tG-onda2 { 0%, 49% { opacity: 0; transform: scale(1); } 51% { opacity: .5; } 59%, 100% { opacity: 0; transform: scale(3); } }
+@keyframes tG-agulha { 0%, 52% { transform: rotate(60deg); } 78%, 100% { transform: rotate(0deg); } }
+@keyframes tG-zero { 0%, 78% { opacity: 0; transform: scale(1); } 80% { opacity: .6; } 93%, 100% { opacity: 0; transform: scale(3.4); } }
+
+/* H · fim */
+@keyframes tH-circ { 0%, 6% { stroke-dashoffset: 1; } 30%, 100% { stroke-dashoffset: 0; } }
+@keyframes tH-visto { 0%, 30% { stroke-dashoffset: 1; } 44%, 100% { stroke-dashoffset: 0; } }
+@keyframes tH-raios { 0%, 43% { opacity: 0; transform: scale(.6); } 52% { opacity: 1; transform: scale(1); } 68%, 100% { opacity: 0; transform: scale(1.18); } }
+@keyframes tH-ajuda { 0%, 58% { transform: scale(1); } 64% { transform: scale(1.22); } 70% { transform: scale(1); } 76% { transform: scale(1.22); } 82%, 100% { transform: scale(1); } }
+@keyframes tH-ondaAj { 0%, 58% { opacity: 0; transform: scale(1); } 60% { opacity: .5; } 74%, 100% { opacity: 0; transform: scale(2.6); } }
+
+@media (max-width: 700px) {
+  .tut-card, .tut.centro .tut-card { width: calc(100vw - 20px); }
+}

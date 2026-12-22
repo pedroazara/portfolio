@@ -10,6 +10,9 @@
     ] },
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
   ],
+  "redirects": [
+    { "source": "/demos/lumen", "destination": "/demos/lumen/", "permanent": false }
+  ],
   "rewrites": [
     {
       "source": "/((?!api/).*)",
