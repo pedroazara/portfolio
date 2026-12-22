@@ -1,0 +1,9 @@
+/* Só da demonstração: o link de volta ao projeto e o selo "Simulação". */
+.demo-voltar { flex: none; margin-right: -6px; }
+.demo-voltar .ic { transform: scaleX(-1); }
+.appbar > .brand { margin-right: auto; }
+@media (max-width: 700px) {
+  .appbar { flex-wrap: wrap; row-gap: 4px; }
+  .appbar-right { flex: 1 0 100%; flex-wrap: nowrap; }
+  .live-mini { margin-right: auto; }
+}
