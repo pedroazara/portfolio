@@ -9,8 +9,8 @@
 -- (user_id) e a RLS só deixa o próprio dono ler e escrever. Nada vai
 -- para `anon`, então nada disso aparece no portfólio público.
 --
--- Os temas do plano da Sapê não vêm aqui: a aba oferece um botão para
--- carregá-los na primeira vez, já com o seu usuário como dono.
+-- Os temas e o calendário do plano da Sapê não vêm aqui: a aba oferece
+-- um botão para carregá-los na primeira vez, já com o seu usuário como dono.
 -- =====================================================================
 
 begin;
@@ -63,13 +63,63 @@ create table if not exists public.study_sessions (
 create index if not exists study_sessions_topic_idx on public.study_sessions (topic_id);
 create index if not exists study_sessions_user_day_idx on public.study_sessions (user_id, studied_on);
 
--- 3. RLS: cada usuário só vê e mexe no que é dele ------------------------
+-- 3. Calendário ------------------------------------------------------------
+-- Cada linha é um item com dia marcado: uma sessão do plano (com tema) ou
+-- uma leitura avulsa (sem tema, como as do Willmott). `day` nulo é um item
+-- guardado para a reserva, ainda sem dia.
+
+create table if not exists public.study_schedule (
+  id              bigint generated always as identity primary key,
+  user_id         uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  plan            text not null default 'sape',
+  kind            text not null check (kind in ('sessao', 'leitura')),
+  number          smallint not null check (number > 0),   -- nº da sessão ou da leitura
+  day             date,
+  title           text not null,
+  topic_position  smallint,                               -- tema do plano; nulo nas leituras
+  minutes         integer not null default 90 check (minutes > 0 and minutes <= 720),
+  details         text,                                   -- páginas, o que fechar
+  created_at      timestamptz not null default now(),
+  unique (user_id, plan, kind, number),
+  check (kind = 'leitura' or topic_position is not null)
+);
+
+create index if not exists study_schedule_user_day_idx on public.study_schedule (user_id, plan, day);
+
+-- Uma sessão registrada pode cumprir um item do calendário. Leituras não
+-- têm tema, então `topic_id` passa a ser opcional quando há item.
+alter table public.study_sessions
+  add column if not exists schedule_id bigint references public.study_schedule (id) on delete set null;
+alter table public.study_sessions alter column topic_id drop not null;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'study_sessions_topic_or_schedule'
+  ) then
+    alter table public.study_sessions
+      add constraint study_sessions_topic_or_schedule
+      check (topic_id is not null or schedule_id is not null);
+  end if;
+end;
+$$;
+
+create index if not exists study_sessions_schedule_idx on public.study_sessions (schedule_id);
+
+-- 4. RLS: cada usuário só vê e mexe no que é dele ------------------------
 
 alter table public.study_topics   enable row level security;
 alter table public.study_sessions enable row level security;
+alter table public.study_schedule enable row level security;
 
 drop policy if exists "topics: dono" on public.study_topics;
 create policy "topics: dono" on public.study_topics
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "schedule: dono" on public.study_schedule;
+create policy "schedule: dono" on public.study_schedule
   for all to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
@@ -80,16 +130,27 @@ create policy "sessions: dono" on public.study_sessions
   using (user_id = (select auth.uid()))
   with check (
     user_id = (select auth.uid())
-    and exists (
-      select 1 from public.study_topics t
-      where t.id = topic_id and t.user_id = (select auth.uid())
+    and (
+      topic_id is null
+      or exists (
+        select 1 from public.study_topics t
+        where t.id = topic_id and t.user_id = (select auth.uid())
+      )
+    )
+    and (
+      schedule_id is null
+      or exists (
+        select 1 from public.study_schedule c
+        where c.id = schedule_id and c.user_id = (select auth.uid())
+      )
     )
   );
 
-revoke all on public.study_topics, public.study_sessions from anon;
-grant select, insert, update, delete on public.study_topics, public.study_sessions to authenticated;
+revoke all on public.study_topics, public.study_sessions, public.study_schedule from anon;
+grant select, insert, update, delete
+  on public.study_topics, public.study_sessions, public.study_schedule to authenticated;
 
--- 4. Progresso por tema (respeita a RLS de quem consulta) -----------------
+-- 5. Progresso por tema (respeita a RLS de quem consulta) -----------------
 -- A aba calcula o progresso sozinha; a visão fica para consultas no SQL
 -- Editor e para agentes.
 

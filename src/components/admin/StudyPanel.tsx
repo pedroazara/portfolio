@@ -12,6 +12,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import StudyCalendar from "./StudyCalendar";
 import WorkspaceDialog from "./WorkspaceDialog";
 import { todayKey } from "../../lib/dailyUpdates";
 import {
@@ -27,11 +28,15 @@ import {
   SAPE_DEFAULT_START,
   SAPE_PLAN,
   SAPE_PLAN_ID,
+  SAPE_SCHEDULE,
+  scheduleOverview,
   seedChecklist,
   seedStudyPlan,
+  seedStudySchedule,
   STUDY_STATUS_LABEL,
   StudyChecklistItem,
   StudyPlanUnavailableError,
+  StudyScheduleItem,
   StudySession,
   StudyTopic,
   StudyTopicStatus,
@@ -84,12 +89,15 @@ function Bar({ value, label }: { value: number; label: string }) {
 export default function StudyPanel() {
   const [topics, setTopics] = useState<StudyTopic[]>([]);
   const [sessions, setSessions] = useState<StudySession[]>([]);
+  const [schedule, setSchedule] = useState<StudyScheduleItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [missingTables, setMissingTables] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [open, setOpen] = useState<Set<number>>(() => new Set());
   const [logFor, setLogFor] = useState<number | null | undefined>(undefined);
+  /** Item do calendário que o registro aberto vai cumprir, se veio de lá. */
+  const [logItem, setLogItem] = useState<StudyScheduleItem | null>(null);
   const [start, setStart] = useState(() => readStartDate(PLAN, SAPE_DEFAULT_START));
   const [editingStart, setEditingStart] = useState(false);
   const [toast, setToast] = useState("");
@@ -102,6 +110,7 @@ export default function StudyPanel() {
       const result = await fetchStudyPlan(PLAN);
       setTopics(result.topics);
       setSessions(result.sessions);
+      setSchedule(result.schedule);
       setMissingTables(false);
     } catch (err) {
       setMissingTables(err instanceof StudyPlanUnavailableError);
@@ -130,12 +139,34 @@ export default function StudyPanel() {
     [sessions],
   );
   const titleOf = useMemo(() => new Map(topics.map((topic) => [topic.id, topic.title])), [topics]);
+  const itemOf = useMemo(() => new Map(schedule.map((item) => [item.id, item])), [schedule]);
+  const overview = useMemo(() => scheduleOverview(schedule, sessions, today), [schedule, sessions, today]);
+
+  /** O que aparece numa sessão registrada: o tema, ou a leitura do calendário. */
+  const sessionLabel = (session: StudySession): string => {
+    if (session.topic_id !== null) return titleOf.get(session.topic_id) ?? "Tema removido";
+    const item = session.schedule_id !== null ? itemOf.get(session.schedule_id) : undefined;
+    return item ? `Leitura ${item.number} · ${item.title}` : "Leitura removida";
+  };
+
+  /** Abre o registro já preenchido com um item do calendário. */
+  const logScheduleItem = (item: StudyScheduleItem) => {
+    const topic = topics.find((candidate) => candidate.position === item.topic_position);
+    setLogItem(item);
+    setLogFor(topic?.id ?? null);
+  };
+
+  const closeLog = () => {
+    setLogFor(undefined);
+    setLogItem(null);
+  };
 
   const seed = async () => {
     setSeeding(true);
     setError("");
     try {
-      await seedStudyPlan(PLAN, SAPE_PLAN);
+      if (topics.length) await seedStudySchedule(PLAN, SAPE_SCHEDULE);
+      else await seedStudyPlan(PLAN, SAPE_PLAN, SAPE_SCHEDULE);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -338,6 +369,18 @@ export default function StudyPanel() {
             </section>
           </div>
 
+          {schedule.length > 0 ? (
+            <StudyCalendar overview={overview} today={today} onLog={logScheduleItem} />
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-200 px-4 py-4 text-sm text-slate-500 dark:border-slate-800">
+              <span>O calendário das sessões e das leituras ainda não foi carregado.</span>
+              <button type="button" onClick={() => void seed()} disabled={seeding} className={ghostButton}>
+                {seeding ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarClock className="h-4 w-4" />}
+                Carregar o calendário
+              </button>
+            </div>
+          )}
+
           <ol className="space-y-3" aria-label="Temas do plano">
             {topics.map((topic) => {
               const progress = topicProgress(topic, sessions);
@@ -427,7 +470,7 @@ export default function StudyPanel() {
                     <span className="w-24 shrink-0 text-xs text-slate-400">{dayLabel(session.studied_on)}</span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">
-                        {titleOf.get(session.topic_id) ?? "Tema removido"}
+                        {sessionLabel(session)}
                       </p>
                       {session.notes && <p className="truncate text-xs text-slate-500 dark:text-slate-400">{session.notes}</p>}
                     </div>
@@ -452,12 +495,13 @@ export default function StudyPanel() {
         <LogSessionDialog
           topics={topics}
           initialTopic={logFor ?? topics[0]?.id}
+          scheduleItem={logItem}
           today={today}
-          onClose={() => setLogFor(undefined)}
+          onClose={closeLog}
           onSaved={(session) => {
             setSessions((current) => [session, ...current]);
-            setLogFor(undefined);
-            setToast(`${formatMinutes(session.minutes)} registrados em ${titleOf.get(session.topic_id) ?? "tema"}.`);
+            closeLog();
+            setToast(`${formatMinutes(session.minutes)} registrados em ${sessionLabel(session)}.`);
           }}
         />
       )}
@@ -553,27 +597,31 @@ const QUICK_MINUTES = [30, 45, 60, 90];
 function LogSessionDialog({
   topics,
   initialTopic,
+  scheduleItem,
   today,
   onClose,
   onSaved,
 }: {
   topics: StudyTopic[];
   initialTopic?: number;
+  /** Item do calendário que este registro cumpre. Uma leitura não pede tema. */
+  scheduleItem?: StudyScheduleItem | null;
   today: string;
   onClose: () => void;
   onSaved: (session: StudySession) => void;
 }) {
   const [topicId, setTopicId] = useState<number | undefined>(initialTopic);
   const [day, setDay] = useState(today);
-  const [minutes, setMinutes] = useState(90);
+  const [minutes, setMinutes] = useState(scheduleItem?.minutes ?? 90);
   const [notes, setNotes] = useState("");
+  const isReading = scheduleItem?.kind === "leitura";
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const savingRef = useRef(false);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (savingRef.current || !topicId) return;
+    if (savingRef.current || (!topicId && !isReading)) return;
     if (!Number.isFinite(minutes) || minutes < 1 || minutes > 720) {
       setError("A duração vai de 1 a 720 minutos.");
       return;
@@ -584,7 +632,8 @@ function LogSessionDialog({
     try {
       onSaved(
         await logStudySession({
-          topic_id: topicId,
+          topic_id: isReading ? null : (topicId ?? null),
+          schedule_id: scheduleItem?.id ?? null,
           studied_on: day || today,
           minutes: Math.round(minutes),
           notes: notes.trim() || null,
@@ -600,26 +649,34 @@ function LogSessionDialog({
 
   return (
     <WorkspaceDialog
-      title="Registrar sessão de estudo"
+      title={
+        scheduleItem
+          ? `${scheduleItem.kind === "leitura" ? "Leitura" : "Sessão"} ${scheduleItem.number} · ${scheduleItem.title}`
+          : "Registrar sessão de estudo"
+      }
       onClose={() => {
         if (!savingRef.current) onClose();
       }}
     >
       <form className="ws-capture-form" onSubmit={submit}>
-        <label htmlFor="study-topic">Tema</label>
-        <select
-          id="study-topic"
-          data-autofocus
-          value={topicId ?? ""}
-          disabled={saving}
-          onChange={(event) => setTopicId(Number(event.target.value))}
-        >
-          {topics.map((topic) => (
-            <option key={topic.id} value={topic.id}>
-              {topic.position}. {topic.title}
-            </option>
-          ))}
-        </select>
+        {!isReading && (
+          <>
+            <label htmlFor="study-topic">Tema</label>
+            <select
+              id="study-topic"
+              data-autofocus
+              value={topicId ?? ""}
+              disabled={saving}
+              onChange={(event) => setTopicId(Number(event.target.value))}
+            >
+              {topics.map((topic) => (
+                <option key={topic.id} value={topic.id}>
+                  {topic.position}. {topic.title}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         <label htmlFor="study-day">Dia</label>
         <input id="study-day" type="date" value={day} max={today} disabled={saving} onChange={(event) => setDay(event.target.value)} />
         <label htmlFor="study-minutes">Duração (minutos)</label>
@@ -659,8 +716,10 @@ function LogSessionDialog({
           </p>
         )}
         <div className="ws-form-footer">
-          <span>{formatMinutes(Number.isFinite(minutes) ? minutes : 0)} no tema</span>
-          <button type="submit" className="ws-primary" disabled={saving || !topicId}>
+          <span>
+            {formatMinutes(Number.isFinite(minutes) ? minutes : 0)} {isReading ? "de leitura" : "no tema"}
+          </span>
+          <button type="submit" className="ws-primary" disabled={saving || (!topicId && !isReading)}>
             {saving ? "Salvando…" : "Registrar"}
           </button>
         </div>

@@ -1,21 +1,25 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { DAILY_UPDATE_KINDS, type DailyUpdate } from "../../src/lib/dailyUpdates";
+import { DAILY_UPDATE_KINDS, todayKey, type DailyUpdate } from "../../src/lib/dailyUpdates";
+import { SAPE_DEFAULT_START, SAPE_PLAN_ID } from "../../src/lib/studyPlan";
 import { agentLabel, trackClient } from "../core/editLog";
 import { SITE_URL } from "../core/env";
 import { reply } from "../core/reply";
 import { getSupabase } from "../core/supabase";
 import { normalizeKind, resolveDay } from "./painelOps";
+import { buildStudyReport, loadStudyData, resolveStudyOwner } from "./studyOps";
 
 /**
  * Servidor MCP "portfolio-painel": publica as atualizações diárias que
  * aparecem na aba Meu espaço do painel pessoal (tabela admin_daily_updates,
- * supabase/daily_updates.sql). Roda localmente, falando com o cliente por stdio.
+ * supabase/daily_updates.sql) e acompanha o plano de estudo da aba Estudos
+ * (supabase/study_plan.sql). Roda localmente, falando com o cliente por stdio.
  */
 
 const TABLE = "admin_daily_updates";
 const PANEL_URL = `${SITE_URL}/admin/painel/meu-espaco`;
+const STUDY_URL = `${SITE_URL}/admin/painel/estudos`;
 const kinds = Object.entries(DAILY_UPDATE_KINDS)
   .map(([key, { label, description }]) => `"${key}" (${label}: ${description})`)
   .join("; ");
@@ -31,7 +35,10 @@ Regras:
 - O conteúdo é Markdown, em português, curto e direto.
 - Dica de inglês (kind "ingles"): título com a expressão em inglês, significado, dois ou três exemplos em itálico e uma observação de uso ou erro comum de brasileiros.
 - Agenda (kind "agenda"): título "Agenda do dia" (ou "Dia livre" sem compromissos); no conteúdo, uma linha por evento no formato \`- **09:00–10:00** · Nome · Local\` (local ou link da chamada só se houver; \`**Dia inteiro**\` para eventos sem horário, que vêm primeiro). Horários no fuso de São Paulo. O painel lê esse formato para montar os cards de hoje e de amanhã.
-- Publique a agenda de hoje normalmente e a de amanhã (day = amanhã) com quiet: true. Atualizações ao longo do dia também usam quiet: true, para não devolver o item à caixa de entrada.`;
+- Publique a agenda de hoje normalmente e a de amanhã (day = amanhã) com quiet: true. Atualizações ao longo do dia também usam quiet: true, para não devolver o item à caixa de entrada.
+
+Plano de estudo (aba Estudos, ${STUDY_URL}): o estágio na linha Sapê, com 9 temas, 30 sessões de 1h30 e leituras do Willmott num calendário de 23/12/2026 a 31/01/2027 (24 a 31/01 é reserva).
+- get_study_plan diz o que é de hoje, o que está atrasado, quanto da reserva sobra e o progresso por tema. Chame antes de sugerir o que estudar.`;
 
 const server = new McpServer({ name: "portfolio-painel", version: "0.1.0" }, { instructions: INSTRUCTIONS });
 trackClient(server, "portfolio-painel");
@@ -114,6 +121,49 @@ server.registerTool(
     });
   },
 );
+
+server.registerTool(
+  "get_study_plan",
+  {
+    title: "Ver o plano de estudo",
+    description:
+      "Plano de estudo da aba Estudos: o item de hoje no calendário, o próximo, os atrasados, os dias livres da reserva, o ritmo necessário e o progresso de cada tema.",
+    inputSchema: {
+      plan: z.string().optional().describe('Plano (padrão: "sape").'),
+      includeCalendar: z.boolean().optional().describe("Incluir o calendário inteiro, item a item (padrão: false)."),
+      day: z.string().optional().describe("Dia de referência AAAA-MM-DD (padrão: hoje em São Paulo)."),
+    },
+    annotations: { readOnlyHint: true },
+  },
+  async ({ plan = SAPE_PLAN_ID, includeCalendar = false, day }) => {
+    const supabase = await getSupabase();
+    const owner = await resolveStudyOwner(supabase);
+    const data = await loadStudyData(supabase, owner, plan);
+    if (!data.topics.length) {
+      return reply({ status: "vazio", message: "O plano ainda não foi carregado. Use o botão da aba Estudos.", panel: STUDY_URL });
+    }
+    // A data de início fica no navegador (localStorage); aqui vale a prevista.
+    const today = day ? resolveDay(day) : todayKey();
+    return reply({ ...buildStudyReport(data, today, SAPE_DEFAULT_START, includeCalendar), panel: STUDY_URL });
+  },
+);
+
+// TODO(Pedro): as outras três ferramentas de estudo. Modelo: get_study_plan
+// acima; regras sem rede ficam em ./studyOps.ts, com teste ao lado.
+//
+// - log_study_session: registra uma sessão. Entrada: `item` (ex.: "sessão 5",
+//   ou kind + number) OU `topic`, mais minutes (padrão: o do item), day
+//   (resolveDay) e notes. Grava em study_sessions com user_id = owner,
+//   topic_id (do tema do item; nulo numa leitura) e schedule_id. dryRun.
+// - update_study_topic: muda status ("a_fazer" | "fazendo" | "feito") e/ou
+//   marca itens do checklist por texto ou id. Lê o checklist antes de gravar
+//   para não perder o que o painel mudou.
+// - reschedule_study_sessions: empurra o que está atrasado para frente
+//   (ver o comentário "Remarcação" em src/lib/studyPlan.ts). Começar com
+//   dryRun: true por padrão e mostrar as mudanças antes de gravar.
+//
+// Com a chave de serviço a RLS não vale: filtre sempre por user_id = owner
+// também nas gravações (update/delete com .eq("user_id", owner)).
 
 await server.connect(new StdioServerTransport());
 console.error(`portfolio-painel pronto (${PANEL_URL}).`);
