@@ -219,7 +219,7 @@ export default function ProjectPage({
     // própria — usa todo o espaço que `<main>` já reserva, em vez de abrir
     // mais uma margem centralizada por cima da que a página já tem.
     // Abaixo de `xl` o sumário some e sobra só a coluna de leitura.
-    <div className="grid grid-cols-1 gap-10 xl:grid-cols-[10rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-10 xl:grid-cols-[13rem_minmax(0,1fr)]">
       {/* Sumário (esquerda) */}
       <aside className="min-w-0">
         <TableOfContents entries={toc} language={language} />
