@@ -96,7 +96,7 @@ function readPreviewWorkspace(): PreviewWorkspace {
     return stored as PreviewWorkspace;
   } catch {
     // Não sobrescreve silenciosamente um armazenamento danificado.
-    throw new Error("Não foi possível ler os dados locais do painel de teste.");
+    throw new Error("Não deu para ler os dados locais do painel de teste.");
   }
 }
 

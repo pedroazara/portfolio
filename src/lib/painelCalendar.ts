@@ -43,7 +43,7 @@ export interface CalendarEntry {
   done: boolean;
   /** Dia em que o item era devido, quando ele está atrasado. */
   lateFrom?: string;
-  /** Palavra discreta à direita: "1h30", "Google", nome do projeto. */
+  /** Palavra discreta à direita: "1h30", nome do projeto. */
   meta?: string;
   ref: EntryRef;
 }
@@ -159,6 +159,9 @@ export function monthWeeks(year: number, month: number): { day: string; inMonth:
 /** Quantas tarefas em andamento (sem data de hoje) a lista de hoje mostra. */
 export const MAX_DOING = 3;
 
+/** Quantas tarefas vencidas a lista de hoje mostra (as mais antigas). */
+export const MAX_OVERDUE = 3;
+
 /**
  * O dia escolhido depois de "Semana anterior/Próxima semana" ou
  * "Mês anterior/Próximo mês": hoje, se ele cair na faixa nova, senão o
@@ -214,7 +217,6 @@ function googleEntry(event: LiveEvent): CalendarEntry {
     endTime: event.allDay ? undefined : event.end,
     allDay: event.allDay || !event.start,
     done: false,
-    meta: "Google",
     ref: { type: "google", event },
   };
 }
@@ -386,7 +388,7 @@ export interface StudyProgress {
   lastDay: string | null;
 }
 
-/** "Sapê: 12/30 · 8 dias de reserva": conta sessões e leituras em separado. */
+/** Para "Sapê: 12 de 30 sessões" e a situação do Plano: conta sessões e leituras em separado. */
 export function studyProgress(schedule: StudyScheduleItem[], sessions: StudySession[], today: string): StudyProgress {
   const overview = scheduleOverview(schedule, sessions, today);
   const count = (kind: StudyScheduleItem["kind"], done: boolean) =>
@@ -418,13 +420,18 @@ export interface DayAgenda {
   moreLate: number;
   /** Tarefas em andamento além das 3 que a lista de hoje mostra. */
   moreDoing: number;
+  /** No dia de hoje, todas as tarefas vencidas (para "Passar todas para hoje"). */
+  overdue: AdminTask[];
+  /** Vencidas além das 3 mais antigas que a lista mostra. */
+  moreOverdue: number;
 }
 
 /**
  * A lista do Hoje para `day`. No dia de hoje, o estudo vem como fila (a
  * sessão e a leitura pendentes mais antigas), e entram também as tarefas
- * vencidas e as que estão em andamento sem data. Prazos vencidos não entram:
- * aparecem na lista de projetos.
+ * vencidas (as 3 mais antigas; o resto vira "+N vencidas") e as que estão
+ * em andamento sem data. Prazos vencidos não entram: aparecem na lista de
+ * projetos.
  */
 export function dayAgenda(input: CalendarInput, day: string): DayAgenda {
   const { today } = input;
@@ -454,6 +461,7 @@ export function dayAgenda(input: CalendarInput, day: string): DayAgenda {
   const projectsByTask = taskProjects(input);
   let doing = 0;
   let moreDoing = 0;
+  const overdue: AdminTask[] = [];
   for (const task of input.tasks) {
     const meta = projectsByTask.get(task.id);
     if (task.status === "done") {
@@ -461,7 +469,7 @@ export function dayAgenda(input: CalendarInput, day: string): DayAgenda {
       continue;
     }
     if (task.due_date === day) items.push(taskEntry(task, day, meta, day < today ? day : undefined));
-    else if (isToday && task.due_date && task.due_date < today) items.push(taskEntry(task, day, meta, task.due_date));
+    else if (isToday && task.due_date && task.due_date < today) overdue.push(task);
     else if (isToday && task.status === "doing" && (!task.due_date || task.due_date > today)) {
       // Em andamento sem data de hoje: até 3, o resto vira "+N em andamento".
       if (doing < MAX_DOING) {
@@ -470,6 +478,13 @@ export function dayAgenda(input: CalendarInput, day: string): DayAgenda {
       } else moreDoing += 1;
     }
   }
+
+  // Vencidas: só as 3 mais antigas na lista, para o que é de hoje não sumir embaixo.
+  overdue.sort((a, b) => a.due_date!.localeCompare(b.due_date!) || a.position - b.position);
+  for (const task of overdue.slice(0, MAX_OVERDUE)) {
+    items.push(taskEntry(task, day, projectsByTask.get(task.id), task.due_date!));
+  }
+  const moreOverdue = Math.max(0, overdue.length - MAX_OVERDUE);
 
   const name = input.projectName ?? ((project: AdminWorkspaceProject) => project.title);
   for (const project of input.projects) {
@@ -482,7 +497,17 @@ export function dayAgenda(input: CalendarInput, day: string): DayAgenda {
     new Set(input.freeDays ?? SAPE_FREE_DAYS).has(day) &&
     !items.some(isStudy) &&
     !done.some(isStudy);
-  return { day, isToday, items: items.sort(compareEntries), done: done.sort(compareEntries), free, moreLate, moreDoing };
+  return {
+    day,
+    isToday,
+    items: items.sort(compareEntries),
+    done: done.sort(compareEntries),
+    free,
+    moreLate,
+    moreDoing,
+    overdue,
+    moreOverdue,
+  };
 }
 
 /** Tarefas a fazer sem data, para o "Sem data (N)" embaixo da grade. */

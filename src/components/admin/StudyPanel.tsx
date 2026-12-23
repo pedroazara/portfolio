@@ -30,7 +30,7 @@ const flip = <T,>(set: Set<T>, value: T) => {
 
 /**
  * Plano da Sapê (/admin/painel/estudos): a situação numa linha, as sessões
- * e leituras por semana (a de hoje aberta, a Reserva no fim) e os temas com
+ * e leituras por semana (a de hoje aberta, a Folga no fim) e os temas com
  * o checklist, recolhidos. O ○ de cada linha é o mesmo do Hoje.
  */
 export default function StudyPanel({ study }: { study: StudyPlanState }) {
@@ -212,7 +212,7 @@ export default function StudyPanel({ study }: { study: StudyPlanState }) {
             onClick={() => setTopicsOpen((open) => !open)}
           >
             <ChevronDown size={16} aria-hidden="true" className="pn-disclosure-icon" />
-            Temas <span className="pn-mono">({topics.length})</span>
+            Temas ({topics.length})
           </button>
           {topicsOpen && (
             <ol className="pn-topic-list">

@@ -55,7 +55,7 @@ export function usePersonalWorkspace() {
     } catch {
       if (request.current === id)
         setError(
-          "Não foi possível atualizar seu espaço. Verifique a conexão e tente novamente.",
+          "Não deu para atualizar seu espaço. Verifique a conexão e tente de novo.",
         );
     } finally {
       if (request.current === id) setLoading(false);

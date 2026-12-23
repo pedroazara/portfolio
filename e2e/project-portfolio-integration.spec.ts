@@ -281,9 +281,9 @@ test("linking and unlinking preserve the custom objective, checklist, milestones
     exact: true,
   });
   await expect(connection).toContainText(published.title);
-  await connection
-    .getByRole("button", { name: "Alterar vínculo", exact: true })
-    .click();
+  // Trocar o vínculo fica no Editar (a página só mostra o que ele usa).
+  await expect(connection.getByRole("button")).toHaveCount(0);
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
   await editor.getByLabel(/^Projeto do portfólio/).selectOption(draft.id);
   await expect(editor.getByLabel(/^Objetivo/)).toHaveValue(tracked.goal);
   await editor
@@ -291,18 +291,16 @@ test("linking and unlinking preserve the custom objective, checklist, milestones
     .click();
   await expect(editor).not.toBeVisible();
   await expect(connection).toContainText(draft.title);
-  await connection
-    .getByRole("button", { name: "Alterar vínculo", exact: true })
-    .click();
+  // Trocar o vínculo fica no Editar (a página só mostra o que ele usa).
+  await expect(connection.getByRole("button")).toHaveCount(0);
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
   await editor.getByLabel(/^Projeto do portfólio/).selectOption("");
   await editor
     .getByRole("button", { name: "Salvar alterações", exact: true })
     .click();
   await expect(editor).not.toBeVisible();
-  await expect(
-    connection.getByRole("button", { name: "Vincular ao site", exact: true }),
-  ).toBeVisible();
-  await expect(connection.getByRole("link")).toHaveCount(0);
+  // Sem vínculo, a linha do portfólio sai; vincular de novo é pelo Editar.
+  await expect(connection).toHaveCount(0);
   expect((await records(page))[0]).toMatchObject({
     ...tracked,
     portfolio_project_id: null,
@@ -347,9 +345,9 @@ test("a public rename changes the link target and removing public content preser
   ).toBeVisible();
   await expect(connection.getByRole("link")).toHaveCount(0);
   expect((await records(page))[0]).toEqual(tracked);
-  await connection
-    .getByRole("button", { name: "Alterar vínculo", exact: true })
-    .click();
+  // Trocar o vínculo fica no Editar (a página só mostra o que ele usa).
+  await expect(connection.getByRole("button")).toHaveCount(0);
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
   const editor = page.getByRole("dialog", {
     name: "Editar projeto",
     exact: true,

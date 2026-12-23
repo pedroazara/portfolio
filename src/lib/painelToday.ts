@@ -19,18 +19,24 @@ export interface DateOption {
 }
 
 /**
- * "Hoje · Amanhã · seg 21 … dom 27": os 7 dias a partir de `weekFrom` (no
- * Hoje, a semana da grade; fora dele, os 7 dias depois de amanhã). Dias que
- * já passaram não entram, salvo o valor atual da tarefa (para aparecer
- * marcado): ninguém marca uma tarefa para ontem com um toque.
+ * "Hoje · Amanhã" e mais 7 dias, sem repetir hoje e amanhã: os dias da
+ * semana `weekFrom` (no Hoje, a semana da grade) que vêm depois de amanhã,
+ * completados com os seguintes até dar 7. Fora do Hoje, `weekFrom` é
+ * depois de amanhã e o menu mostra os 7 dias a partir dele. Dia que já
+ * passou não entra: ninguém marca uma tarefa para ontem com um toque.
  */
-export function dateMenuOptions(today: string, weekFrom: string, value: string | null = null): DateOption[] {
+export function dateMenuOptions(today: string, weekFrom: string): DateOption[] {
+  const tomorrow = shiftDay(today, 1);
+  const days = daysBetween(weekFrom, shiftDay(weekFrom, 6)).filter((day) => day > tomorrow);
+  let next = days.length ? shiftDay(days[days.length - 1], 1) : shiftDay(tomorrow, 1);
+  while (days.length < 7) {
+    days.push(next);
+    next = shiftDay(next, 1);
+  }
   return [
     { label: "Hoje", day: today },
-    { label: "Amanhã", day: shiftDay(today, 1) },
-    ...daysBetween(weekFrom, shiftDay(weekFrom, 6))
-      .filter((day) => day >= today || day === value)
-      .map((day) => ({ label: formatShortDay(day), day })),
+    { label: "Amanhã", day: tomorrow },
+    ...days.map((day) => ({ label: formatShortDay(day), day })),
   ];
 }
 
@@ -92,43 +98,41 @@ export function lateLabel(lateFrom: string, viewedDay: string, kind: "estudo" | 
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-/** "Sapê: 12/30 · 8 dias de reserva". */
+/** "Sapê: 12 de 30 sessões", e " · 2 atrasadas" só quando houver atraso. */
 export function sapeLine(progress: StudyProgress): string {
-  return `Sapê: ${progress.sessionsDone}/${progress.sessionsTotal} · ${plural(
-    progress.reserveDaysFree,
-    "dia de reserva",
-    "dias de reserva",
-  )}`;
+  const line = `Sapê: ${progress.sessionsDone} de ${progress.sessionsTotal} sessões`;
+  return progress.late ? `${line} · ${plural(progress.late, "atrasada", "atrasadas")}` : line;
 }
 
 /**
  * A linha de situação do Plano: "Em dia" ou "2 atrasadas · 8 dias de
- * reserva", depois "12/30 sessões · 3/11 leituras" e "faltam N dias".
+ * folga", depois "12/30 sessões · 3/11 leituras" e "faltam N dias para o
+ * estágio".
  */
 export function planStatusParts(progress: StudyProgress, today: string, start: string): string[] {
   const parts = [
     progress.late
-      ? `${plural(progress.late, "atrasada", "atrasadas")} · ${plural(progress.reserveDaysFree, "dia de reserva", "dias de reserva")}`
+      ? `${plural(progress.late, "atrasada", "atrasadas")} · ${plural(progress.reserveDaysFree, "dia de folga", "dias de folga")}`
       : "Em dia",
     `${progress.sessionsDone}/${progress.sessionsTotal} sessões · ${progress.readingsDone}/${progress.readingsTotal} leituras`,
   ];
   const left = daysBetween(today, start).length - 1;
-  if (left > 1) parts.push(`faltam ${left} dias`);
-  else if (left === 1) parts.push("falta 1 dia");
-  else if (today === start) parts.push("começa hoje");
+  if (left > 1) parts.push(`faltam ${left} dias para o estágio`);
+  else if (left === 1) parts.push("falta 1 dia para o estágio");
+  else if (today === start) parts.push("o estágio começa hoje");
   return parts;
 }
 
 export interface PlanWeek {
   /** Segunda-feira da semana, ou "reserva". */
   key: string;
-  /** "21–27 dez", ou "Reserva". */
+  /** "21–27 dez", ou "Folga". */
   label: string;
   entries: ScheduleEntry[];
   done: number;
 }
 
-/** O plano em semanas de segunda a domingo; os itens sem dia vão para "Reserva", no fim. */
+/** O plano em semanas de segunda a domingo; os itens sem dia vão para "Folga", no fim. */
 export function planWeeks(entries: ScheduleEntry[]): PlanWeek[] {
   const weeks = new Map<string, PlanWeek>();
   const reserve: ScheduleEntry[] = [];
@@ -143,7 +147,7 @@ export function planWeeks(entries: ScheduleEntry[]): PlanWeek[] {
     weeks.set(from, week);
   }
   const list = [...weeks.values()].sort((a, b) => a.key.localeCompare(b.key));
-  if (reserve.length) list.push({ key: "reserva", label: "Reserva", entries: reserve, done: 0 });
+  if (reserve.length) list.push({ key: "reserva", label: "Folga", entries: reserve, done: 0 });
   for (const week of list) week.done = week.entries.filter((entry) => entry.status === "feito").length;
   return list;
 }

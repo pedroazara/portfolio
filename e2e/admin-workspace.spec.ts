@@ -101,20 +101,25 @@ test("Ctrl K opens the idea capture anywhere, keeps it open after Enter and list
   await expect(dialog).toBeVisible();
   await expect(field).toHaveValue("");
   await expect(field).toBeFocused();
-  await expect(page.getByRole("status").filter({ hasText: "Ideia guardada" })).toBeVisible();
+  // Um só Desfazer por ideia: o da lista "Guardadas agora", sem aviso no rodapé.
   const saved = dialog.getByRole("region", { name: "Guardadas agora", exact: true });
   await expect(saved.getByRole("listitem")).toHaveText([/^Medir a vibração da colhedora/]);
+  await expect(page.getByRole("status").filter({ hasText: "Ideia guardada" })).toHaveCount(0);
 
+  // O botão Guardar só aparece com texto e guarda como o Enter (é o jeito do celular).
+  await expect(dialog.getByRole("button", { name: "Guardar", exact: true })).toHaveCount(0);
   await field.pressSequentially("Primeira linha");
   await page.keyboard.press("Shift+Enter");
   await field.pressSequentially("segunda linha");
-  await page.keyboard.press("Enter");
+  await expect(field).toHaveAttribute("enterkeyhint", "done");
+  await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(field).toBeFocused();
   await expect(saved.getByRole("listitem")).toHaveText([/^Primeira linha/, /^Medir a vibração da colhedora/]);
   expect((await storedNotes(page)).sort()).toEqual(["Medir a vibração da colhedora", "Primeira linha\nsegunda linha"]);
 
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog")).toHaveCount(1);
-  // O aviso fica fora do diálogo; cada linha tem o seu Desfazer no Tab.
+  // Cada linha tem o seu Desfazer no Tab.
   await page.keyboard.press("Tab");
   const undoFirst = dialog.getByRole("button", { name: "Desfazer: Primeira linha", exact: true });
   await expect(undoFirst).toBeFocused();

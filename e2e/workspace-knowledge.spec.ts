@@ -140,7 +140,7 @@ test("failed save prevents leaving the workspace and retains pending text", asyn
   await page.getByPlaceholder("Escreva em Markdown. Cole (Ctrl+V) ou arraste imagens para inseri-las aqui.", { exact: true }).fill("Este texto precisa continuar aqui.");
   await page.getByRole("link", { name: "Pedro Ázara — ir para o portfólio", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/painel\/rascunhos\?dev$/);
-  await expect(page.getByText("Não foi possível salvar seu texto. Tente novamente antes de sair; sua edição continua aqui.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Não deu para salvar seu texto. Tente de novo antes de sair; sua edição continua aqui.", { exact: true })).toBeVisible();
   await expect(page.getByPlaceholder("Escreva em Markdown. Cole (Ctrl+V) ou arraste imagens para inseri-las aqui.", { exact: true })).toHaveValue("Este texto precisa continuar aqui.");
 });
 

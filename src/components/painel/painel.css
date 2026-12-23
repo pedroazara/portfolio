@@ -310,6 +310,23 @@
   background: transparent !important;
 }
 
+/* "Guardar": aparece quando há texto (no celular é o jeito de guardar sem o Enter). */
+.pn-idea-save {
+  flex-shrink: 0;
+  align-self: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--acento-solido);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pn-idea-save:hover {
+  background: var(--acento-solido-hover);
+}
+
 .pn-kbd {
   display: none;
   padding: 0 8px;
@@ -909,21 +926,23 @@ button.pn-check:hover .pn-check-mark {
   font-weight: 600;
 }
 
+/* Desmarcado: com borda, para parecer botão. Marcado: sem borda, com o fundo do acento. */
 .pn-habit-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   min-height: 28px;
-  padding: 0 8px;
+  padding: 0 10px;
+  border: 1px solid var(--borda);
   border-radius: 999px;
+  background: var(--superficie);
   color: var(--tinta-suave);
   font-size: 13px;
 }
 
 .pn-habit-chip:hover {
+  border-color: var(--borda-forte);
   color: var(--tinta);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 @media (pointer: coarse) {
@@ -934,6 +953,7 @@ button.pn-check:hover .pn-check-mark {
 }
 
 .pn-habit-chip[aria-pressed="true"] {
+  border-color: transparent;
   background: var(--acento-suave);
   color: var(--acento-tinta);
   font-weight: 500;
@@ -942,6 +962,125 @@ button.pn-check:hover .pn-check-mark {
 .pn-habit-chip[aria-pressed="true"]::before {
   /* O texto alternativo vazio tira o ✓ do nome acessível (o estado já vem em aria-pressed). */
   content: "✓" / "";
+}
+
+/* ------------------------------------------------------------ hábitos (diálogo) */
+
+.pn-habits {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Nome | 7 círculos | ⋯. Estreito: o nome e o ⋯ em cima, os dias embaixo. */
+.pn-habit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 36px;
+  grid-template-areas: "name days more";
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.pn-habits .pn-list .pn-habit-row {
+  min-height: 48px;
+  border-bottom: 1px solid var(--borda-suave);
+}
+
+.pn-habits .pn-list .pn-habit-row:last-child {
+  border-bottom: 0;
+}
+
+.pn-habit-name {
+  display: flex;
+  grid-area: name;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pn-habit-title {
+  overflow-wrap: anywhere;
+}
+
+.pn-habit-streak {
+  color: var(--tinta-fraca);
+  font-size: 12px;
+}
+
+.pn-habit-days {
+  display: grid;
+  grid-area: days;
+  grid-template-columns: repeat(7, 32px);
+}
+
+.pn-habit-more {
+  grid-area: more;
+}
+
+.pn-habit-day {
+  color: var(--tinta-fraca);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  text-transform: lowercase;
+}
+
+.pn-habit-day[data-today] {
+  color: var(--acento-tinta);
+  font-weight: 600;
+}
+
+.pn-habit-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 40px;
+  border-radius: 8px;
+}
+
+.pn-habit-mark:not(:disabled):hover .pn-check-mark,
+.pn-habit-mark[data-today] .pn-check-mark {
+  border-color: var(--acento);
+}
+
+.pn-habit-mark[data-done] .pn-check-mark {
+  border-color: transparent;
+  background: var(--acento-solido);
+}
+
+.pn-habit-mark[aria-busy] .pn-check-mark {
+  border-style: dashed;
+}
+
+/* Antes da criação: o círculo some quase todo (o disabled geral já apaga o botão). */
+.pn-habit-mark:disabled .pn-check-mark {
+  border-style: dotted;
+}
+
+@media (max-width: 479.98px) {
+  .pn-habit-row {
+    grid-template-columns: minmax(0, 1fr) 36px;
+    grid-template-areas:
+      "name more"
+      "days days";
+  }
+
+  .pn-habits .pn-list .pn-habit-row {
+    padding: 8px 0 4px;
+  }
+
+  .pn-habit-head .pn-habit-name,
+  .pn-habit-head .pn-habit-more {
+    display: none;
+  }
+
+  .pn-habit-days {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .pn-habit-mark {
+    width: 100%;
+  }
 }
 
 /* ------------------------------------------------------------ calendário */
@@ -1099,7 +1238,7 @@ button.pn-check:hover .pn-check-mark {
   font-size: 12px;
 }
 
-/* Mês estreito: número do dia e um ponto por item. */
+/* Mês estreito: número do dia e um ponto quando há algo no dia. */
 .pn-cal-grid[data-view="mes"] .pn-cal-day {
   display: flex;
   flex-direction: column;
@@ -1118,7 +1257,7 @@ button.pn-check:hover .pn-check-mark {
   opacity: 0.45;
 }
 
-/* Estreito, o mês mostra só quantos itens o dia tem; as palavras vêm a partir de 640 px. */
+/* Estreito, o mês mostra só se o dia tem algo; as palavras vêm a partir de 640 px. */
 .pn-cal-grid[data-view="mes"] .pn-cal-entries {
   display: none;
 }
@@ -1128,15 +1267,22 @@ button.pn-check:hover .pn-check-mark {
 }
 
 .pn-cal-grid[data-view="mes"] .pn-cal-count {
-  display: block;
-  color: var(--tinta-fraca);
-  font-size: 11px;
-  line-height: 16px;
+  display: flex;
+  justify-content: center;
+  height: 16px;
+  align-items: center;
 }
 
-.pn-cal-grid[data-view="mes"] .pn-cal-day[aria-current="date"] .pn-cal-count,
-.pn-cal-grid[data-view="mes"] .pn-cal-day[aria-pressed="true"] .pn-cal-count {
-  color: var(--acento-tinta);
+.pn-cal-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--tinta-fraca);
+}
+
+.pn-cal-grid[data-view="mes"] .pn-cal-day[aria-current="date"] .pn-cal-dot,
+.pn-cal-grid[data-view="mes"] .pn-cal-day[aria-pressed="true"] .pn-cal-dot {
+  background: var(--acento-tinta);
 }
 
 @container (min-width: 640px) {
@@ -1265,6 +1411,14 @@ button.pn-check:hover .pn-check-mark {
 .pn-menu-item[aria-checked="true"] {
   color: var(--acento-tinta);
   font-weight: 600;
+}
+
+.pn-menu-head {
+  margin: 0;
+  padding: 6px 12px 4px;
+  color: var(--tinta-fraca);
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .pn-menu-rule {
@@ -1403,8 +1557,9 @@ button.pn-check:hover .pn-check-mark {
   font-variant-numeric: tabular-nums;
 }
 
+/* Atrasado, em todo o painel: tinta-suave e o texto que diz. O acento fica para hoje e o escolhido. */
 .pn-plan-status [data-late] {
-  color: var(--acento-tinta);
+  color: var(--tinta-suave);
   font-weight: 600;
 }
 
@@ -1582,8 +1737,19 @@ button.pn-check:hover .pn-check-mark {
 
 @container (max-width: 719.98px) {
   .pn-board[data-view="ideas"] > .pn-column-task,
-  .pn-board[data-view="tasks"] > .pn-column-ideas {
+  .pn-board[data-view="tasks"] > .pn-column-ideas,
+  .pn-done[data-view="ideas"] {
     display: none;
+  }
+
+  /* O par "Ideias | Tarefas" já diz a metade: o título da coluna fica só para o leitor de tela. */
+  .pn-column-ideas > .pn-column-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -1624,6 +1790,11 @@ button.pn-check:hover .pn-check-mark {
 
   .pn-meta-button {
     min-height: 36px;
+  }
+
+  /* No toque o cartão não some ao apontar: o Projeto vazio fica no diálogo da tarefa. */
+  .pn-task .pn-meta-project:not([data-set]) {
+    display: none;
   }
 }
 
@@ -1754,6 +1925,24 @@ button.pn-check:hover .pn-check-mark {
   height: 36px;
 }
 
+/* "Tarefa": o que a ideia vira, escrito, em vez de uma seta sem nome. */
+.pn-idea-task {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--tinta-suave);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pn-idea-task:hover,
+.pn-idea-task[aria-expanded="true"] {
+  background: var(--superficie-alta);
+  color: var(--tinta);
+}
+
 .pn-task {
   padding: 0 4px 0 0;
 }
@@ -1812,7 +2001,7 @@ button.pn-check:hover .pn-check-mark {
 }
 
 .pn-meta-button[data-late] {
-  color: var(--acento-tinta);
+  color: var(--tinta-suave);
 }
 
 .pn-task-grip {
@@ -2186,6 +2375,11 @@ button.pn-check:hover .pn-check-mark {
   border-bottom: 1px solid var(--borda-suave);
 }
 
+.pn-settings-label {
+  color: var(--tinta-suave);
+  font-size: 13px;
+}
+
 .pn-settings-row,
 .pn-row-actions,
 .pn-history-bar {
@@ -2475,7 +2669,7 @@ button.pn-check:hover .pn-check-mark {
 
 .pn-project-due[data-late],
 .pn-project-meta [data-late] {
-  color: var(--acento-tinta);
+  color: var(--tinta-suave);
 }
 
 @container (min-width: 640px) {
@@ -2620,6 +2814,15 @@ button.pn-check:hover .pn-check-mark {
   margin-left: auto;
 }
 
+/* Com mouse, desvincular, lápis e lixeira só aparecem na linha apontada ou com foco; no toque, sempre. */
+@media (hover: hover) and (pointer: fine) {
+  .pn-project-task:not(:hover):not(:focus-within) .pn-item-actions,
+  .pn-projects .pn-link-row:not(:hover):not(:focus-within) .pn-item-actions,
+  .pn-log-entry:not(:hover):not(:focus-within) .pn-log-actions .pn-icon-button {
+    opacity: 0;
+  }
+}
+
 .pn-log-body {
   margin: 4px 0 0;
   color: var(--tinta);
@@ -2633,6 +2836,12 @@ button.pn-check:hover .pn-check-mark {
   border-left: 2px solid var(--borda-forte);
   color: var(--tinta-suave);
   white-space: pre-line;
+}
+
+.pn-link-paste {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .pn-picker {

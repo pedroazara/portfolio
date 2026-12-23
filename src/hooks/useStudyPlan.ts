@@ -121,7 +121,7 @@ export function useStudyPlan(plan = SAPE_PLAN_ID) {
   };
 
   /**
-   * "Foi hoje": grava a mesma sessão em outro dia. Cria a nova antes de
+   * "Fiz hoje": grava a mesma sessão em outro dia. Cria a nova antes de
    * apagar a velha, para nunca ficar sem nenhuma.
    */
   const redate = async (session: StudySession, studiedOn: string): Promise<StudySession> => {

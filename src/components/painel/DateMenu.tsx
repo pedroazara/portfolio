@@ -7,8 +7,9 @@ interface DateMenuProps {
   /** Hoje em São Paulo. */
   today: string;
   /**
-   * Primeiro dos 7 dias do menu: no Hoje, a segunda-feira da semana da grade;
-   * fora dele, depois de amanhã (`nextDaysFrom`). Dias passados não entram.
+   * De onde vêm os 7 dias do menu: no Hoje, a segunda-feira da semana da
+   * grade (só os dias depois de amanhã, completados com os seguintes); fora
+   * dele, depois de amanhã (`nextDaysFrom`).
    */
   weekFrom: string;
   /** Data atual da tarefa, para marcar no menu e mostrar "Tirar data". */
@@ -20,7 +21,7 @@ interface DateMenuProps {
   disabled?: boolean;
   /** Mostra isto no botão ("sex 25") em vez de "Data"; o nome passa a incluir o texto. */
   display?: string;
-  /** Marca o botão como atrasado (cor do acento). */
+  /** Marca o botão como atrasado (mesma cor de atraso do resto do painel). */
   late?: boolean;
   /** Abre para a direita do botão. */
   alignStart?: boolean;
@@ -29,8 +30,8 @@ interface DateMenuProps {
 }
 
 /**
- * O botão Data, igual em todo lugar: Hoje · Amanhã · 7 dias (sem os que já
- * passaram) · Escolher dia · Tirar data. Fecha com Esc, com um clique fora ou
+ * O botão Data, igual em todo lugar: Hoje · Amanhã · 7 dias (sem repetir
+ * hoje e amanhã, sem os que já passaram) · Escolher dia · Tirar data. Fecha com Esc, com um clique fora ou
  * ao escolher.
  */
 export default function DateMenu({
@@ -76,8 +77,7 @@ export default function DateMenu({
     onPick(day);
   };
 
-  const options = dateMenuOptions(today, weekFrom, value);
-  // Só a primeira opção que bate fica marcada (hoje é "Hoje" e também "sáb 26").
+  const options = dateMenuOptions(today, weekFrom);
   const checkedIndex = value ? options.findIndex((option) => option.day === value) : -1;
   return (
     <div

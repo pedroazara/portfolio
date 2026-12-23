@@ -13,7 +13,7 @@ interface QuietLineProps {
   habitsPending: Set<string>;
   onToggleHabit: (id: string) => void;
   onOpenHabits: () => void;
-  /** "Sapê: 12/30 · 8 dias de reserva", ou nulo sem plano. */
+  /** "Sapê: 12 de 30 sessões", ou nulo sem plano. */
   sape: string | null;
   sapeHref: string;
 }

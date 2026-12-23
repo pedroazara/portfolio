@@ -130,10 +130,13 @@ export default function CalendarGrid({
                   {week ? formatShortDay(day.day) : <span className="pn-mono">{Number(day.day.slice(8, 10))}</span>}
                 </span>
                 {!week && day.entries.length > 0 && (
-                  // Só aparece (e só é lida) no mês estreito, onde as palavras ficam escondidas.
-                  <span className="pn-cal-count pn-mono">
-                    {day.entries.length}
-                    <span className="pn-sr-only">{day.entries.length === 1 ? " item" : " itens"}</span>
+                  // Só aparece (e só é lida) no mês estreito, onde as palavras ficam
+                  // escondidas: um ponto à vista, "N itens" para o leitor de tela.
+                  <span className="pn-cal-count">
+                    <span className="pn-cal-dot" aria-hidden="true" />
+                    <span className="pn-sr-only">
+                      {day.entries.length} {day.entries.length === 1 ? "item" : "itens"}
+                    </span>
                   </span>
                 )}
                 <span className="pn-cal-entries">

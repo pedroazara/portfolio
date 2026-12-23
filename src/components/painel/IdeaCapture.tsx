@@ -23,6 +23,8 @@ interface IdeaFieldProps {
   autoFocus?: boolean;
   /** Mostra "Ctrl K" no canto do campo, no desktop. */
   shortcutHint?: boolean;
+  /** Sem o aviso "Ideia guardada": quem usa (o diálogo) já mostra o Desfazer. */
+  quiet?: boolean;
   onSaved?: (note: AdminNote) => void;
   onUndone?: (note: AdminNote) => void;
 }
@@ -34,11 +36,12 @@ export async function undoIdea(note: AdminNote, onUndone?: (note: AdminNote) => 
 }
 
 /**
- * O campo "Anotar uma ideia": Enter guarda, Shift+Enter quebra a linha.
+ * O campo "Anotar uma ideia": Enter (ou o botão Guardar, que aparece com
+ * texto) guarda, Shift+Enter quebra a linha.
  * O campo esvazia na hora (dá para emendar a próxima ideia enquanto a
  * anterior grava) e devolve o texto se a gravação falhar.
  */
-export function IdeaField({ autoFocus, shortcutHint, onSaved, onUndone }: IdeaFieldProps) {
+export function IdeaField({ autoFocus, shortcutHint, quiet = false, onSaved, onUndone }: IdeaFieldProps) {
   const notify = useToast();
   const errorId = useId();
   const [text, setText] = useState("");
@@ -57,21 +60,23 @@ export function IdeaField({ autoFocus, shortcutHint, onSaved, onUndone }: IdeaFi
     try {
       const note = await createNote({ content });
       onSaved?.(note);
-      notify({
-        message: "Ideia guardada",
-        actions: [
-          {
-            label: "Desfazer",
-            onClick: async () => {
-              try {
-                await undoIdea(note, onUndone);
-              } catch {
-                notify({ message: "Não deu para desfazer. A ideia continua guardada.", tone: "error" });
-              }
+      if (!quiet) {
+        notify({
+          message: "Ideia guardada",
+          actions: [
+            {
+              label: "Desfazer",
+              onClick: async () => {
+                try {
+                  await undoIdea(note, onUndone);
+                } catch {
+                  notify({ message: "Não deu para desfazer. A ideia continua guardada.", tone: "error" });
+                }
+              },
             },
-          },
-        ],
-      });
+          ],
+        });
+      }
     } catch {
       setText((now) => (now.trim() ? `${content}\n${now}` : content));
       setError("Não deu para guardar. O texto continua aqui.");
@@ -101,15 +106,28 @@ export function IdeaField({ autoFocus, shortcutHint, onSaved, onUndone }: IdeaFi
           value={text}
           maxLength={4000}
           aria-busy={saving}
+          enterKeyHint="done"
           aria-describedby={error ? errorId : undefined}
           data-autofocus={autoFocus ? true : undefined}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
         />
-        {shortcutHint && !text && (
-          <kbd className="pn-kbd" aria-hidden="true">
-            {shortcutLabel()}
-          </kbd>
+        {text.trim() ? (
+          <button
+            type="button"
+            className="pn-idea-save"
+            // O mouse não tira o foco do campo: dá para seguir digitando.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => void save()}
+          >
+            Guardar
+          </button>
+        ) : (
+          shortcutHint && (
+            <kbd className="pn-kbd" aria-hidden="true">
+              {shortcutLabel()}
+            </kbd>
+          )
         )}
       </div>
       {error && (
@@ -127,7 +145,7 @@ export function IdeaCaptureDialog({ onClose }: { onClose: () => void }) {
   const [undoing, setUndoing] = useState<string | null>(null);
   const [undoError, setUndoError] = useState("");
   const drop = (note: AdminNote) => setSaved((current) => current.filter((item) => item.id !== note.id));
-  // O aviso fica fora do diálogo (e fora do Tab); cada linha tem o seu Desfazer.
+  // Sem aviso no rodapé: cada linha guardada tem o seu Desfazer, um só por ideia.
   const undo = async (note: AdminNote) => {
     setUndoing(note.id);
     setUndoError("");
@@ -144,6 +162,7 @@ export function IdeaCaptureDialog({ onClose }: { onClose: () => void }) {
       <div className="pn-dialog-body">
         <IdeaField
           autoFocus
+          quiet
           onSaved={(note) => setSaved((current) => [note, ...current])}
           onUndone={drop}
         />

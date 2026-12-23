@@ -88,10 +88,10 @@ test("the study queue shows the next session and reading, not one line per late 
   await expect(list.getByRole("button", { name: /^Concluir Leitura 1 · / })).toBeVisible();
   await expect(list.getByRole("button", { name: /^Concluir Sessão 2 · / })).toHaveCount(0);
   await expect(list.getByRole("button", { name: /^Concluir Sessão 3 · / })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Sapê: 0/30 · 8 dias de reserva", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sapê: 0 de 30 sessões · 2 atrasadas", exact: true })).toBeVisible();
 });
 
-test("marking a late session keeps the planned day, and Foi hoje / Desfazer change it", async ({ page }) => {
+test("marking a late session keeps the planned day, and Fiz hoje / Desfazer change it", async ({ page }) => {
   await openTodayWithPlan(page);
   const list = dayList(page);
   await list.getByRole("button", { name: "Concluir Sessão 1 · Energia e momento do fotoelétron", exact: true }).click();
@@ -103,9 +103,9 @@ test("marking a late session keeps the planned day, and Foi hoje / Desfazer chan
   await expect(list.getByText("atrasada · era de qui 24", { exact: true })).toBeVisible();
   await expect(list.getByRole("link", { name: /atrasada/ })).toHaveCount(0);
   await expect(list.getByRole("button", { name: /^Desmarcar Sessão 1 · / })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Sapê: 1/30 · 8 dias de reserva", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sapê: 1 de 30 sessões · 1 atrasada", exact: true })).toBeVisible();
 
-  await notice.getByRole("button", { name: "Foi hoje", exact: true }).click();
+  await notice.getByRole("button", { name: "Fiz hoje", exact: true }).click();
   const today = page.getByRole("status").filter({ hasText: /^Sessão 1 feita/ });
   await expect(today).not.toContainText("em qua 23");
   await expect(list.getByRole("button", { name: /^Desmarcar Sessão 1 · / })).toBeVisible();
@@ -113,7 +113,7 @@ test("marking a late session keeps the planned day, and Foi hoje / Desfazer chan
   await today.getByRole("button", { name: "Desfazer", exact: true }).click();
   await expect(list.getByRole("button", { name: "Concluir Sessão 1 · Energia e momento do fotoelétron", exact: true })).toBeVisible();
   await expect(list.getByRole("button", { name: /^Desmarcar Sessão 1 · / })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Sapê: 0/30 · 8 dias de reserva", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sapê: 0 de 30 sessões · 2 atrasadas", exact: true })).toBeVisible();
 });
 
 test("a late task moves with Data, a day picked in the grid takes a new task, and Sem data gets a day", async ({ page }) => {
@@ -128,14 +128,22 @@ test("a late task moves with Data, a day picked in the grid takes a new task, an
   const list = dayList(page);
   await expect(list.getByText("era de seg 21", { exact: true })).toBeVisible();
   await expect(list.getByText("fazendo", { exact: true })).toBeVisible();
-  await expect(list.getByRole("link", { name: "Pagar inscrição", exact: true })).toHaveAttribute("href", /\/admin\/painel\/ideias\?item=t-late$/);
+  // Tocar na tarefa abre o diálogo ali mesmo: ele não sai do Hoje.
+  await list.getByRole("button", { name: "Pagar inscrição", exact: true }).click();
+  const taskDialog = page.getByRole("dialog", { name: "Tarefa", exact: true });
+  await expect(taskDialog.getByRole("textbox", { name: "Título", exact: true })).toHaveValue("Pagar inscrição");
+  await taskDialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(taskDialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/admin\/painel\?dev$/);
 
   // Data numa vencida: Amanhã.
   await list.getByRole("button", { name: "Data de Pagar inscrição", exact: true }).click();
   const menu = page.getByRole("menu", { name: "Data de Pagar inscrição", exact: true });
-  // Dias que já passaram não entram, salvo a data atual da tarefa (marcada).
-  await expect(menu.getByRole("menuitemradio")).toHaveText(["Hoje", "Amanhã", "seg 21", "sáb 26", "dom 27"]);
-  await expect(menu.getByRole("menuitemradio", { name: "seg 21", exact: true })).toHaveAttribute("aria-checked", "true");
+  // Sem repetir hoje e amanhã nem oferecer dias passados: no sábado, a semana
+  // da grade só tem o domingo (que é amanhã), então vêm os 7 dias seguintes.
+  await expect(menu.getByRole("menuitemradio")).toHaveText([
+    "Hoje", "Amanhã", "seg 28", "ter 29", "qua 30", "qui 31", "sex 1", "sáb 2", "dom 3",
+  ]);
   await expect(menu.getByRole("menuitem", { name: "Tirar data", exact: true })).toBeVisible();
   await menu.getByRole("menuitemradio", { name: "Amanhã", exact: true }).click();
   await expect(menu).toHaveCount(0);
@@ -148,7 +156,7 @@ test("a late task moves with Data, a day picked in the grid takes a new task, an
   await expect(page.getByRole("heading", { level: 1, name: "Domingo, 27 de dezembro" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Domingo, 27 de dezembro/ })).toHaveAttribute("aria-pressed", "true");
   const sunday = dayList(page, "Lista de Domingo, 27 de dezembro");
-  await expect(sunday.getByRole("link", { name: "Pagar inscrição", exact: true })).toBeVisible();
+  await expect(sunday.getByRole("button", { name: "Pagar inscrição", exact: true })).toBeVisible();
   await expect(sunday.getByText("fazendo", { exact: true })).toHaveCount(0);
 
   // + Tarefa para o dia escolhido.
@@ -158,19 +166,20 @@ test("a late task moves with Data, a day picked in the grid takes a new task, an
   await field.press("Enter");
   await expect(field).toHaveValue("");
   await expect(page.getByRole("status").filter({ hasText: "Tarefa para dom 27" })).toBeVisible();
-  await expect(sunday.getByRole("link", { name: "Ligar para a gráfica", exact: true })).toBeVisible();
+  await expect(sunday.getByRole("button", { name: "Ligar para a gráfica", exact: true })).toBeVisible();
   await expect.poll(async () => (await storedTasks(page)).find(item => item.title === "Ligar para a gráfica")?.due_date).toBe("2026-12-27");
   // Quatro compromissos de prévia em dom 27 e as duas tarefas.
   // O nome do dia começa pela data e segue com o que está escrito nele (3 linhas e "+3").
   await expect(page.getByRole("button", { name: /^Domingo, 27 de dezembro\. / })).toContainText("+3");
 
-  // Sem data: recolhido, com o botão Data que oferece o resto da semana visível.
+  // Sem data: recolhido, com o botão Data (domingo é "Amanhã", não aparece duas vezes).
   const undated = page.getByRole("button", { name: "Sem data (1)", exact: true });
   await expect(undated).toHaveAttribute("aria-expanded", "false");
   await undated.click();
   await page.getByRole("button", { name: "Data de Comprar BME280", exact: true }).click();
   await expect(page.getByRole("menuitemradio", { name: "sex 25", exact: true })).toHaveCount(0);
-  await page.getByRole("menuitemradio", { name: "dom 27", exact: true }).click();
+  await expect(page.getByRole("menuitemradio", { name: "dom 27", exact: true })).toHaveCount(0);
+  await page.getByRole("menuitemradio", { name: "Amanhã", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Tarefa para dom 27" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Sem data/ })).toHaveCount(0);
   await expect.poll(async () => (await storedTasks(page)).find(item => item.id === "t-undated")?.due_date).toBe("2026-12-27");
@@ -187,6 +196,38 @@ test("a late task moves with Data, a day picked in the grid takes a new task, an
   await done.getByRole("button", { name: "Desfazer", exact: true }).click();
   await expect.poll(async () => (await storedTasks(page)).find(item => item.id === "t-doing")?.status).toBe("doing");
   await expect(list.getByText("fazendo", { exact: true })).toBeVisible();
+});
+
+test("only the 3 oldest overdue tasks show, and Passar todas para hoje moves them all with Desfazer", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const late = [
+    task("v1", "Vencida de seg", "todo", "2026-12-21"),
+    task("v2", "Vencida de sex", "todo", "2026-12-18"),
+    task("v3", "Vencida de qui", "todo", "2026-12-24"),
+    task("v4", "Vencida de ter", "todo", "2026-12-15"),
+    task("v5", "Vencida de qua", "todo", "2026-12-23"),
+  ];
+  await seedTasks(page, [...late, task("h1", "Coisa de hoje", "todo", "2026-12-26")]);
+  await page.goto("/admin/painel?dev");
+  const list = dayList(page);
+  await expect(list.getByRole("button", { name: /^Concluir / })).toHaveCount(4);
+  await expect(list.getByRole("button", { name: "Concluir Vencida de ter", exact: true })).toBeVisible();
+  await expect(list.getByRole("button", { name: "Concluir Vencida de qui", exact: true })).toHaveCount(0);
+  await expect(list.getByRole("button", { name: "Concluir Coisa de hoje", exact: true })).toBeVisible();
+  await expect(list.getByText(/^\+2 vencidas/)).toBeVisible();
+
+  await list.getByRole("button", { name: "Passar todas para hoje", exact: true }).click();
+  const notice = page.getByRole("status").filter({ hasText: "5 tarefas passaram para hoje" });
+  await expect(notice).toBeVisible();
+  await expect.poll(async () => (await storedTasks(page)).filter(item => item.due_date === "2026-12-26").length).toBe(6);
+  await expect(list.getByText(/vencidas/)).toHaveCount(0);
+  await expect(list.getByText(/^era de/)).toHaveCount(0);
+
+  await notice.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect
+    .poll(async () => Object.fromEntries((await storedTasks(page)).map(item => [item.id, item.due_date])))
+    .toEqual({ v1: "2026-12-21", v2: "2026-12-18", v3: "2026-12-24", v4: "2026-12-15", v5: "2026-12-23", h1: "2026-12-26" });
+  await expect(list.getByText(/^\+2 vencidas/)).toBeVisible();
 });
 
 test("the day arrows, the Google events of the day and the Month view move together", async ({ page }) => {
@@ -292,7 +333,7 @@ for (const [width, dark] of [[390, false], [320, true]] as const) {
 
     await page.getByRole("button", { name: "Mês", exact: true }).click();
     expect(await fits()).toBe(true);
-    // No mês estreito só a contagem aparece; o leitor de tela ouve "N itens".
+    // No mês estreito só um ponto aparece; o leitor de tela ouve "N itens".
     await expect(page.getByRole("button", { name: /^Quinta, 31 de dezembro\. \d+ ite(m|ns)$/ })).toBeVisible();
     await page.getByRole("button", { name: /^Quinta, 31 de dezembro/ }).click();
     // A grade fica embaixo: tocar num dia leva ao título dele.
@@ -369,7 +410,7 @@ test("every task of the day has Data, the menu works from the keyboard and the f
   await page.keyboard.press("ArrowDown");
   const menu = page.getByRole("menu", { name: "Data de Revisar a introdução", exact: true });
   await expect(menu.getByRole("menuitemradio", { name: "Hoje", exact: true })).toBeFocused();
-  // Hoje também é sáb 26, mas só uma opção fica marcada.
+  // Hoje aparece uma vez só no menu (sem repetir como "sáb 26"), e marcado.
   await expect(menu.locator('[aria-checked="true"]')).toHaveCount(1);
   await page.keyboard.press("End");
   await expect(menu.getByRole("menuitem", { name: "Tirar data", exact: true })).toBeFocused();

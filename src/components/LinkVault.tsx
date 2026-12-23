@@ -111,7 +111,7 @@ export default function LinkVault({ requestedId }: { requestedId?: string | null
   };
   const copyLink = async (link: AdminLink) => {
     try { await navigator.clipboard.writeText(link.url); setCopiedId(link.id); }
-    catch { setError("Não foi possível copiar o endereço. Você pode copiá-lo ao editar o link."); }
+    catch { setError("Não deu para copiar o endereço. Você pode copiá-lo ao editar o link."); }
   };
 
   if (isLoading) return <p className="pn-quiet pn-loading"><Loader2 size={16} className="animate-spin" aria-hidden="true" /> Carregando…</p>;

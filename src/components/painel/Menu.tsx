@@ -25,6 +25,8 @@ interface MenuProps {
   title?: string;
   /** Marca o botão como preenchido (`data-set`), para o CSS dos cartões. */
   set?: boolean;
+  /** Linha de título visível no topo do menu ("Virar tarefa para"). */
+  heading?: string;
 }
 
 /**
@@ -41,6 +43,7 @@ export default function Menu({
   disabled,
   title,
   set,
+  heading,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -108,6 +111,11 @@ export default function Menu({
       </button>
       {open && (
         <div className={`pn-menu${alignStart ? " pn-menu-start" : ""}${up ? " pn-menu-up" : ""}`} id={menuId} role="menu" aria-label={label}>
+          {heading && (
+            <p className="pn-menu-head" aria-hidden="true">
+              {heading}
+            </p>
+          )}
           {items.map((item, index) => (
             <React.Fragment key={`${index}-${item.label}`}>
               {item.separated && <div className="pn-menu-rule" role="separator" />}

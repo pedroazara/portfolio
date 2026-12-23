@@ -196,18 +196,19 @@ test("habit check-ins persist, undo correctly, and fit mobile layouts in both th
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/admin/painel?dev&habitos=1");
   let dialog = page.getByRole("dialog", { name: "Hábitos", exact: true });
-  await dialog.getByRole("textbox", { name: "Nome do novo hábito", exact: true }).fill("Ler 20 páginas");
-  await dialog.getByRole("button", { name: "Criar hábito", exact: true }).click();
+  const name = dialog.getByRole("textbox", { name: "Nome do novo hábito", exact: true });
+  await name.fill("Ler 20 páginas");
+  await name.press("Enter");
+  // Só o essencial: sem barra de progresso, porcentagem nem troca 7/30 dias.
+  await expect(dialog.getByRole("progressbar")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "30 dias", exact: true })).toHaveCount(0);
   const today = dialog.getByRole("button", { name: "Ler 20 páginas, 23 de dezembro", exact: true });
   await expect(today).toHaveAttribute("aria-pressed", "false");
   await expect(
     dialog.getByRole("button", { name: "Ler 20 páginas, 22 de dezembro, antes da criação", exact: true }),
   ).toBeDisabled();
   await today.click();
-  await expect(dialog.getByRole("progressbar", { name: "Hábitos realizados hoje", exact: true })).toHaveAttribute(
-    "aria-valuenow",
-    "100",
-  );
+  await expect(today).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.getByText("1 dia seguido", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
@@ -222,12 +223,8 @@ test("habit check-ins persist, undo correctly, and fit mobile layouts in both th
   const todayAgain = dialog.getByRole("button", { name: "Ler 20 páginas, 23 de dezembro", exact: true });
   await expect(todayAgain).toHaveAttribute("aria-pressed", "true");
   await todayAgain.click();
-  await expect(dialog.getByRole("progressbar", { name: "Hábitos realizados hoje", exact: true })).toHaveAttribute(
-    "aria-valuenow",
-    "0",
-  );
-  await dialog.getByRole("button", { name: "30 dias", exact: true }).click();
-  await expect(todayAgain).toBeVisible();
+  await expect(todayAgain).toHaveAttribute("aria-pressed", "false");
+  await expect(dialog.getByText("1 dia seguido", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: "test-results/productivity/habits-mobile-light.png", fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
@@ -240,13 +237,23 @@ test("habit check-ins persist, undo correctly, and fit mobile layouts in both th
   await expect(page.getByRole("dialog", { name: "Hábitos", exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/productivity/habits-mobile-dark.png", fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  // Excluir fica no ⋯ e pede confirmação.
+  dialog = page.getByRole("dialog", { name: "Hábitos", exact: true });
+  await dialog.getByRole("button", { name: "Mais ações: Ler 20 páginas", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "Excluir hábito?", exact: true });
+  await confirm.getByRole("button", { name: "Excluir", exact: true }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(dialog.getByText("Nenhum hábito.", { exact: true })).toBeVisible();
 });
 
 test("a failed task save keeps the text and a failed habit check-in rolls back", async ({ page }) => {
   await page.goto("/admin/painel?dev&habitos=1");
   const dialog = page.getByRole("dialog", { name: "Hábitos", exact: true });
-  await dialog.getByRole("textbox", { name: "Nome do novo hábito", exact: true }).fill("Estudar TypeScript");
-  await dialog.getByRole("button", { name: "Criar hábito", exact: true }).click();
+  const name = dialog.getByRole("textbox", { name: "Nome do novo hábito", exact: true });
+  await name.fill("Estudar TypeScript");
+  await name.press("Enter");
   const today = dialog.getByRole("button", { name: "Estudar TypeScript, 23 de dezembro", exact: true });
   await expect(today).toBeVisible();
   await page.evaluate((key) => {

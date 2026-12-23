@@ -51,11 +51,19 @@ describe("menu Data", () => {
     ]);
   });
 
-  it("não oferece dias passados, salvo a data atual da tarefa", () => {
-    // Domingo, 27/12: a semana da grade é seg 21 … dom 27.
-    expect(dateMenuOptions("2026-12-27", "2026-12-21").map((option) => option.label)).toEqual(["Hoje", "Amanhã", "dom 27"]);
-    expect(dateMenuOptions("2026-12-27", "2026-12-21", "2026-12-22").map((option) => option.label)).toEqual([
-      "Hoje", "Amanhã", "ter 22", "dom 27",
+  it("não repete hoje e amanhã nem oferece dias passados", () => {
+    // Quarta, 23/12, olhando a semana atual: sexta a domingo e mais 4 dias.
+    expect(dateMenuOptions("2026-12-23", "2026-12-21").map((option) => option.label)).toEqual([
+      "Hoje", "Amanhã", "sex 25", "sáb 26", "dom 27", "seg 28", "ter 29", "qua 30", "qui 31",
+    ]);
+    // Domingo, 27/12: a semana da grade já passou; vêm os 7 dias depois de amanhã.
+    expect(dateMenuOptions("2026-12-27", "2026-12-21").map((option) => option.label)).toEqual([
+      "Hoje", "Amanhã", "ter 29", "qua 30", "qui 31", "sex 1", "sáb 2", "dom 3", "seg 4",
+    ]);
+    // Sábado, 26/12, olhando a semana seguinte: amanhã (dom 27) não repete, a semana entra inteira.
+    expect(dateMenuOptions("2026-12-26", "2026-12-28").map((option) => option.day)).toEqual([
+      "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31",
+      "2027-01-01", "2027-01-02", "2027-01-03",
     ]);
     // Fora do Hoje: os 7 dias depois de amanhã.
     expect(nextDaysFrom("2026-12-27")).toBe("2026-12-29");
@@ -98,31 +106,35 @@ describe("estudo marcado como feito", () => {
 });
 
 describe("situação do plano", () => {
-  it("diz em dia, quanto falta e a reserva", () => {
+  it("diz em dia, quanto falta para o estágio e as sessões", () => {
     const progress = studyProgress(schedule, [], "2026-12-23");
-    expect(sapeLine(progress)).toBe("Sapê: 0/30 · 8 dias de reserva");
+    expect(sapeLine(progress)).toBe("Sapê: 0 de 30 sessões");
     expect(planStatusParts(progress, "2026-12-23", SAPE_DEFAULT_START)).toEqual([
-      "Em dia", "0/30 sessões · 0/11 leituras", "faltam 40 dias",
+      "Em dia", "0/30 sessões · 0/11 leituras", "faltam 40 dias para o estágio",
     ]);
   });
 
   it("conta as atrasadas e o singular", () => {
     const sessions = [logged(item("sessao", 1)), logged(item("leitura", 1))];
     const progress = studyProgress(schedule, sessions, "2026-12-28");
-    expect(planStatusParts(progress, "2027-01-31", SAPE_DEFAULT_START)[2]).toBe("falta 1 dia");
+    expect(planStatusParts(progress, "2027-01-31", SAPE_DEFAULT_START)[2]).toBe("falta 1 dia para o estágio");
     expect(planStatusParts(progress, "2026-12-28", SAPE_DEFAULT_START).slice(0, 2)).toEqual([
-      "3 atrasadas · 8 dias de reserva", "1/30 sessões · 1/11 leituras",
+      "3 atrasadas · 8 dias de folga", "1/30 sessões · 1/11 leituras",
     ]);
-    expect(planStatusParts(progress, SAPE_DEFAULT_START, SAPE_DEFAULT_START)[2]).toBe("começa hoje");
+    expect(planStatusParts(progress, SAPE_DEFAULT_START, SAPE_DEFAULT_START)[2]).toBe("o estágio começa hoje");
     expect(planStatusParts(progress, "2027-02-02", SAPE_DEFAULT_START)).toHaveLength(2);
-    expect(sapeLine({ ...progress, reserveDaysFree: 1 })).toBe("Sapê: 1/30 · 1 dia de reserva");
+    expect(sapeLine(progress)).toBe("Sapê: 1 de 30 sessões · 3 atrasadas");
+    expect(sapeLine({ ...progress, late: 1 })).toBe("Sapê: 1 de 30 sessões · 1 atrasada");
+    expect(planStatusParts({ ...progress, reserveDaysFree: 1 }, "2026-12-28", SAPE_DEFAULT_START)[0]).toBe(
+      "3 atrasadas · 1 dia de folga",
+    );
   });
 
-  it("agrupa por semana de segunda a domingo, com a reserva no fim", () => {
+  it("agrupa por semana de segunda a domingo, com a folga no fim", () => {
     const overview = scheduleOverview(schedule, [logged(item("sessao", 1))], "2026-12-23");
     const weeks = planWeeks(overview.entries);
     expect(weeks.map((week) => week.label)).toEqual([
-      "21–27 dez", "28 dez – 3 jan", "4–10 jan", "11–17 jan", "18–24 jan", "Reserva",
+      "21–27 dez", "28 dez – 3 jan", "4–10 jan", "11–17 jan", "18–24 jan", "Folga",
     ]);
     expect(weeks[0].entries.map((entry) => `${entry.item.kind}${entry.item.number}`)).toEqual([
       "sessao1", "sessao2", "sessao3", "leitura1", "sessao4",

@@ -20,7 +20,7 @@ import TaskDialog from "./painel/TaskDialog";
 import { useToast } from "./painel/Toast";
 import type { useTaskOverrides } from "./painel/useTaskOverrides";
 import { moveTaskToProject } from "./painel/taskProject";
-import { createTask, updateTask, type AdminTask, type TaskStatus } from "../lib/adminToolsService";
+import { createTask, deleteTask, updateTask, type AdminTask, type TaskStatus } from "../lib/adminToolsService";
 import type { AdminWorkspaceProject } from "../lib/workspaceProjectsService";
 import { columnTasks, moveTo, nextPosition, planDrop, projectOfTask, recentDone, type TaskMove } from "../lib/painelTasks";
 import { dayPhrase, nearDay, nextDaysFrom, wasDay } from "../lib/painelToday";
@@ -227,12 +227,30 @@ export default function TasksBoard({
     if (!title) return;
     void write(null, async () => {
       setNewTitle("");
+      let task: AdminTask;
       try {
-        keep(await createTask({ title, status: "todo", position: nextPosition(tasks, "todo") }));
+        task = await createTask({ title, status: "todo", position: nextPosition(tasks, "todo") });
       } catch (cause) {
         setNewTitle((now) => now || title);
         throw cause;
       }
+      keep(task);
+      notify({
+        message: "Tarefa criada",
+        actions: [
+          {
+            label: "Desfazer",
+            onClick: () =>
+              afterWrites(
+                () =>
+                  void write(task.id, async () => {
+                    await deleteTask(task.id);
+                    drop(task.id);
+                  }),
+              ),
+          },
+        ],
+      });
     });
   };
 
@@ -320,7 +338,8 @@ export default function TasksBoard({
       </div>
 
       {done.length > 0 && (
-        <section className="pn-section pn-done" aria-labelledby="pn-done-title">
+        // Fica com as tarefas: no estreito, some junto com elas na metade Ideias.
+        <section className="pn-section pn-done" data-view={view} aria-labelledby="pn-done-title">
           <h2 id="pn-done-title" className="pn-section-title">
             <button
               type="button"
@@ -498,7 +517,7 @@ function TaskCard({
               // direita passaria da tela a 320 px.
               <Menu
                 label={`Projeto de ${task.title}: ${project?.title ?? "nenhum"}`}
-                buttonClassName="pn-meta-button"
+                buttonClassName="pn-meta-button pn-meta-project"
                 set={Boolean(project)}
                 disabled={busy}
                 items={[

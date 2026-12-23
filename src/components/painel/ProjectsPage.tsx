@@ -14,7 +14,15 @@ import type { PersonalWorkspaceData } from "../../hooks/usePersonalWorkspace";
 import type { Project } from "../../types";
 import { useLocalePath } from "../../lib/routes";
 import { slugOf } from "../../utils/slug";
-import { createTask, probeTaskDueDate, taskDueDateSupport, updateTask, type AdminTask } from "../../lib/adminToolsService";
+import {
+  createLink,
+  createTask,
+  probeTaskDueDate,
+  taskDueDateSupport,
+  updateTask,
+  type AdminLink,
+  type AdminTask,
+} from "../../lib/adminToolsService";
 import {
   createWorkspaceProject,
   deleteWorkspaceProject,
@@ -227,7 +235,7 @@ export default function ProjectsPage({
     try {
       await action();
     } catch (cause) {
-      setError(errorMessage(cause, "Não foi possível salvar. Tente novamente."));
+      setError(errorMessage(cause, "Não deu para salvar. Tente de novo."));
     } finally {
       pending.current = false;
       setBusy("");
@@ -281,7 +289,7 @@ export default function ProjectsPage({
           await onReload();
         } catch (cause) {
           setActionError(
-            errorMessage(cause, "O projeto foi salvo, mas não foi possível atualizar a lista. Atualize para ver a versão salva."),
+            errorMessage(cause, "O projeto foi salvo, mas não deu para atualizar a lista. Atualize para ver a versão salva."),
           );
         }
       },
@@ -326,7 +334,7 @@ export default function ProjectsPage({
                 <span className="pn-project-state"> · {statusLabel(project.status).toLowerCase()}</span>
               ) : null}
             </span>
-            <span className="pn-project-next">{workspaceLoading ? "" : next?.title ?? "Sem tarefa pendente"}</span>
+            <span className="pn-project-next">{workspaceLoading ? "" : next?.title ?? "Sem próxima tarefa"}</span>
             {project.due_date && (
               <span className="pn-project-due pn-mono" data-late={late || undefined}>
                 {project.status === "completed" ? formatDayMonth(project.due_date, today) : dueLabel(project.due_date, today)}
@@ -342,7 +350,12 @@ export default function ProjectsPage({
           <h1 ref={listHeading} tabIndex={-1} className="pn-title">
             Projetos
           </h1>
-          <button type="button" className="pn-button" disabled={Boolean(error) || loading} onClick={() => openEditor()}>
+          <button
+            type="button"
+            className="pn-button pn-button-primary"
+            disabled={Boolean(error) || loading}
+            onClick={() => openEditor()}
+          >
             Novo projeto
           </button>
         </div>
@@ -438,6 +451,9 @@ export default function ProjectsPage({
         </span>
       </div>
       <header className="pn-project-head">
+        <h1 ref={detailHeading} tabIndex={-1} className="pn-title">
+          {selected.title}
+        </h1>
         <p className="pn-project-meta">
           <span>{statusLabel(selected.status)}</span>
           {selected.due_date && (
@@ -446,9 +462,6 @@ export default function ProjectsPage({
             </span>
           )}
         </p>
-        <h1 ref={detailHeading} tabIndex={-1} className="pn-title">
-          {selected.title}
-        </h1>
         {selected.goal ? (
           <p className="pn-project-goal">{selected.goal}</p>
         ) : (
@@ -456,37 +469,32 @@ export default function ProjectsPage({
             Definir objetivo
           </button>
         )}
-        <section className="pn-portfolio-line" aria-label="Vínculo com o portfólio">
-          {portfolioUnavailable && selected.portfolio_project_id ? (
-            <span className="pn-quiet">
-              {portfolioLoading ? "Carregando o projeto do site…" : "Não foi possível consultar o projeto do site."}
-            </span>
-          ) : selectedPublic ? (
-            <>
+        {/* Vincular e trocar o vínculo ficam no Editar; aqui só o que ele usa. */}
+        {selected.portfolio_project_id && (
+          <section className="pn-portfolio-line" aria-label="Vínculo com o portfólio">
+            {portfolioUnavailable ? (
               <span className="pn-quiet">
-                No site: {selectedPublic.title} · {selectedPublic.draft ? "Rascunho" : "Publicado"}
+                {portfolioLoading ? "Carregando o projeto do site…" : "Não deu para consultar o projeto do site."}
               </span>
-              {!selectedPublic.draft && (
-                <Link className="pn-link" to={lp(`/projetos/${encodeURIComponent(slugOf(selectedPublic))}`)}>
-                  Ver no site
+            ) : selectedPublic ? (
+              <>
+                <span className="pn-quiet">
+                  No site: {selectedPublic.title} · {selectedPublic.draft ? "Rascunho" : "Publicado"}
+                </span>
+                {!selectedPublic.draft && (
+                  <Link className="pn-link" to={lp(`/projetos/${encodeURIComponent(slugOf(selectedPublic))}`)}>
+                    Ver no site
+                  </Link>
+                )}
+                <Link className="pn-link" to={lp(`/admin/projetos/${encodeURIComponent(slugOf(selectedPublic))}`)}>
+                  Editar conteúdo
                 </Link>
-              )}
-              <Link className="pn-link" to={lp(`/admin/projetos/${encodeURIComponent(slugOf(selectedPublic))}`)}>
-                Editar conteúdo
-              </Link>
-            </>
-          ) : selected.portfolio_project_id ? (
-            <span className="pn-quiet">Projeto do portfólio indisponível</span>
-          ) : null}
-          <button
-            type="button"
-            className="pn-link"
-            disabled={Boolean(busy) || portfolioUnavailable}
-            onClick={() => openEditor(selected)}
-          >
-            {selected.portfolio_project_id ? "Alterar vínculo" : "Vincular ao site"}
-          </button>
-        </section>
+              </>
+            ) : (
+              <span className="pn-quiet">Projeto do portfólio indisponível</span>
+            )}
+          </section>
+        )}
       </header>
 
       {actionError && (
@@ -754,7 +762,7 @@ function ProjectTasks({
     try {
       await action();
     } catch (cause) {
-      onError(errorMessage(cause, "Não foi possível salvar. Tente novamente."));
+      onError(errorMessage(cause, "Não deu para salvar. Tente de novo."));
     } finally {
       pending.current = false;
       setBusy("");
@@ -785,7 +793,7 @@ function ProjectTasks({
             await onReload();
           } catch (refreshCause) {
             throw new Error(
-              `A tarefa foi criada no quadro, mas não foi possível vincular nem atualizar o projeto. ${errorMessage(refreshCause, "Falha ao atualizar.")} Atualize os projetos antes de tentar vincular a tarefa criada; ela não será duplicada.`,
+              `A tarefa foi criada no quadro, mas não deu para vincular nem atualizar o projeto. ${errorMessage(refreshCause, "Falha ao atualizar.")} Atualize os projetos antes de tentar vincular a tarefa criada; ela não será duplicada.`,
             );
           }
           throw new Error(
@@ -1039,11 +1047,36 @@ function ProjectLinks({ project, workspace, unavailable, onReload, onOpenLink }:
   const [pickerError, setPickerError] = useState("");
   const pickerVersion = useRef<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const [created, setCreated] = useState<AdminLink[]>([]);
   const links = workspace.links.filter((link) => project.link_ids.includes(link.id));
   const query = pickerQuery.trim().toLocaleLowerCase("pt-BR");
-  const options = workspace.links.filter((link) =>
-    `${link.title} ${link.url}`.toLocaleLowerCase("pt-BR").includes(query),
-  );
+  // Os criados aqui entram já, antes de a lista do espaço recarregar.
+  const known = [...created.filter((link) => !workspace.links.some((other) => other.id === link.id)), ...workspace.links];
+  const options = known.filter((link) => `${link.title} ${link.url}`.toLocaleLowerCase("pt-BR").includes(query));
+
+  /** "Colar endereço": salva o link novo em Links e já o marca para este projeto. */
+  const addPasted = async () => {
+    const entered = pasted.trim();
+    if (!entered || busy) return;
+    const url = referenceUrl(/^[a-z][a-z\d+.-]*:/i.test(entered) ? entered : `https://${entered}`);
+    if (!url) {
+      setPickerError("Esse endereço não parece um link. Cole um que comece com https://.");
+      return;
+    }
+    setBusy(true);
+    setPickerError("");
+    try {
+      const link = await createLink({ url, title: new URL(url).hostname.replace(/^www\./, "") });
+      setCreated((current) => [link, ...current]);
+      setPickerIds((current) => [...current, link.id]);
+      setPasted("");
+    } catch (cause) {
+      setPickerError(errorMessage(cause, "Não deu para salvar o link. Tente de novo."));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const save = async (ids: string[], version: string | undefined, after: () => void, onError: (message: string) => void) => {
     if (busy) return;
@@ -1053,14 +1086,11 @@ function ProjectLinks({ project, workspace, unavailable, onReload, onOpenLink }:
       await onReload();
       after();
     } catch (cause) {
-      onError(errorMessage(cause, "Não foi possível salvar. Tente novamente."));
+      onError(errorMessage(cause, "Não deu para salvar. Tente de novo."));
     } finally {
       setBusy(false);
     }
   };
-
-  // Sem links salvos nem ligados, a seção não aparece.
-  if (!links.length && !workspace.links.length) return null;
 
   return (
     <section className="pn-section" aria-label="Links do projeto">
@@ -1075,10 +1105,11 @@ function ProjectLinks({ project, workspace, unavailable, onReload, onOpenLink }:
             pickerVersion.current = project.updated_at;
             setPickerQuery("");
             setPickerError("");
+            setPasted("");
             setPicker(true);
           }}
         >
-          Vincular
+          + Link
         </button>
       </div>
       {links.length ? (
@@ -1090,7 +1121,7 @@ function ProjectLinks({ project, workspace, unavailable, onReload, onOpenLink }:
                 href={referenceUrl(link.url)}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`Abrir referência ${link.title || link.url} em nova aba`}
+                aria-label={`Abrir link ${link.title || link.url} em nova aba`}
               >
                 {link.title || link.url}
               </a>
@@ -1098,8 +1129,8 @@ function ProjectLinks({ project, workspace, unavailable, onReload, onOpenLink }:
                 <button
                   type="button"
                   className="pn-icon-button"
-                  title="Editar referência"
-                  aria-label={`Editar referência ${link.title || link.url}`}
+                  title="Editar link"
+                  aria-label={`Editar link ${link.title || link.url}`}
                   onClick={() => onOpenLink(link.id)}
                 >
                   <Pencil size={14} aria-hidden="true" />
@@ -1129,7 +1160,7 @@ function ProjectLinks({ project, workspace, unavailable, onReload, onOpenLink }:
         <p className="pn-quiet">Nenhum link.</p>
       )}
       {picker && (
-        <WorkspaceDialog title="Vincular links" onClose={() => !busy && setPicker(false)}>
+        <WorkspaceDialog title="Adicionar links" onClose={() => !busy && setPicker(false)}>
           <form
             className="pn-form"
             onSubmit={(event) => {
@@ -1137,8 +1168,30 @@ function ProjectLinks({ project, workspace, unavailable, onReload, onOpenLink }:
               void save(pickerIds, pickerVersion.current, () => setPicker(false), setPickerError);
             }}
           >
+            <span className="pn-add pn-link-paste">
+              <input
+                data-autofocus
+                type="url"
+                inputMode="url"
+                aria-label="Colar endereço de um link novo"
+                placeholder="Colar endereço"
+                value={pasted}
+                disabled={busy}
+                onChange={(event) => setPasted(event.target.value)}
+                onKeyDown={(event) => {
+                  // Enter aqui salva o link novo, não o formulário.
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  void addPasted();
+                }}
+              />
+              {pasted.trim() && (
+                <button type="button" className="pn-chip-button" disabled={busy} onClick={() => void addPasted()}>
+                  Adicionar
+                </button>
+              )}
+            </span>
             <input
-              data-autofocus
               type="search"
               className="pn-search"
               aria-label="Buscar links para vincular"
@@ -1147,7 +1200,9 @@ function ProjectLinks({ project, workspace, unavailable, onReload, onOpenLink }:
               onChange={(event) => setPickerQuery(event.target.value)}
             />
             <div className="pn-picker">
-              {options.length ? (
+              {!known.length ? (
+                <p className="pn-quiet">Nenhum link salvo ainda.</p>
+              ) : options.length ? (
                 options.map((link) => (
                   <label key={link.id} className="pn-picker-option">
                     <input

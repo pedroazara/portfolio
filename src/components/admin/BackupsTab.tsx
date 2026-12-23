@@ -59,7 +59,7 @@ export default function BackupsTab({
       setBackups(await listBackups());
     } catch (err) {
       console.error("Erro ao listar backups:", err);
-      setError(t("Não foi possível carregar o histórico de backups.", "Could not load backup history."));
+      setError(t("Não deu para carregar o histórico de backups.", "Could not load backup history."));
     } finally {
       setIsLoading(false);
     }
@@ -72,7 +72,7 @@ export default function BackupsTab({
       setFullBackups(await listFullBackups());
     } catch (err) {
       console.error("Erro ao listar backups completos:", err);
-      setError(t("Não foi possível carregar os backups completos.", "Could not load full backups."));
+      setError(t("Não deu para carregar os backups completos.", "Could not load full backups."));
     } finally {
       setIsLoadingFull(false);
     }
@@ -91,7 +91,7 @@ export default function BackupsTab({
       await loadBackups();
     } catch (err) {
       console.error("Erro ao criar backup manual:", err);
-      setError(t("Não foi possível criar o backup agora.", "Could not create the backup right now."));
+      setError(t("Não deu para criar o backup agora.", "Could not create the backup right now."));
     } finally {
       setIsCreating(false);
     }
@@ -105,7 +105,7 @@ export default function BackupsTab({
       await loadFullBackups();
     } catch (err) {
       console.error("Erro ao criar backup completo:", err);
-      setError(t("Não foi possível criar o backup completo agora.", "Could not create the full backup right now."));
+      setError(t("Não deu para criar o backup completo agora.", "Could not create the full backup right now."));
     } finally {
       setIsCreatingFull(false);
       setFullProgress("");
@@ -138,7 +138,7 @@ export default function BackupsTab({
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error("Erro ao baixar backup completo:", err);
-      setError(t("Não foi possível baixar este backup.", "Could not download this backup."));
+      setError(t("Não deu para baixar este backup.", "Could not download this backup."));
     } finally {
       setDownloadingFullName(null);
     }
@@ -175,7 +175,7 @@ export default function BackupsTab({
     } catch (err) {
       console.error("Erro ao restaurar backup:", err);
       if (err instanceof SafetyBackupError) throw err;
-      throw new Error(t("Não foi possível restaurar este backup.", "Could not restore this backup."));
+      throw new Error(t("Não deu para restaurar este backup.", "Could not restore this backup."));
     } finally {
       setRestoringKey(null);
       setFullProgress("");
@@ -196,7 +196,7 @@ export default function BackupsTab({
       }
     } catch (err) {
       console.error("Erro ao apagar backup:", err);
-      throw new Error(t("Não foi possível apagar este backup.", "Could not delete this backup."));
+      throw new Error(t("Não deu para apagar este backup.", "Could not delete this backup."));
     } finally {
       setDeletingKey(null);
     }

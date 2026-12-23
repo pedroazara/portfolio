@@ -149,7 +149,7 @@ function Hub({
       await action();
     } catch {
       setLeaveError(
-        "Não foi possível salvar seu texto. Tente novamente antes de sair; sua edição continua aqui.",
+        "Não deu para salvar seu texto. Tente de novo antes de sair; sua edição continua aqui.",
       );
     } finally {
       leavingRef.current = false;
@@ -331,7 +331,7 @@ function Hub({
                   </p>
                 }
               >
-                <PortfolioAdminPanel {...admin} onLogout={onLogout}>
+                <PortfolioAdminPanel {...admin}>
                   <section id="historico" aria-labelledby="pn-historico" className="pn-settings-section">
                     <h2 id="pn-historico" className="pn-section-title">
                       Histórico de edições

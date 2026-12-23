@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, ChevronDown, MoreHorizontal } from "lucide-react";
+import { ChevronDown, MoreHorizontal } from "lucide-react";
 import TasksBoard from "../TasksBoard";
 import WorkspaceDialog from "../admin/WorkspaceDialog";
 import Menu from "./Menu";
@@ -60,7 +60,7 @@ const errorText = (cause: unknown, fallback: string) =>
 
 /**
  * Ideias: o campo de anotar, a coluna de ideias soltas e o quadro de
- * tarefas. Uma ideia vira tarefa pela seta; o menu ⋯ a transforma em
+ * tarefas. Uma ideia vira tarefa pelo botão "Tarefa"; o menu ⋯ a transforma em
  * projeto ou rascunho, sem trocar de tela.
  */
 export default function IdeasPage({ notes, tasks, loading, error, onRetry, projects, path, requestedId }: IdeasPageProps) {
@@ -325,7 +325,7 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
       <IdeaField shortcutHint />
       <div className="pn-segmented pn-board-switch" role="group" aria-label="Mostrar">
         <button type="button" aria-pressed={view === "ideas"} onClick={() => setView("ideas")}>
-          Ideias ({visible.length})
+          Ideias
         </button>
         <button type="button" aria-pressed={view === "tasks"} onClick={() => setView("tasks")}>
           Tarefas
@@ -376,8 +376,8 @@ function IdeaCard({ note, busy, taskDays, toTask, toProject, toDraft, remove, ed
         {taskDays ? (
           <Menu
             label={`Virar tarefa: ${title}`}
-            buttonClassName="pn-icon-button"
-            title="Virar tarefa para…"
+            buttonClassName="pn-idea-task"
+            heading="Virar tarefa para"
             disabled={working}
             items={[
               { label: "Sem data", onSelect: () => toTask(note, null) },
@@ -388,18 +388,17 @@ function IdeaCard({ note, busy, taskDays, toTask, toProject, toDraft, remove, ed
               })),
             ]}
           >
-            <ArrowRight size={16} aria-hidden="true" />
+            Tarefa
           </Menu>
         ) : (
           <button
             type="button"
-            className="pn-icon-button"
-            title="Virar tarefa"
+            className="pn-idea-task"
             aria-label={`Virar tarefa: ${title}`}
             disabled={working}
             onClick={() => toTask(note)}
           >
-            <ArrowRight size={16} aria-hidden="true" />
+            Tarefa
           </button>
         )}
         <Menu
@@ -409,7 +408,7 @@ function IdeaCard({ note, busy, taskDays, toTask, toProject, toDraft, remove, ed
           disabled={working}
           items={[
             { label: "Virar projeto", onSelect: () => toProject(note) },
-            { label: "Escrever sobre isso", onSelect: () => toDraft(note) },
+            { label: "Virar rascunho", onSelect: () => toDraft(note) },
             { label: "Excluir", onSelect: () => remove(note), separated: true },
           ]}
         >

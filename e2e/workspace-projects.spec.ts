@@ -145,7 +145,7 @@ test("a new project gets a dated task, and the list shows name, next task and de
   await expect(tasksRegion(page).getByRole("button", { name: "Reabrir Calibrar a célula de carga", exact: true })).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "← Projetos", exact: true }).click();
-  await expect(page.getByRole("button", { name: /^Sensor de café/ })).toContainText("Sem tarefa pendente");
+  await expect(page.getByRole("button", { name: /^Sensor de café/ })).toContainText("Sem próxima tarefa");
 });
 
 test("an overdue project says when it was due and completed projects fold away", async ({ page }) => {
@@ -164,13 +164,13 @@ test("linking, unlinking and deleting a project preserve the original notes, lin
   await seed(page);
   await openProject(page);
   const links = page.getByRole("region", { name: "Links do projeto", exact: true });
-  await links.getByRole("button", { name: "Vincular", exact: true }).click();
-  const picker = page.getByRole("dialog", { name: "Vincular links", exact: true });
+  await links.getByRole("button", { name: "+ Link", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Adicionar links", exact: true });
   await picker.getByRole("searchbox", { name: "Buscar links para vincular", exact: true }).fill("sensor");
   await picker.getByRole("checkbox", { name: /Manual do sensor/ }).check();
   await picker.getByRole("button", { name: "Salvar vínculos", exact: true }).click();
   await expect(links).toContainText("Manual do sensor");
-  await expect(links.getByRole("link", { name: "Abrir referência Manual do sensor em nova aba", exact: true })).toHaveAttribute(
+  await expect(links.getByRole("link", { name: "Abrir link Manual do sensor em nova aba", exact: true })).toHaveAttribute(
     "href",
     "https://example.com/sensor",
   );
@@ -187,6 +187,28 @@ test("linking, unlinking and deleting a project preserve the original notes, lin
   expect(original.tasks).toEqual(fixture.tasks);
   expect(original.notes).toEqual(fixture.notes);
   expect(original.links).toEqual(fixture.links);
+});
+
+test("+ Link saves a pasted address in Links and ties it to the project", async ({ page }) => {
+  await seed(page);
+  await openProject(page);
+  const links = page.getByRole("region", { name: "Links do projeto", exact: true });
+  await links.getByRole("button", { name: "+ Link", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Adicionar links", exact: true });
+  const paste = picker.getByRole("textbox", { name: "Colar endereço de um link novo", exact: true });
+  await expect(paste).toBeFocused();
+  await paste.fill("example.org/datasheet");
+  await paste.press("Enter");
+  await expect(paste).toHaveValue("");
+  await expect(picker.getByRole("checkbox", { name: /example\.org/ })).toBeChecked();
+  await picker.getByRole("button", { name: "Salvar vínculos", exact: true }).click();
+  await expect(picker).not.toBeVisible();
+  await expect(links.getByRole("link", { name: "Abrir link example.org em nova aba", exact: true })).toHaveAttribute(
+    "href",
+    "https://example.org/datasheet",
+  );
+  const saved = (await workspaceRecords(page)).links.find((link: { url: string }) => link.url === "https://example.org/datasheet");
+  expect(saved).toMatchObject({ title: "example.org" });
 });
 
 test("the next task skips removed and completed tasks, and a task opens right in the project", async ({ page }) => {
@@ -213,7 +235,7 @@ test("the next task skips removed and completed tasks, and a task opens right in
   await tasksRegion(page).getByRole("button", { name: "Concluir Medir a resposta do sensor", exact: true }).click();
   await expect(tasksRegion(page)).toContainText("Nada a fazer.");
   await page.getByRole("button", { name: "← Projetos", exact: true }).click();
-  await expect(page.getByRole("button", { name: /^Bancada de espectroscopia/ })).toContainText("Sem tarefa pendente");
+  await expect(page.getByRole("button", { name: /^Bancada de espectroscopia/ })).toContainText("Sem próxima tarefa");
   expect((await projectRecords(page))[0].status).toBe("active");
 });
 
@@ -280,9 +302,9 @@ for (const width of [320, 390]) {
       await page.screenshot({ path: `test-results/projects-${width}-${dark ? "dark" : "light"}.png`, fullPage: true });
       await page
         .getByRole("region", { name: "Links do projeto", exact: true })
-        .getByRole("button", { name: "Vincular", exact: true })
+        .getByRole("button", { name: "+ Link", exact: true })
         .click();
-      const dialog = page.getByRole("dialog", { name: "Vincular links", exact: true });
+      const dialog = page.getByRole("dialog", { name: "Adicionar links", exact: true });
       const box = await dialog.boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(width);

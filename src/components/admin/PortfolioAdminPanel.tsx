@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from "react";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { ResumeData } from "../../types";
 import { isDevPreview } from "../../lib/devPreview";
 import { connectGoogleAgenda, disconnectGoogleAgenda, fetchGoogleAgendaStatus } from "../../lib/googleAgendaService";
@@ -29,7 +29,10 @@ export interface PortfolioAdminPanelProps {
   onClearAll: () => void;
   onOpenImageBank: () => void;
   onOpenPdfPreview: () => void;
-  /** Ausente no modo de teste local, que não tem sessão para encerrar. */
+  /**
+   * Ausente no modo de teste local, que não tem sessão para encerrar. Quem
+   * usa é a navegação do painel (o Sair fica só lá); esta tela não mostra.
+   */
   onLogout?: () => void | Promise<void>;
   language?: "pt" | "en";
   /** Seções extras antes do Avançado (o histórico de edições). */
@@ -61,11 +64,9 @@ export default function PortfolioAdminPanel({
   onClearAll,
   onOpenImageBank,
   onOpenPdfPreview,
-  onLogout,
   language = "pt",
   children,
 }: PortfolioAdminPanelProps) {
-  const [loggingOut, setLoggingOut] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [google, setGoogle] = useState<GoogleLine>("loading");
   const [googleError, setGoogleError] = useState("");
@@ -95,21 +96,14 @@ export default function PortfolioAdminPanel({
         ? "salvo só neste navegador"
         : "sincronizado";
 
-  const logout = async () => {
-    if (!onLogout || loggingOut) return;
-    setLoggingOut(true);
-    try {
-      await onLogout();
-    } finally {
-      setLoggingOut(false);
-    }
-  };
-
   return (
     <div className="pn-settings">
       <Section title="Site">
         <div className="pn-settings-row">
-          <div role="group" aria-label="Modo do site" className="pn-segmented">
+          <span className="pn-settings-label" id="pn-site-mode">
+            Modo do site
+          </span>
+          <div role="group" aria-labelledby="pn-site-mode" className="pn-segmented">
             <button type="button" aria-pressed={!isEditMode} onClick={() => onEditModeChange(false)}>
               Pré-visualizar
             </button>
@@ -197,14 +191,6 @@ export default function PortfolioAdminPanel({
 
       <Section title="Conta">
         <SecurityTab language={language} />
-        {onLogout && (
-          <div>
-            <button type="button" className="pn-button" onClick={() => void logout()} disabled={loggingOut}>
-              {loggingOut && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
-              Sair
-            </button>
-          </div>
-        )}
       </Section>
 
       {children}

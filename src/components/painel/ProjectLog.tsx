@@ -1,6 +1,8 @@
 import React, { useId, useRef, useState } from "react";
 import { Pencil, RefreshCw, Trash2 } from "lucide-react";
 import WorkspaceDialog from "../admin/WorkspaceDialog";
+import { todayKey } from "../../lib/dailyUpdates";
+import { formatDayMonth, instantDay } from "../../lib/painelCalendar";
 import {
   updateWorkspaceProject,
   type AdminWorkspaceProject,
@@ -20,14 +22,13 @@ const KIND_LABEL: Partial<Record<WorkspaceProjectUpdate["kind"], string>> = {
   blocker: "Impedimento",
 };
 
+const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+
+/** "23 dez · 14:05", no mesmo formato de data do resto do painel (dia em São Paulo). */
 function logDate(value: string) {
-  return new Date(value).toLocaleString("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${formatDayMonth(instantDay(value), todayKey())} · ${clock.format(date)}`;
 }
 
 /**
@@ -68,10 +69,10 @@ export default function ProjectLog({ project, onReload }: Props) {
       try {
         await onReload();
       } catch {
-        setError("A alteração foi salva, mas não foi possível atualizar a lista. Recarregue os dados para continuar.");
+        setError("A alteração foi salva, mas não deu para atualizar a lista. Recarregue os dados para continuar.");
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Não foi possível salvar. Tente novamente.");
+      setError(cause instanceof Error ? cause.message : "Não deu para salvar. Tente de novo.");
     } finally {
       pending.current = false;
       setBusy("");
@@ -89,7 +90,7 @@ export default function ProjectLog({ project, onReload }: Props) {
       setEditor((value) => (value ? { ...value, version: null } : value));
       setDeleteTarget((value) => (value ? { ...value, version: null } : value));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Não foi possível atualizar os dados.");
+      setError(cause instanceof Error ? cause.message : "Não deu para atualizar os dados.");
     } finally {
       pending.current = false;
       setBusy("");

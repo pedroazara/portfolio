@@ -152,11 +152,27 @@ describe("dayAgenda", () => {
       "Prazo: Sensor de café",
     ]);
     expect(agenda.items[0]).toMatchObject({ lateFrom: "2026-12-24", meta: "1h30", label: "Sessão 2" });
-    expect(agenda.items[4]).toMatchObject({ time: "14:00", endTime: "15:00", label: "14:00 Reunião IC", meta: "Google" });
+    expect(agenda.items[4]).toMatchObject({ time: "14:00", endTime: "15:00", label: "14:00 Reunião IC" });
+    expect(agenda.items[4].meta).toBeUndefined();
     expect(agenda.items.find((entry) => entry.title === "Revisar artigo")?.lateFrom).toBe("2026-12-21");
     expect(agenda.items.find((entry) => entry.title === "Slides da banca")?.meta).toBe("TCC");
     expect(titles(agenda.done)).toEqual(["Mandar e-mail", "Feita às 23h"]);
-    expect(agenda).toMatchObject({ isToday: true, free: false, moreLate: 0 });
+    expect(agenda).toMatchObject({ isToday: true, free: false, moreLate: 0, moreOverdue: 0 });
+    expect(agenda.overdue.map((one) => one.id)).toEqual(["vencida"]);
+  });
+
+  it("mostra só as 3 vencidas mais antigas e conta o resto", () => {
+    const late = ["2026-12-24", "2026-12-14", "2026-12-21", "2026-12-18", "2026-12-25"].map((due, index) =>
+      task(`v${index}`, { title: `Vencida ${due.slice(8)}`, due_date: due }),
+    );
+    const agenda = dayAgenda(input({ tasks: [...late, task("hoje", { title: "De hoje", due_date: "2026-12-26" })] }), "2026-12-26");
+    expect(titles(agenda.items.filter((entry) => entry.kind === "tarefa"))).toEqual([
+      "Vencida 14", "Vencida 18", "Vencida 21", "De hoje",
+    ]);
+    expect(agenda.moreOverdue).toBe(2);
+    expect(agenda.overdue).toHaveLength(5);
+    // Em outro dia não há vencidas.
+    expect(dayAgenda(input({ tasks: late }), "2026-12-27")).toMatchObject({ overdue: [], moreOverdue: 0 });
   });
 
   it("num dia futuro mostra o que está marcado para ele, sem fila nem vencidas", () => {

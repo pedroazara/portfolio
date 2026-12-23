@@ -7,7 +7,7 @@ import { useToast } from "./Toast";
 /**
  * O ○ de uma sessão ou leitura, igual no Hoje e no Plano. Feito grava o
  * dia planejado quando ele já passou e avisa "Sessão 7 feita em ter 22 ·
- * Foi hoje · Desfazer"; tocar no ✓ desmarca, com Desfazer.
+ * Fiz hoje · Desfazer"; tocar no ✓ desmarca, com Desfazer.
  */
 export function useStudyToggle(study: StudyPlanState, today: string) {
   const notify = useToast();
@@ -33,7 +33,7 @@ export function useStudyToggle(study: StudyPlanState, today: string) {
     const actions = [];
     if (session.studied_on !== today) {
       actions.push({
-        label: "Foi hoje",
+        label: "Fiz hoje",
         onClick: () => guard(item.id, async () => announce(item, await study.redate(session, today))),
       });
     }

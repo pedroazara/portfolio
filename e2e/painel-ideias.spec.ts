@@ -51,14 +51,18 @@ async function anotar(page: Page, text: string) {
   await expect(field).toHaveValue("");
 }
 
-test("an idea becomes a task by the arrow, and Desfazer brings it back", async ({ page }) => {
+test("an idea becomes a task by the Tarefa button, and Desfazer brings it back", async ({ page }) => {
   await page.goto("/admin/painel/ideias?dev");
   await expect(ideas(page)).toContainText("Nenhuma ideia.");
   await anotar(page, "Medir a vibração da colhedora\ncom o acelerômetro novo");
   await expect(ideas(page).getByText("Medir a vibração da colhedora", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Virar tarefa: Medir a vibração da colhedora", exact: true }).click();
+  const toTask = page.getByRole("button", { name: "Virar tarefa: Medir a vibração da colhedora", exact: true });
+  // O botão diz o que faz, e o menu tem um título visível (o celular não tem tooltip).
+  await expect(toTask).toHaveText("Tarefa");
+  await toTask.click();
   const choices = page.getByRole("menu", { name: "Virar tarefa: Medir a vibração da colhedora", exact: true });
+  await expect(choices.getByText("Virar tarefa para", { exact: true })).toBeVisible();
   // Quarta, 23: Sem data · Hoje · Amanhã · os 7 dias depois de amanhã.
   await expect(choices.getByRole("menuitem")).toHaveText(["Sem data", "Hoje", "Amanhã", "sex 25", "sáb 26", "dom 27", "seg 28", "ter 29", "qua 30", "qui 31"]);
   await choices.getByRole("menuitem", { name: "Sem data", exact: true }).click();
@@ -129,7 +133,7 @@ test("on a Sunday the Data menu in Ideias offers the days ahead, not the week go
   await expect(page.getByRole("status").filter({ hasText: "Tarefa para ter 29" })).toBeVisible();
 });
 
-test("Virar projeto and Escrever sobre isso stay on the screen and offer Abrir", async ({ page }) => {
+test("Virar projeto and Virar rascunho stay on the screen and offer Abrir", async ({ page }) => {
   await page.goto("/admin/painel/ideias?dev");
   await anotar(page, "Estação no telhado\nmedir vento e chuva");
   await page.getByRole("button", { name: "Mais ações: Estação no telhado", exact: true }).click();
@@ -154,7 +158,7 @@ test("Virar projeto and Escrever sobre isso stay on the screen and offer Abrir",
   await page.getByRole("navigation", { name: "Navegação do painel" }).getByRole("link", { name: "Ideias", exact: true }).click();
   await anotar(page, "Texto sobre ARPES\npara o blog");
   await page.getByRole("button", { name: "Mais ações: Texto sobre ARPES", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Escrever sobre isso", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Virar rascunho", exact: true }).click();
   const draft = page.getByRole("status").filter({ hasText: "Rascunho criado" });
   await expect(draft).toBeVisible();
   await expect.poll(async () => (await stored(page)).drafts.map((item) => item.title)).toEqual(["Texto sobre ARPES"]);
@@ -323,7 +327,7 @@ for (const [width, dark] of [[320, true], [390, false]] as const) {
     };
 
     // Estreito: uma metade por vez. Começa nas ideias; as tarefas ficam escondidas.
-    const showIdeas = page.getByRole("button", { name: "Ideias (0)", exact: true });
+    const showIdeas = page.getByRole("button", { name: "Ideias", exact: true });
     await expect(showIdeas).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("region", { name: "A fazer", exact: true })).toHaveCount(0);
     await anotar(page, "Uma ideia com um título bem comprido para ver se ele quebra a linha direito no celular");

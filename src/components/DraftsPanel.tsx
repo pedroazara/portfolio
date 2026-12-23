@@ -63,7 +63,7 @@ export default function DraftsPanel({ requestedId }: { requestedId?: string | nu
         pending.current.set(id, { ...patch, ...pending.current.get(id) });
         failed.current.add(id);
         setSaveStates((prev) => ({ ...prev, [id]: "error" }));
-        setError(err.message || "Não foi possível salvar o rascunho. Tente novamente.");
+        setError(err.message || "Não deu para salvar o rascunho. Tente de novo.");
       })
       .finally(() => {
         saving.current.delete(id);
@@ -85,7 +85,7 @@ export default function DraftsPanel({ requestedId }: { requestedId?: string | nu
     setQuery("");
   }, [requestedId, drafts]);
 
-  // Rascunhos criados fora daqui (Ideias → "Escrever sobre isso") entram na
+  // Rascunhos criados fora daqui (Ideias → "Virar rascunho") entram na
   // lista sem recarregar, para o "Abrir" achar o rascunho.
   useEffect(() => {
     const onCreated = (event: Event) => {

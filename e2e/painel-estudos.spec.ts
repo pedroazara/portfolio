@@ -46,15 +46,15 @@ async function openLoadedPlan(page: Page) {
   await expect(page.getByText("0/30 sessões · 0/11 leituras", { exact: true })).toBeVisible();
 }
 
-test("the plan shows its status in one line and the current week open, with Reserva last", async ({ page }) => {
+test("the plan shows its status in one line and the current week open, with Folga last", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openLoadedPlan(page);
-  await expect(page.getByText("2 atrasadas · 8 dias de reserva", { exact: true })).toBeVisible();
-  await expect(page.getByText("faltam 37 dias", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 atrasadas · 8 dias de folga", { exact: true })).toBeVisible();
+  await expect(page.getByText("faltam 37 dias para o estágio", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Carregar o plano da Sapê", exact: true })).toHaveCount(0);
 
   const heads = page.locator(".pn-week-head");
-  await expect(heads).toHaveText([/^21–27 dez/, /^28 dez – 3 jan/, /^4–10 jan/, /^11–17 jan/, /^18–24 jan/, /^Reserva/]);
+  await expect(heads).toHaveText([/^21–27 dez/, /^28 dez – 3 jan/, /^4–10 jan/, /^11–17 jan/, /^18–24 jan/, /^Folga/]);
   await expect(page.getByRole("button", { name: /^21–27 dez/ })).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("button", { name: /^28 dez – 3 jan/ })).toHaveAttribute("aria-expanded", "false");
 
@@ -63,8 +63,8 @@ test("the plan shows its status in one line and the current week open, with Rese
   await expect(week.getByText("Willmott, An Introduction", { exact: false })).toBeVisible();
   await expect(week.getByText("atrasada", { exact: true })).toHaveCount(2);
 
-  await page.getByRole("button", { name: /^Reserva/ }).click();
-  const reserve = page.getByRole("region", { name: "Reserva", exact: true });
+  await page.getByRole("button", { name: /^Folga/ }).click();
+  const reserve = page.getByRole("region", { name: "Folga", exact: true });
   await expect(reserve.getByRole("button", { name: /^Concluir Leitura 10 · / })).toBeVisible();
   await expect(reserve.getByRole("button", { name: /^Concluir Leitura 11 · / })).toBeVisible();
 
@@ -79,17 +79,17 @@ test("the ○ marks a late session on its planned day and the ✓ unmarks it wit
   const week = page.getByRole("region", { name: "21–27 dez", exact: true });
   await week.getByRole("button", { name: "Concluir Sessão 1 · Energia e momento do fotoelétron", exact: true }).click();
   const notice = page.getByRole("status").filter({ hasText: "Sessão 1 feita em qua 23" });
-  await expect(notice.getByRole("button", { name: "Foi hoje", exact: true })).toBeVisible();
-  await expect(page.getByText("1 atrasada · 8 dias de reserva", { exact: true })).toBeVisible();
+  await expect(notice.getByRole("button", { name: "Fiz hoje", exact: true })).toBeVisible();
+  await expect(page.getByText("1 atrasada · 8 dias de folga", { exact: true })).toBeVisible();
   await expect(page.getByText("1/30 sessões · 0/11 leituras", { exact: true })).toBeVisible();
 
-  await notice.getByRole("button", { name: "Foi hoje", exact: true }).click();
+  await notice.getByRole("button", { name: "Fiz hoje", exact: true }).click();
   await expect(week.getByText("feita em sáb 26", { exact: true })).toBeVisible();
 
   await week.getByRole("button", { name: "Desmarcar Sessão 1 · Energia e momento do fotoelétron", exact: true }).click();
   const unmarked = page.getByRole("status").filter({ hasText: "Sessão 1 desmarcada" });
   await expect(unmarked).toBeVisible();
-  await expect(page.getByText("2 atrasadas · 8 dias de reserva", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 atrasadas · 8 dias de folga", { exact: true })).toBeVisible();
   await unmarked.getByRole("button", { name: "Desfazer", exact: true }).click();
   await expect(week.getByRole("button", { name: "Desmarcar Sessão 1 · Energia e momento do fotoelétron", exact: true })).toBeVisible();
 });
@@ -118,9 +118,9 @@ test("← Hoje goes back to Today, which reads the same plan", async ({ page }) 
   await openLoadedPlan(page);
   await page.getByRole("link", { name: "← Hoje", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Sábado, 26 de dezembro" })).toBeVisible();
-  await page.getByRole("link", { name: "Sapê: 0/30 · 8 dias de reserva", exact: true }).click();
+  await page.getByRole("link", { name: "Sapê: 0 de 30 sessões · 2 atrasadas", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/painel\/estudos$/);
-  await expect(page.getByText("2 atrasadas · 8 dias de reserva", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 atrasadas · 8 dias de folga", { exact: true })).toBeVisible();
 });
 
 for (const width of [320, 390]) {

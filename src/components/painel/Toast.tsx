@@ -8,7 +8,7 @@ export interface ToastAction {
 
 export interface ToastInput {
   message: string;
-  /** No máximo duas: "Desfazer", "Abrir", "Foi hoje". */
+  /** No máximo duas: "Desfazer", "Abrir", "Fiz hoje". */
   actions?: ToastAction[];
   tone?: "error";
 }

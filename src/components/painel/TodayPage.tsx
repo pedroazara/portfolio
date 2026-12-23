@@ -8,6 +8,8 @@ import DateMenu from "./DateMenu";
 import CalendarGrid, { type CalendarView } from "./CalendarGrid";
 import NewDayItemDialog from "./NewDayItemDialog";
 import QuietLine from "./QuietLine";
+import TaskDialog from "./TaskDialog";
+import { moveTaskToProject } from "./taskProject";
 import { IdeaField } from "./IdeaCapture";
 import { useToast } from "./Toast";
 import { useStudyToggle } from "./useStudyToggle";
@@ -97,6 +99,8 @@ export default function TodayPage({
   const [reading, setReading] = useState<DailyUpdate[] | null>(null);
   const [undatedOpen, setUndatedOpen] = useState(false);
   const [newTask, setNewTask] = useState("");
+  const [openTask, setOpenTask] = useState<AdminTask | null>(null);
+  const [movingLate, setMovingLate] = useState(false);
   const [busyTasks, setBusyTasks] = useState<Set<string>>(() => new Set());
   const addingRef = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -215,6 +219,46 @@ export default function TodayPage({
       });
     });
 
+  /** "Passar todas para hoje": todas as vencidas ganham a data de hoje, com Desfazer. */
+  const moveOverdueToToday = async () => {
+    const late = agenda.overdue.filter((task) => !busyTasks.has(task.id));
+    if (!late.length || movingLate) return;
+    setMovingLate(true);
+    const moved: { id: string; due: string | null }[] = [];
+    try {
+      const results = await Promise.allSettled(late.map((task) => updateTask(task.id, { due_date: today })));
+      results.forEach((result, index) => {
+        if (result.status === "fulfilled") {
+          keep(result.value);
+          moved.push({ id: late[index].id, due: late[index].due_date });
+        }
+      });
+      const failed = results.length - moved.length;
+      if (!moved.length) throw new Error("Não deu para passar as tarefas para hoje. Tente de novo.");
+      notify({
+        message:
+          `${moved.length} ${moved.length === 1 ? "tarefa passou" : "tarefas passaram"} para hoje` +
+          (failed ? ` · ${failed} não ${failed === 1 ? "mudou" : "mudaram"}` : ""),
+        tone: failed ? "error" : undefined,
+        actions: [
+          {
+            label: "Desfazer",
+            onClick: async () => {
+              const back = await Promise.allSettled(moved.map((one) => updateTask(one.id, { due_date: one.due })));
+              back.forEach((result) => result.status === "fulfilled" && keep(result.value));
+              if (back.some((result) => result.status === "rejected"))
+                notify({ message: "Não deu para desfazer tudo. Tente de novo.", tone: "error" });
+            },
+          },
+        ],
+      });
+    } catch (err) {
+      notify({ message: err instanceof Error ? err.message : "Não deu para salvar. Tente de novo.", tone: "error" });
+    } finally {
+      setMovingLate(false);
+    }
+  };
+
   const createDayTask = async (title: string, day: string) => {
     const task = await createTask({ title, due_date: day, status: "todo", position: nextTodoPosition(allTasks) });
     keep(task);
@@ -283,7 +327,11 @@ export default function TodayPage({
   // ------------------------------------------------------------ linhas
 
   const projectHref = (id: string) => `${path("projetos")}?item=${encodeURIComponent(id)}`;
-  const taskHref = (id: string) => `${path("ideias")}?item=${encodeURIComponent(id)}`;
+  const taskTitle = (task: AdminTask) => (
+    <button type="button" className="pn-task-title" onClick={() => setOpenTask(task)}>
+      {task.title}
+    </button>
+  );
   const firstLate = agenda.items.find((entry) => entry.kind === "estudo" && entry.lateFrom);
 
   const renderEntry = (entry: CalendarEntry) => {
@@ -349,11 +397,7 @@ export default function TodayPage({
           onToggle={() => void toggleTask(task)}
           toggleLabel={`${entry.done ? "Desmarcar" : "Concluir"} ${task.title}`}
           busy={busyTasks.has(task.id)}
-          title={
-            <Link className="pn-item-link" to={taskHref(task.id)}>
-              {task.title}
-            </Link>
-          }
+          title={taskTitle(task)}
           meta={entry.meta}
           sub={late ? lateLabel(entry.lateFrom!, selected, "tarefa") : !entry.done && task.status === "doing" ? "fazendo" : undefined}
           actions={
@@ -465,6 +509,22 @@ export default function TodayPage({
                   </li>
                 )}
                 {agenda.items.map(renderEntry)}
+                {agenda.moreOverdue > 0 && (
+                  <li className="pn-item pn-item-more">
+                    <span className="pn-check pn-check-none" aria-hidden="true" />
+                    <span className="pn-item-body">
+                      +{agenda.moreOverdue} {agenda.moreOverdue === 1 ? "vencida" : "vencidas"} ·{" "}
+                      <button
+                        type="button"
+                        className="pn-link"
+                        aria-disabled={movingLate || undefined}
+                        onClick={() => void moveOverdueToToday()}
+                      >
+                        Passar todas para hoje
+                      </button>
+                    </span>
+                  </li>
+                )}
                 {agenda.moreDoing > 0 && (
                   <li className="pn-item pn-item-more">
                     <span className="pn-check pn-check-none" aria-hidden="true" />
@@ -493,9 +553,11 @@ export default function TodayPage({
               />
             </form>
           )}
-          <button type="button" className="pn-link pn-add-google" onClick={() => setEventOpen(true)}>
-            Criar no Google
-          </button>
+          {!isPast && (
+            <button type="button" className="pn-link pn-add-google" onClick={() => setEventOpen(true)}>
+              Criar no Google
+            </button>
+          )}
         </div>
       </section>
 
@@ -535,7 +597,7 @@ export default function TodayPage({
             onClick={() => setUndatedOpen((open) => !open)}
           >
             <ChevronDown size={16} aria-hidden="true" className="pn-disclosure-icon" />
-            Sem data <span className="pn-mono">({undated.length})</span>
+            Sem data ({undated.length})
           </button>
           {undatedOpen && (
             <ul className="pn-list">
@@ -545,11 +607,7 @@ export default function TodayPage({
                   onToggle={() => void toggleTask(task)}
                   toggleLabel={`Concluir ${task.title}`}
                   busy={busyTasks.has(task.id)}
-                  title={
-                    <Link className="pn-item-link" to={taskHref(task.id)}>
-                      {task.title}
-                    </Link>
-                  }
+                  title={taskTitle(task)}
                   actions={
                     <DateMenu
                       today={today}
@@ -582,8 +640,23 @@ export default function TodayPage({
           onClose={() => setEventOpen(false)}
           onOpenedGoogle={() => {
             setEventOpen(false);
-            notify({ message: "Abri o Google Agenda numa aba nova" });
+            notify({ message: "Google Agenda aberto numa aba nova" });
           }}
+        />
+      )}
+
+      {openTask && (
+        <TaskDialog
+          task={allTasks.find((task) => task.id === openTask.id) ?? openTask}
+          projects={projects}
+          datesSupported={datesSupported}
+          onClose={() => setOpenTask(null)}
+          onSaved={keep}
+          onDeleted={(task) => {
+            drop(task.id);
+            notify({ message: "Tarefa excluída" });
+          }}
+          onProject={(task, projectId) => moveTaskToProject(projects, task.id, projectId)}
         />
       )}
 
