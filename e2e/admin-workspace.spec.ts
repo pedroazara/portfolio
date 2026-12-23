@@ -162,7 +162,8 @@ test("old panel addresses land on the new screens", async ({ page }) => {
   await page.goto("/admin/painel/atividade?dev");
   await expect(page).toHaveURL(/\/admin\/painel\/administracao\?dev#historico$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ajustes");
-  await expect(page.getByRole("heading", { name: "Histórico de edições", exact: true })).toBeVisible();
+  // A seção chega depois da tela (carregada sob demanda) e mesmo assim fica à vista.
+  await expect(page.getByRole("heading", { name: "Histórico de edições", exact: true })).toBeInViewport();
 
   for (const from of ["/admin/painel/habitos?dev", "/admin/painel/meu-espaco?dev&area=habitos"]) {
     await page.goto(from);

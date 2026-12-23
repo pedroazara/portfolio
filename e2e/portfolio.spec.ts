@@ -133,12 +133,18 @@ test("portfolio admin tools live in the personal hub and its site mode drives th
 
   await page.goto("/admin/painel/administracao");
   await expect(page.getByRole("heading", { level: 1, name: "Ajustes", exact: true })).toBeVisible();
-  const tools = page.getByRole("tablist", { name: "Ferramentas do portfólio", exact: true });
-  for (const name of ["Backups", "Segurança", "Mídia", "Tradução", "Avançado"]) {
-    await expect(tools.getByRole("tab", { name, exact: true })).toBeVisible();
+  // Uma página só, em seções; o Avançado começa recolhido.
+  for (const name of ["Site", "Backups", "Conteúdo", "Conta", "Histórico de edições"]) {
+    await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
   }
-  await tools.getByRole("tab", { name: "Mídia", exact: true }).click();
-  await expect(page.getByRole("tabpanel")).toContainText("Banco de Imagens");
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Banco de Imagens", exact: true })).toBeVisible();
+  const advanced = page.getByRole("button", { name: "Avançado", exact: true });
+  await expect(advanced).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "Limpar tudo", exact: true })).toHaveCount(0);
+  await advanced.click();
+  await expect(page.getByRole("button", { name: "Limpar tudo", exact: true })).toBeVisible();
+  await expect(page.getByText("Google Agenda conectado", { exact: true })).toBeVisible();
   // The local preview has no session to end.
   await expect(page.getByRole("button", { name: "Sair", exact: true })).toHaveCount(0);
 

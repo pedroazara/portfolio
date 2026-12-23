@@ -163,6 +163,43 @@ function Hub({
     title.focus();
   }, [tab]);
 
+  // Ajustes#historico (o antigo /atividade): a seção chega tarde (a tela é
+  // carregada sob demanda e as seções de cima crescem ao carregar), então
+  // procura o alvo e acompanha por um instante, até a pessoa mexer na página.
+  useEffect(() => {
+    if (tab !== "administracao" || location.hash !== "#historico") return;
+    let frame = 0;
+    let tries = 0;
+    let stop = false;
+    let observer: ResizeObserver | null = null;
+    const cancel = () => {
+      stop = true;
+      observer?.disconnect();
+    };
+    const align = () => {
+      if (!stop) document.getElementById("historico")?.scrollIntoView({ block: "start" });
+    };
+    const seek = () => {
+      if (stop) return;
+      if (document.getElementById("historico")) {
+        align();
+        observer = new ResizeObserver(align);
+        observer.observe(document.body);
+        window.setTimeout(cancel, 2000);
+        return;
+      }
+      if (++tries < 300) frame = requestAnimationFrame(seek);
+    };
+    seek();
+    const events = ["wheel", "touchstart", "keydown", "mousedown"] as const;
+    for (const name of events) window.addEventListener(name, cancel, { passive: true });
+    return () => {
+      cancel();
+      cancelAnimationFrame(frame);
+      for (const name of events) window.removeEventListener(name, cancel);
+    };
+  }, [tab, location.hash]);
+
   // Volta do Google (/admin/painel?google=…) e atalho dos hábitos (?habitos=1).
   const googleReturn = params.get("google");
   const habitsRequested = params.has(HABITS_PARAM);
@@ -264,13 +301,14 @@ function Hub({
                   </p>
                 }
               >
-                <PortfolioAdminPanel {...admin} onLogout={onLogout} />
-                <section id="historico" aria-labelledby="pn-historico" className="pn-section">
-                  <h2 id="pn-historico" className="pn-section-title">
-                    Histórico de edições
-                  </h2>
-                  <EditLogPanel />
-                </section>
+                <PortfolioAdminPanel {...admin} onLogout={onLogout}>
+                  <section id="historico" aria-labelledby="pn-historico" className="pn-settings-section">
+                    <h2 id="pn-historico" className="pn-section-title">
+                      Histórico de edições
+                    </h2>
+                    <EditLogPanel />
+                  </section>
+                </PortfolioAdminPanel>
               </Suspense>
             )}
           </div>
