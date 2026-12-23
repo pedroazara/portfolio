@@ -10,7 +10,7 @@ reorganizar o banco de imagens.
 | `portfolio-projects` | `node mcp/run.mjs projects` | Projetos: listar, ler, criar, alterar campos, editar trechos do Markdown, enviar imagens do projeto |
 | `portfolio-blog` | `node mcp/run.mjs blog` | Posts do blog: listar, ler, criar, alterar campos, editar trechos do Markdown, enviar imagens do post |
 | `portfolio-media` | `node mcp/run.mjs media` | Imagens do site inteiro: listar, ver, enviar, editar, recortar capa, mover, apagar, colocar em qualquer lugar do conteúdo |
-| `portfolio-painel` | `node mcp/run.mjs painel` | Atualizações diárias do painel pessoal (a dica de inglês e outras séries) |
+| `portfolio-painel` | `node mcp/run.mjs painel` | Atualizações diárias do painel pessoal (a dica de inglês e outras séries) e o plano de estudo da aba Estudos |
 
 ## Como funciona
 
@@ -163,11 +163,17 @@ Abre uma página onde dá para chamar cada ferramenta à mão.
 | --- | --- |
 | `list_daily_updates` | Atualizações já publicadas, por série; serve para não repetir um tema recente |
 | `publish_daily_update` | Publica a atualização do dia de uma série (`ingles` para a dica de inglês, `agenda` para o resumo do Google Agenda). Uma por série e por dia: publicar de novo substitui |
+| `get_study_plan` | Plano de estudo da aba Estudos: o item de hoje no calendário, o próximo, os atrasados, os dias livres da reserva, o ritmo e o progresso por tema. `includeCalendar: true` devolve o calendário inteiro |
 
 As atualizações chegam na **caixa de entrada** da aba Meu espaço do painel
 (`/admin/painel/meu-espaco`). O OK guarda cada uma na área da série, e o
 calendário da aba mostra o que chegou em cada dia. Rode
 **uma vez** `supabase/daily_updates.sql` no SQL Editor para criar a tabela.
+
+As ferramentas de estudo leem as tabelas de `supabase/study_plan.sql`, que têm
+dono por linha. Com o login do administrador, o dono é o usuário logado. Com
+`SUPABASE_SERVICE_KEY`, defina também `PORTFOLIO_MCP_USER_ID` (o id do seu
+usuário em Authentication > Users), porque a chave de serviço não tem usuário.
 
 Toda ferramenta do `portfolio-projects`, do `portfolio-blog` e do `portfolio-media` que grava aceita `note`: uma frase do agente dizendo o que fez
 e por quê, que aparece no registro de edições.

@@ -30,7 +30,10 @@ export interface StudyTopic {
 
 export interface StudySession {
   id: number;
-  topic_id: number;
+  /** Tema que recebe as horas. Nulo numa leitura do calendário, que não tem tema. */
+  topic_id: number | null;
+  /** Item do calendário que esta sessão cumpre, se houver. */
+  schedule_id: number | null;
   /** `AAAA-MM-DD`. */
   studied_on: string;
   minutes: number;
@@ -175,6 +178,172 @@ export const SAPE_PLAN: PlanTopicSeed[] = [
   },
 ];
 
+// --- Calendário -------------------------------------------------------------
+
+export type StudyScheduleKind = "sessao" | "leitura";
+
+/** Um item com dia marcado (tabela study_schedule). */
+export interface StudyScheduleItem {
+  id: number;
+  plan: string;
+  kind: StudyScheduleKind;
+  /** Nº da sessão (1 a 30) ou da leitura (1 a 11). */
+  number: number;
+  /** `AAAA-MM-DD`, ou `null` para um item guardado para a reserva. */
+  day: string | null;
+  title: string;
+  /** Tema do plano (`StudyTopic.position`). Nulo nas leituras. */
+  topic_position: number | null;
+  minutes: number;
+  details: string | null;
+}
+
+export type ScheduleSeed = Omit<StudyScheduleItem, "id" | "plan">;
+
+/** Dias sem sessão no meio do calendário. */
+export const SAPE_FREE_DAYS = ["2026-12-25", "2027-01-01"];
+/** Semana de reserva para os dias perdidos, antes do início em 01/02. */
+export const SAPE_RESERVE = { from: "2027-01-24", to: "2027-01-31" };
+
+const WILLMOTT = "Willmott, An Introduction to Synchrotron Radiation (2ª ed.)";
+
+/**
+ * O "Cronograma da Sapê de 23/12 a 31/01": 30 sessões de 1h30, uma por dia,
+ * e 11 leituras do Willmott de ~45 min nas quartas e sábados (as duas
+ * últimas ficam para a reserva, sem dia).
+ */
+export const SAPE_SCHEDULE: ScheduleSeed[] = [
+  { kind: "sessao", number: 1, day: "2026-12-23", title: "Energia e momento do fotoelétron", topic_position: 1, minutes: 90, details: null },
+  { kind: "sessao", number: 2, day: "2026-12-24", title: "Por que o ARPES vê só a superfície", topic_position: 1, minutes: 90, details: null },
+  { kind: "sessao", number: 3, day: "2026-12-26", title: "Por que ultra-alto vácuo", topic_position: 1, minutes: 90, details: null },
+  { kind: "sessao", number: 4, day: "2026-12-27", title: "O que a amostra exige do sistema de preparação", topic_position: 1, minutes: 90, details: null },
+  { kind: "sessao", number: 5, day: "2026-12-28", title: "Regimes de escoamento e livre caminho médio", topic_position: 2, minutes: 90, details: null },
+  { kind: "sessao", number: 6, day: "2026-12-29", title: "Carga de gás e velocidade de bombeamento", topic_position: 2, minutes: 90, details: null },
+  { kind: "sessao", number: 7, day: "2026-12-30", title: "Condutância", topic_position: 2, minutes: 90, details: null },
+  { kind: "sessao", number: 8, day: "2026-12-31", title: "Bombas de pré-vácuo e turbomolecular", topic_position: 2, minutes: 90, details: null },
+  { kind: "sessao", number: 9, day: "2027-01-02", title: "Bombas de UHV: iônica, sublimação de titânio e NEG", topic_position: 2, minutes: 90, details: null },
+  { kind: "sessao", number: 10, day: "2027-01-03", title: "Medidores de pressão e RGA", topic_position: 2, minutes: 90, details: null },
+  { kind: "sessao", number: 11, day: "2027-01-04", title: "Materiais, flanges e pressão de vapor", topic_position: 2, minutes: 90, details: null },
+  { kind: "sessao", number: 12, day: "2027-01-05", title: "Bake-out e detecção de vazamentos", topic_position: 2, minutes: 90, details: null },
+  { kind: "sessao", number: 13, day: "2027-01-06", title: "Prática: balanço de gás de uma câmara de preparação", topic_position: 2, minutes: 90, details: null },
+  { kind: "sessao", number: 14, day: "2027-01-07", title: "Métodos de aquecimento em vácuo", topic_position: 3, minutes: 90, details: null },
+  { kind: "sessao", number: 15, day: "2027-01-08", title: "Balanço de energia: radiação e condução", topic_position: 3, minutes: 90, details: null },
+  { kind: "sessao", number: 16, day: "2027-01-09", title: "Blindagens de radiação e contato térmico", topic_position: 3, minutes: 90, details: null },
+  { kind: "sessao", number: 17, day: "2027-01-10", title: "Bombardeio de elétrons e emissão termiônica", topic_position: 3, minutes: 90, details: null },
+  { kind: "sessao", number: 18, day: "2027-01-11", title: "Termopares: efeito Seebeck, tipos K e C, junta fria", topic_position: 3, minutes: 90, details: null },
+  { kind: "sessao", number: 19, day: "2027-01-12", title: "Pirômetro, emissividade e calibração", topic_position: 3, minutes: 90, details: null },
+  { kind: "sessao", number: 20, day: "2027-01-13", title: "Prática: modelo térmico em Python, potência contra temperatura", topic_position: 3, minutes: 90, details: null },
+  { kind: "sessao", number: 21, day: "2027-01-14", title: "Clivagem e sputtering com argônio", topic_position: 4, minutes: 90, details: null },
+  { kind: "sessao", number: 22, day: "2027-01-15", title: "Recozimento e evaporadores", topic_position: 4, minutes: 90, details: null },
+  { kind: "sessao", number: 23, day: "2027-01-16", title: "LEED", topic_position: 4, minutes: 90, details: null },
+  { kind: "sessao", number: 24, day: "2027-01-17", title: "Regras de projeto para UHV", topic_position: 5, minutes: 90, details: null },
+  { kind: "sessao", number: 25, day: "2027-01-18", title: "Dilatação térmica entre 300 e 1000 K", topic_position: 5, minutes: 90, details: null },
+  { kind: "sessao", number: 26, day: "2027-01-19", title: "Isolamento elétrico, passantes e porta-amostra", topic_position: 5, minutes: 90, details: null },
+  { kind: "sessao", number: 27, day: "2027-01-20", title: "Prática: porta-amostra com aquecedor no Inventor", topic_position: 5, minutes: 90, details: null },
+  { kind: "sessao", number: 28, day: "2027-01-21", title: "Fontes e intertravamentos de alta tensão", topic_position: 6, minutes: 90, details: null },
+  { kind: "sessao", number: 29, day: "2027-01-22", title: "Leitura de termopar e controle PID", topic_position: 6, minutes: 90, details: null },
+  { kind: "sessao", number: 30, day: "2027-01-23", title: "Prática: PID simulado em Python", topic_position: 6, minutes: 90, details: null },
+  {
+    kind: "leitura",
+    number: 1,
+    day: "2026-12-26",
+    title: "Introdução e visão geral de um síncrotron (cap. 1; seções 3.1 e 3.2)",
+    topic_position: null,
+    minutes: 45,
+    details: `${WILLMOTT}, p. 1 a 17 e 51 a 55. Para fechar: Saber explicar o que é anel de armazenamento, linha de luz e ímã defletor.`,
+  },
+  {
+    kind: "leitura",
+    number: 2,
+    day: "2026-12-30",
+    title: "Radiação de elétrons relativísticos e ímãs defletores (3.3 a 3.5)",
+    topic_position: null,
+    minutes: 45,
+    details: `${WILLMOTT}, p. 55 a 66. Para fechar: Energia crítica do ímã da Sapê: E_c[keV] = 0,665 E²[GeV] B[T] ≈ 3,4 keV para 3 GeV e 0,56 T. A Sapê usa 8 a 70 eV, bem abaixo dela.`,
+  },
+  {
+    kind: "leitura",
+    number: 3,
+    day: "2027-01-02",
+    title: "Radiofrequência e propriedades do feixe: fluxo, brilho, emitância, coerência e polarização (3.6 e 3.7)",
+    topic_position: null,
+    minutes: 45,
+    details: `${WILLMOTT}, p. 66 a 77. Para fechar: Diferença entre fluxo e brilho, e por que emitância baixa importa.`,
+  },
+  {
+    kind: "leitura",
+    number: 4,
+    day: "2027-01-06",
+    title: "Rede magnética e anéis de baixa emitância, como o Sirius (3.8)",
+    topic_position: null,
+    minutes: 45,
+    details: `${WILLMOTT}, p. 77 a 86. Para fechar: O que muda num anel de quarta geração.`,
+  },
+  {
+    kind: "leitura",
+    number: 5,
+    day: "2027-01-09",
+    title: "Dispositivos de inserção: wigglers e onduladores (3.9)",
+    topic_position: null,
+    minutes: 45,
+    details: `${WILLMOTT}, p. 86 a 101. Para fechar: Por que a Sapê, num ímã defletor, tem fluxo menor que uma linha de ondulador.`,
+  },
+  {
+    kind: "leitura",
+    number: 6,
+    day: "2027-01-13",
+    title: "Interação com a matéria: índice de refração, reflexão e fotoabsorção (2.1 a 2.6)",
+    topic_position: null,
+    minutes: 45,
+    details: `${WILLMOTT}, p. 19 a 42. Para fechar: Por que espelhos de raios X trabalham em incidência rasante.`,
+  },
+  {
+    kind: "leitura",
+    number: 7,
+    day: "2027-01-16",
+    title: "Linhas de luz: front end e óptica de raios X (5.1 a 5.3)",
+    topic_position: null,
+    minutes: 45,
+    details: `${WILLMOTT}, p. 129 a 142. Para fechar: O caminho do feixe da fonte até a amostra.`,
+  },
+  {
+    kind: "leitura",
+    number: 8,
+    day: "2027-01-20",
+    title: "Espelhos e monocromadores (5.4)",
+    topic_position: null,
+    minutes: 45,
+    details: `${WILLMOTT}, p. 142 a 159. Para fechar: Como funciona um monocromador de grade, como o VLS-PGM da Sapê.`,
+  },
+  {
+    kind: "leitura",
+    number: 9,
+    day: "2027-01-23",
+    title: "Monitores de intensidade e detectores, até CCD (5.6 e 5.7.1 a 5.7.7)",
+    topic_position: null,
+    minutes: 45,
+    details: `${WILLMOTT}, p. 167 a 176. Para fechar: Como o analisador da Sapê lê os elétrons (MCP mais CCD).`,
+  },
+  {
+    kind: "leitura",
+    number: 10,
+    day: null,
+    title: "Processos de absorção e curva universal (7.2 e 7.3)",
+    topic_position: null,
+    minutes: 45,
+    details: `${WILLMOTT}, p. 305 a 314. Para fechar: Ligação com a sessão 2.`,
+  },
+  {
+    kind: "leitura",
+    number: 11,
+    day: null,
+    title: "Espectroscopia de fotoelétrons, UPS e ARPES (7.9.1 a 7.9.3)",
+    topic_position: null,
+    minutes: 45,
+    details: `${WILLMOTT}, p. 341 a 355. Para fechar: Revisão do tema 1 pelo lado da linha de luz.`,
+  },
+];
+
 /** Converte a linha como vem do banco: `numeric` e `bigint` podem chegar como texto. */
 export function normalizeTopic(row: Record<string, unknown>): StudyTopic {
   const checklist = Array.isArray(row.checklist) ? row.checklist : [];
@@ -202,7 +371,8 @@ export function normalizeTopic(row: Record<string, unknown>): StudyTopic {
 export function normalizeSession(row: Record<string, unknown>): StudySession {
   return {
     id: Number(row.id),
-    topic_id: Number(row.topic_id),
+    topic_id: row.topic_id == null ? null : Number(row.topic_id),
+    schedule_id: row.schedule_id == null ? null : Number(row.schedule_id),
     studied_on: String(row.studied_on),
     minutes: Number(row.minutes),
     notes: (row.notes as string | null) ?? null,
@@ -342,3 +512,120 @@ export function planSummary(
     streak,
   };
 }
+
+export function normalizeScheduleItem(row: Record<string, unknown>): StudyScheduleItem {
+  return {
+    id: Number(row.id),
+    plan: String(row.plan ?? SAPE_PLAN_ID),
+    kind: row.kind === "leitura" ? "leitura" : "sessao",
+    number: Number(row.number),
+    day: typeof row.day === "string" && row.day ? row.day.slice(0, 10) : null,
+    title: String(row.title ?? ""),
+    topic_position: row.topic_position == null ? null : Number(row.topic_position),
+    minutes: Number(row.minutes ?? 90),
+    details: (row.details as string | null) ?? null,
+  };
+}
+
+/** Ordem do calendário: por dia (sem dia por último), sessão antes de leitura, depois o número. */
+export function compareScheduleItems(a: StudyScheduleItem, b: StudyScheduleItem): number {
+  if (a.day !== b.day) {
+    if (a.day === null) return 1;
+    if (b.day === null) return -1;
+    return a.day.localeCompare(b.day);
+  }
+  if (a.kind !== b.kind) return a.kind === "sessao" ? -1 : 1;
+  return a.number - b.number;
+}
+
+/**
+ * feito: tem sessão registrada ligada a ele. atrasado: o dia já passou.
+ * hoje / proximo: pelo dia. reserva: guardado sem dia.
+ */
+export type ScheduleStatus = "feito" | "atrasado" | "hoje" | "proximo" | "reserva";
+
+export interface ScheduleEntry {
+  item: StudyScheduleItem;
+  status: ScheduleStatus;
+  /** Sessões registradas para este item (normalmente uma). */
+  sessions: StudySession[];
+}
+
+export interface ScheduleOverview {
+  /** Todos os itens, na ordem do calendário. */
+  entries: ScheduleEntry[];
+  /** Os de hoje, feitos ou não. */
+  today: ScheduleEntry[];
+  /** Os atrasados, do mais antigo ao mais novo. */
+  late: ScheduleEntry[];
+  /** O próximo item não feito com dia (pode ser um atrasado). */
+  next: ScheduleEntry | null;
+  done: number;
+  total: number;
+  /** Dias da semana de reserva, de hoje em diante, sem item marcado. */
+  reserveDaysFree: number;
+}
+
+export function scheduleOverview(
+  items: StudyScheduleItem[],
+  sessions: StudySession[],
+  today: string,
+  reserve = SAPE_RESERVE,
+): ScheduleOverview {
+  const bySchedule = new Map<number, StudySession[]>();
+  for (const session of sessions) {
+    if (session.schedule_id == null) continue;
+    const list = bySchedule.get(session.schedule_id) ?? [];
+    list.push(session);
+    bySchedule.set(session.schedule_id, list);
+  }
+  const entries = [...items].sort(compareScheduleItems).map((item): ScheduleEntry => {
+    const own = bySchedule.get(item.id) ?? [];
+    const status: ScheduleStatus = own.length
+      ? "feito"
+      : item.day === null
+        ? "reserva"
+        : item.day < today
+          ? "atrasado"
+          : item.day === today
+            ? "hoje"
+            : "proximo";
+    return { item, status, sessions: own };
+  });
+
+  const usedDays = new Set(items.map((item) => item.day).filter((day): day is string => day !== null));
+  let reserveDaysFree = 0;
+  for (let day = reserve.from; day <= reserve.to; day = shiftDayKey(day, 1)) {
+    if (day >= today && !usedDays.has(day)) reserveDaysFree++;
+  }
+
+  return {
+    entries,
+    today: entries.filter((entry) => entry.item.day === today),
+    late: entries.filter((entry) => entry.status === "atrasado"),
+    next: entries.find((entry) => entry.status !== "feito" && entry.item.day !== null) ?? null,
+    done: entries.filter((entry) => entry.status === "feito").length,
+    total: entries.length,
+    reserveDaysFree,
+  };
+}
+
+/*
+ * Remarcação (para a ferramenta reschedule_study_sessions — parte do Pedro).
+ *
+ * Ideia combinada: as sessões dependem umas das outras, então em vez de
+ * jogar cada atrasada para um buraco qualquer da reserva, empurra-se o
+ * resto do calendário para frente, na mesma ordem, pulando SAPE_FREE_DAYS,
+ * até gastar os dias da reserva. Uma assinatura possível:
+ *
+ *   export function rescheduleFrom(
+ *     items: StudyScheduleItem[],
+ *     sessions: StudySession[],
+ *     today: string,
+ *   ): { id: number; from: string | null; to: string }[]
+ *
+ * devolvendo só as mudanças, para o MCP mostrar antes de gravar (dryRun).
+ * Casos para testar: nada atrasado (sem mudanças), atrasos maiores que a
+ * reserva (o que fazer com quem passa de 31/01?), leituras (seguem as
+ * sessões do mesmo dia ou ficam onde estão?).
+ */
