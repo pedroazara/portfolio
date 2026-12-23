@@ -111,8 +111,19 @@ async function call<T>(action: string, init: RequestInit & { params?: Record<str
   return body as T;
 }
 
+/** Na prévia, `sessionStorage[PREVIEW_DISCONNECTED_KEY] = "desconectado"` simula a agenda sem conexão. */
+export const PREVIEW_DISCONNECTED_KEY = "sandbox:google-agenda";
+
+function previewConnected(): boolean {
+  try {
+    return window.sessionStorage.getItem(PREVIEW_DISCONNECTED_KEY) !== "desconectado";
+  } catch {
+    return true;
+  }
+}
+
 export async function fetchGoogleAgendaStatus(): Promise<GoogleAgendaStatus> {
-  if (isDevPreview()) return { configured: true, connected: true };
+  if (isDevPreview()) return { configured: true, connected: previewConnected() };
   return call<GoogleAgendaStatus>("status");
 }
 

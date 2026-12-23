@@ -1,0 +1,166 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  deleteStudySession,
+  fetchStudyPlan,
+  logStudySession,
+  SAPE_PLAN,
+  SAPE_PLAN_ID,
+  SAPE_SCHEDULE,
+  seedStudyPlan,
+  seedStudySchedule,
+  StudyPlanUnavailableError,
+  updateStudyTopic,
+  type NewStudySession,
+  type StudyScheduleItem,
+  type StudySession,
+  type StudyTopic,
+  type TopicPatch,
+} from "../lib/studyPlanService";
+
+/**
+ * O plano da Sapê para o Hoje e para a tela do plano: temas, calendário e
+ * sessões, com as ações de marcar e desmarcar. Recarrega quando a aba volta
+ * a ficar visível, para o que um agente gravou pelo MCP aparecer.
+ */
+export function useStudyPlan(plan = SAPE_PLAN_ID) {
+  const [topics, setTopics] = useState<StudyTopic[]>([]);
+  const [sessions, setSessions] = useState<StudySession[]>([]);
+  const [schedule, setSchedule] = useState<StudyScheduleItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [missingTables, setMissingTables] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const request = useRef(0);
+
+  const reload = useCallback(async () => {
+    const id = ++request.current;
+    try {
+      const result = await fetchStudyPlan(plan);
+      if (id !== request.current) return;
+      setTopics(result.topics);
+      setSessions(result.sessions);
+      setSchedule(result.schedule);
+      setMissingTables(false);
+      setError("");
+    } catch (err) {
+      if (id !== request.current) return;
+      setMissingTables(err instanceof StudyPlanUnavailableError);
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (id === request.current) setLoading(false);
+    }
+  }, [plan]);
+
+  useEffect(() => {
+    void reload();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void reload();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      request.current++;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [reload]);
+
+  /** Carrega os temas e o calendário da Sapê (ou só o calendário, se os temas já existem). */
+  const seed = async () => {
+    setSeeding(true);
+    setError("");
+    try {
+      if (topics.length) await seedStudySchedule(plan, SAPE_SCHEDULE);
+      else await seedStudyPlan(plan, SAPE_PLAN, SAPE_SCHEDULE);
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  /** Uma escrita de sessão invalida qualquer leitura em voo, que traria o estado de antes. */
+  const settle = () => {
+    request.current++;
+    setLoading(false);
+  };
+
+  /** Marca um item do calendário como feito em `studiedOn`, com a duração prevista. */
+  const logItem = async (item: StudyScheduleItem, studiedOn: string): Promise<StudySession> => {
+    const topic = item.topic_position === null ? undefined : topics.find((candidate) => candidate.position === item.topic_position);
+    const session = await logStudySession({
+      topic_id: item.kind === "leitura" ? null : (topic?.id ?? null),
+      schedule_id: item.id,
+      studied_on: studiedOn,
+      minutes: item.minutes,
+      notes: null,
+    });
+    settle();
+    setSessions((current) => [session, ...current]);
+    return session;
+  };
+
+  /** Uma sessão fora do calendário (o "Registrar estudo fora do plano"). */
+  const logFree = async (input: NewStudySession): Promise<StudySession> => {
+    const session = await logStudySession(input);
+    settle();
+    setSessions((current) => [session, ...current]);
+    return session;
+  };
+
+  /** Apaga sessões (o Desfazer, ou o ✓ tocado de novo). */
+  const undo = async (ids: number[]) => {
+    for (const id of ids) await deleteStudySession(id);
+    settle();
+    setSessions((current) => current.filter((session) => !ids.includes(session.id)));
+  };
+
+  /**
+   * "Foi hoje": grava a mesma sessão em outro dia. Cria a nova antes de
+   * apagar a velha, para nunca ficar sem nenhuma.
+   */
+  const redate = async (session: StudySession, studiedOn: string): Promise<StudySession> => {
+    const created = await logStudySession({
+      topic_id: session.topic_id,
+      schedule_id: session.schedule_id,
+      studied_on: studiedOn,
+      minutes: session.minutes,
+      notes: session.notes,
+    });
+    await deleteStudySession(session.id);
+    settle();
+    setSessions((current) => [created, ...current.filter((other) => other.id !== session.id)]);
+    return created;
+  };
+
+  /** Atualiza o tema na tela já e desfaz se a gravação falhar. */
+  const patchTopic = async (id: number, patch: TopicPatch) => {
+    const before = topics.find((topic) => topic.id === id);
+    settle();
+    setTopics((current) => current.map((topic) => (topic.id === id ? { ...topic, ...patch } : topic)));
+    try {
+      await updateStudyTopic(id, patch);
+    } catch (err) {
+      if (before) setTopics((current) => current.map((topic) => (topic.id === id ? before : topic)));
+      throw err;
+    }
+  };
+
+  return {
+    topics,
+    sessions,
+    schedule,
+    loading,
+    error,
+    missingTables,
+    seeding,
+    reload,
+    seed,
+    logItem,
+    logFree,
+    undo,
+    redate,
+    patchTopic,
+  };
+}
+
+export type StudyPlanState = ReturnType<typeof useStudyPlan>;

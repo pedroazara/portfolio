@@ -1,0 +1,287 @@
+import { expect, test, type Page } from "@playwright/test";
+import { initialResumeData } from "../src/data/initialData";
+
+/*
+ * Hoje (/admin/painel) na prévia local (?dev). Na prévia, o Google é falso
+ * e fica em memória (eventos relativos ao dia da primeira consulta), e o
+ * plano da Sapê começa vazio, também em memória: carrega-se pelo botão do
+ * Plano e volta-se ao Hoje pelo app, nunca com goto/reload.
+ */
+
+const workspaceKey = "sandbox:personal-workspace:v1";
+const cloudWrites = new WeakMap<Page, string[]>();
+const privateCloudReads = new WeakMap<Page, string[]>();
+
+test.use({ timezoneId: "America/Sao_Paulo" });
+
+test.beforeEach(async ({ page }) => {
+  const writes: string[] = [];
+  const privateReads: string[] = [];
+  cloudWrites.set(page, writes);
+  privateCloudReads.set(page, privateReads);
+  page.on("request", request => {
+    if (/\/(rest|auth|storage)\/v1\//.test(request.url()) && !["GET", "HEAD"].includes(request.method())) writes.push(request.url());
+    if (/\/rest\/v1\/(admin_|study_)/.test(request.url())) privateReads.push(request.url());
+    if (/\/api\/google-agenda/.test(request.url())) privateReads.push(request.url());
+  });
+  await page.route("**/*", route => {
+    const url = new URL(route.request().url());
+    return ["127.0.0.1", "localhost"].includes(url.hostname)
+      ? route.continue()
+      : route.fulfill({ status: 204, body: "" });
+  });
+  await page.route("**/rest/v1/**", route => route.fulfill({ json: [{ data: initialResumeData, updated_at: "2026-10-07T00:00:00Z" }] }));
+  await page.route("**/auth/v1/**", route => route.fulfill({ status: 401, json: { error: "Test has no real session" } }));
+  await page.route("**/storage/v1/**", route => route.fulfill({ status: 404, body: "" }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // Sábado, 26 de dezembro: a Sessão 1 (qua 23) e a 2 (qui 24) já passaram, a 3 e a Leitura 1 são de hoje.
+  await page.clock.setFixedTime(new Date("2026-12-26T10:00:00-03:00"));
+});
+
+test.afterEach(async ({ page }) => {
+  expect(cloudWrites.get(page), "Preview must never write to a remote service").toEqual([]);
+  expect(privateCloudReads.get(page), "Preview must never read private data from the cloud").toEqual([]);
+});
+
+interface StoredTask {
+  id: string;
+  title: string;
+  status: "todo" | "doing" | "done";
+  due_date?: string | null;
+}
+
+const task = (id: string, title: string, status: StoredTask["status"], due_date: string | null): StoredTask & Record<string, unknown> => ({
+  id, title, status, due_date, notes: null, position: 0,
+  created_at: "2026-12-20T12:00:00.000Z", updated_at: "2026-12-20T12:00:00.000Z",
+});
+
+async function seedTasks(page: Page, tasks: StoredTask[]) {
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+    },
+    [workspaceKey, JSON.stringify({ tasks, habits: [], habitLogs: [], notes: [], links: [], drafts: [] })] as const,
+  );
+}
+
+const storedTasks = (page: Page) =>
+  page.evaluate(key => (JSON.parse(localStorage.getItem(key) || '{"tasks":[]}').tasks as StoredTask[]), workspaceKey);
+
+const dayList = (page: Page, name = "Lista de hoje") => page.getByRole("region", { name, exact: true });
+
+/** Abre o Plano, carrega o plano da Sapê e volta ao Hoje pelo link do app. */
+async function openTodayWithPlan(page: Page) {
+  await page.goto("/admin/painel/estudos?dev");
+  await page.getByRole("button", { name: "Carregar o plano da Sapê", exact: true }).click();
+  await expect(page.getByText("0/30 sessões · 0/11 leituras", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "← Hoje", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/painel$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Sábado, 26 de dezembro" })).toBeVisible();
+}
+
+test("the study queue shows the next session and reading, not one line per late item", async ({ page }) => {
+  await openTodayWithPlan(page);
+  const list = dayList(page);
+  await expect(list.getByRole("button", { name: "Concluir Sessão 1 · Energia e momento do fotoelétron", exact: true })).toBeVisible();
+  await expect(list.getByText("atrasada · era de qua 23", { exact: true })).toBeVisible();
+  await expect(list.getByRole("link", { name: "+1 atrasada", exact: true })).toHaveAttribute("href", /\/admin\/painel\/estudos$/);
+  await expect(list.getByRole("button", { name: /^Concluir Leitura 1 · / })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^Concluir Sessão 2 · / })).toHaveCount(0);
+  await expect(list.getByRole("button", { name: /^Concluir Sessão 3 · / })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Sapê: 0/30 · 8 dias de reserva", exact: true })).toBeVisible();
+});
+
+test("marking a late session keeps the planned day, and Foi hoje / Desfazer change it", async ({ page }) => {
+  await openTodayWithPlan(page);
+  const list = dayList(page);
+  await list.getByRole("button", { name: "Concluir Sessão 1 · Energia e momento do fotoelétron", exact: true }).click();
+
+  const notice = page.getByRole("status").filter({ hasText: "Sessão 1 feita em qua 23" });
+  await expect(notice).toBeVisible();
+  // A fila anda: a próxima atrasada é a Sessão 2, e o feito de qua 23 não fica na lista de hoje.
+  await expect(list.getByRole("button", { name: /^Concluir Sessão 2 · / })).toBeVisible();
+  await expect(list.getByText("atrasada · era de qui 24", { exact: true })).toBeVisible();
+  await expect(list.getByRole("link", { name: /atrasada/ })).toHaveCount(0);
+  await expect(list.getByRole("button", { name: /^Desmarcar Sessão 1 · / })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Sapê: 1/30 · 8 dias de reserva", exact: true })).toBeVisible();
+
+  await notice.getByRole("button", { name: "Foi hoje", exact: true }).click();
+  const today = page.getByRole("status").filter({ hasText: /^Sessão 1 feita/ });
+  await expect(today).not.toContainText("em qua 23");
+  await expect(list.getByRole("button", { name: /^Desmarcar Sessão 1 · /, pressed: true })).toBeVisible();
+
+  await today.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect(list.getByRole("button", { name: "Concluir Sessão 1 · Energia e momento do fotoelétron", exact: true })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^Desmarcar Sessão 1 · / })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Sapê: 0/30 · 8 dias de reserva", exact: true })).toBeVisible();
+});
+
+test("a late task moves with Data, a day picked in the grid takes a new task, and Sem data gets a day", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await seedTasks(page, [
+    task("t-late", "Pagar inscrição", "todo", "2026-12-21"),
+    task("t-doing", "Slides da banca", "doing", null),
+    task("t-undated", "Comprar BME280", "todo", null),
+  ]);
+  await page.goto("/admin/painel?dev");
+  await expect(page.getByRole("heading", { level: 1, name: "Sábado, 26 de dezembro" })).toBeVisible();
+  const list = dayList(page);
+  await expect(list.getByText("era de seg 21", { exact: true })).toBeVisible();
+  await expect(list.getByText("fazendo", { exact: true })).toBeVisible();
+  await expect(list.getByRole("link", { name: "Pagar inscrição", exact: true })).toHaveAttribute("href", /\/admin\/painel\/ideias\?item=t-late$/);
+
+  // Data numa vencida: Amanhã.
+  await list.getByRole("button", { name: "Data de Pagar inscrição", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Data de Pagar inscrição", exact: true });
+  await expect(menu.getByRole("menuitemradio")).toHaveText(["Hoje", "Amanhã", "seg 21", "ter 22", "qua 23", "qui 24", "sex 25", "sáb 26", "dom 27"]);
+  await expect(menu.getByRole("menuitemradio", { name: "seg 21", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(menu.getByRole("menuitem", { name: "Tirar data", exact: true })).toBeVisible();
+  await menu.getByRole("menuitemradio", { name: "Amanhã", exact: true }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Tarefa para dom 27" })).toBeVisible();
+  await expect(list.getByText("Pagar inscrição", { exact: true })).toHaveCount(0);
+  await expect.poll(async () => (await storedTasks(page)).find(item => item.id === "t-late")?.due_date).toBe("2026-12-27");
+
+  // Clicar num dia da grade troca a lista.
+  await page.getByRole("button", { name: /^Domingo, 27 de dezembro/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Domingo, 27 de dezembro" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Domingo, 27 de dezembro/ })).toHaveAttribute("aria-pressed", "true");
+  const sunday = dayList(page, "Lista de Domingo, 27 de dezembro");
+  await expect(sunday.getByRole("link", { name: "Pagar inscrição", exact: true })).toBeVisible();
+  await expect(sunday.getByText("fazendo", { exact: true })).toHaveCount(0);
+
+  // + Tarefa para o dia escolhido.
+  const field = page.getByRole("textbox", { name: "Tarefa para dom 27", exact: true });
+  await expect(field).toHaveAttribute("placeholder", "+ Tarefa para dom 27");
+  await field.fill("Ligar para a gráfica");
+  await field.press("Enter");
+  await expect(field).toHaveValue("");
+  await expect(page.getByRole("status").filter({ hasText: "Tarefa para dom 27" })).toBeVisible();
+  await expect(sunday.getByRole("link", { name: "Ligar para a gráfica", exact: true })).toBeVisible();
+  await expect.poll(async () => (await storedTasks(page)).find(item => item.title === "Ligar para a gráfica")?.due_date).toBe("2026-12-27");
+  // Quatro compromissos de prévia em dom 27 e as duas tarefas.
+  await expect(page.getByRole("button", { name: "Domingo, 27 de dezembro, 6 itens", exact: true })).toBeVisible();
+
+  // Sem data: recolhido, com o botão Data que oferece a semana visível.
+  const undated = page.getByRole("button", { name: "Sem data (1)", exact: true });
+  await expect(undated).toHaveAttribute("aria-expanded", "false");
+  await undated.click();
+  await page.getByRole("button", { name: "Data de Comprar BME280", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "sex 25", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Tarefa para sex 25" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Sem data/ })).toHaveCount(0);
+  await expect.poll(async () => (await storedTasks(page)).find(item => item.id === "t-undated")?.due_date).toBe("2026-12-25");
+
+  // Hoje volta, e o ○ conclui a tarefa em andamento com Desfazer.
+  await page.getByRole("button", { name: "Hoje", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Sábado, 26 de dezembro" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hoje", exact: true })).toHaveCount(0);
+  await list.getByRole("button", { name: "Concluir Slides da banca", exact: true }).click();
+  const done = page.getByRole("status").filter({ hasText: "Tarefa feita" });
+  await expect(done).toBeVisible();
+  await expect(list.getByRole("button", { name: "Desmarcar Slides da banca", exact: true })).toBeVisible();
+  await expect.poll(async () => (await storedTasks(page)).find(item => item.id === "t-doing")?.status).toBe("done");
+  await done.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect.poll(async () => (await storedTasks(page)).find(item => item.id === "t-doing")?.status).toBe("doing");
+  await expect(list.getByText("fazendo", { exact: true })).toBeVisible();
+});
+
+test("the day arrows, the Google events of the day and the Month view move together", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/admin/painel?dev");
+  const list = dayList(page);
+  await expect(list.getByText("Reunião do grupo de pesquisa", { exact: true })).toBeVisible();
+  await expect(list.getByText("09:00", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "21–27 dez" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Sexta, 25 de dezembro, dia livre$/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Próximo dia", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Domingo, 27 de dezembro" })).toBeVisible();
+  await page.getByRole("button", { name: "Próximo dia", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Segunda, 28 de dezembro" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "28 dez – 3 jan" })).toBeVisible();
+  await page.getByRole("button", { name: "Dia anterior", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "21–27 dez" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Mês", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Mês", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { level: 2, name: "dezembro de 2026" })).toBeVisible();
+  await expect(page.locator(".pn-cal-day")).toHaveCount(35);
+  await page.getByRole("button", { name: "Próximo mês", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "janeiro de 2027" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Sexta, 1 de janeiro de 2027" })).toBeVisible();
+  await page.getByRole("button", { name: /^Quinta, 31 de dezembro/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Quinta, 31 de dezembro" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "dezembro de 2026" })).toBeVisible();
+  await expect(dayList(page, "Lista de Quinta, 31 de dezembro").getByText("Viagem para o congresso", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Semana", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "28 dez – 3 jan" })).toBeVisible();
+  await page.getByRole("button", { name: "Semana anterior", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Sábado, 26 de dezembro" })).toBeVisible();
+});
+
+test("Criar no Google with no time makes a task for the chosen day", async ({ page }) => {
+  await page.goto("/admin/painel?dev");
+  await page.getByRole("button", { name: "Próxima semana", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Segunda, 28 de dezembro" })).toBeVisible();
+  await page.getByRole("button", { name: "Criar no Google", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Novo compromisso", exact: true });
+  await expect(dialog.getByLabel("Dia", { exact: true })).toHaveValue("2026-12-28");
+  await dialog.getByLabel("O quê", { exact: true }).fill("Revisar slides");
+  await dialog.getByRole("button", { name: "Criar tarefa", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(dayList(page, "Lista de Segunda, 28 de dezembro").getByRole("link", { name: "Revisar slides", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Criar no Google", exact: true }).click();
+  await dialog.getByLabel("O quê", { exact: true }).fill("Banca do TCC");
+  await dialog.getByLabel("Início", { exact: true }).fill("14:00");
+  await dialog.getByRole("button", { name: "Salvar no Google", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(dayList(page, "Lista de Segunda, 28 de dezembro").getByText("Banca do TCC", { exact: true })).toBeVisible();
+});
+
+test("without the Google connection the calendar offers to connect", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("sandbox:google-agenda", "desconectado"));
+  await page.goto("/admin/painel?dev");
+  await expect(page.getByText(/^Google Agenda desconectado/)).toBeVisible();
+  await expect(dayList(page).getByText("Reunião do grupo de pesquisa", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Conectar", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("desativada no modo de teste");
+});
+
+for (const [width, dark] of [[390, false], [320, true]] as const) {
+  test(`phone at ${width}px${dark ? " in dark theme" : ""}: list, Data menu and both grids fit`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.addInitScript(value => localStorage.setItem("portfolio_dark_mode_v1", String(value)), dark);
+    await seedTasks(page, [
+      task("t-late", "Pagar a inscrição do congresso de física", "todo", "2026-12-21"),
+      task("t-undated", "Comprar BME280", "todo", null),
+    ]);
+    await openTodayWithPlan(page);
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    expect(await fits()).toBe(true);
+    await page.screenshot({ path: `test-results/hoje-${width}${dark ? "-dark" : ""}.png`, fullPage: true });
+
+    const check = dayList(page).getByRole("button", { name: /^Concluir Sessão 1 · / });
+    const box = await check.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(40);
+    expect(box!.height).toBeGreaterThanOrEqual(40);
+
+    await dayList(page).getByRole("button", { name: "Data de Pagar a inscrição do congresso de física", exact: true }).click();
+    const menu = page.getByRole("menu");
+    const menuBox = await menu.boundingBox();
+    expect(menuBox!.x).toBeGreaterThanOrEqual(0);
+    expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(width);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Mês", exact: true }).click();
+    expect(await fits()).toBe(true);
+    await page.getByRole("button", { name: /^Quinta, 31 de dezembro/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Quinta, 31 de dezembro" })).toBeVisible();
+    await page.getByRole("button", { name: "Sem data (1)", exact: true }).click();
+    expect(await fits()).toBe(true);
+    await page.screenshot({ path: `test-results/hoje-${width}${dark ? "-dark" : ""}-mes.png`, fullPage: true });
+  });
+}

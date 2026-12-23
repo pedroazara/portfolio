@@ -1,0 +1,196 @@
+/**
+ * Regras pequenas do Hoje e do Plano da Sapê que não dependem de tela:
+ * o menu Data, o dia que um estudo atrasado grava, os textos de atraso e
+ * de aviso, a dica do dia, a lista do plano por semana e a junção das
+ * tarefas gravadas agora com as que vieram do banco.
+ *
+ * Como em painelCalendar, `today` vem sempre de fora (dailyUpdates.todayKey).
+ */
+import type { AdminTask } from "./adminToolsService";
+import { DAILY_UPDATE_KINDS, shiftDay, type DailyUpdate } from "./dailyUpdates";
+import { daysBetween, formatRange, formatShortDay, weekRange, type StudyProgress } from "./painelCalendar";
+import type { ScheduleEntry, StudyScheduleItem } from "./studyPlan";
+
+// ------------------------------------------------------------- menu Data
+
+export interface DateOption {
+  label: string;
+  day: string;
+}
+
+/** "Hoje · Amanhã · seg 21 … dom 27": os 7 dias são os da semana visível. */
+export function dateMenuOptions(today: string, weekFrom: string): DateOption[] {
+  return [
+    { label: "Hoje", day: today },
+    { label: "Amanhã", day: shiftDay(today, 1) },
+    ...daysBetween(weekFrom, shiftDay(weekFrom, 6)).map((day) => ({ label: formatShortDay(day), day })),
+  ];
+}
+
+/** "hoje" ou "sex 25", para "+ Tarefa para …" e "Tarefa para …". */
+export function dayPhrase(day: string, today: string): string {
+  return day === today ? "hoje" : formatShortDay(day);
+}
+
+// ------------------------------------------------------------------ estudo
+
+/** "Sessão 7", "Leitura 3". */
+export function studyItemName(item: Pick<StudyScheduleItem, "kind" | "number">): string {
+  return `${item.kind === "sessao" ? "Sessão" : "Leitura"} ${item.number}`;
+}
+
+/**
+ * O dia que o "Feito" grava: o planejado, se já passou (ele estudou e
+ * esqueceu de marcar); senão hoje, porque ninguém estuda no futuro.
+ */
+export function studiedOnFor(item: Pick<StudyScheduleItem, "day">, today: string): string {
+  return item.day && item.day < today ? item.day : today;
+}
+
+/** "Sessão 7 feita em ter 22" quando gravou outro dia; "Sessão 8 feita" hoje. */
+export function studyDoneMessage(
+  item: Pick<StudyScheduleItem, "kind" | "number">,
+  studiedOn: string,
+  today: string,
+): string {
+  const done = `${studyItemName(item)} feita`;
+  return studiedOn === today ? done : `${done} em ${formatShortDay(studiedOn)}`;
+}
+
+/**
+ * O que a linha diz de um item atrasado. Estudo: "atrasada · era de ter 22";
+ * tarefa: "era de seg 21". Olhando o próprio dia dele, só "atrasada".
+ */
+export function lateLabel(lateFrom: string, viewedDay: string, kind: "estudo" | "tarefa"): string {
+  if (lateFrom === viewedDay) return "atrasada";
+  const was = `era de ${formatShortDay(lateFrom)}`;
+  return kind === "estudo" ? `atrasada · ${was}` : was;
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** "Sapê: 12/30 · 8 dias de reserva". */
+export function sapeLine(progress: StudyProgress): string {
+  return `Sapê: ${progress.sessionsDone}/${progress.sessionsTotal} · ${plural(
+    progress.reserveDaysFree,
+    "dia de reserva",
+    "dias de reserva",
+  )}`;
+}
+
+/**
+ * A linha de situação do Plano: "Em dia" ou "2 atrasadas · 8 dias de
+ * reserva", depois "12/30 sessões · 3/11 leituras" e "faltam N dias".
+ */
+export function planStatusParts(progress: StudyProgress, today: string, start: string): string[] {
+  const parts = [
+    progress.late
+      ? `${plural(progress.late, "atrasada", "atrasadas")} · ${plural(progress.reserveDaysFree, "dia de reserva", "dias de reserva")}`
+      : "Em dia",
+    `${progress.sessionsDone}/${progress.sessionsTotal} sessões · ${progress.readingsDone}/${progress.readingsTotal} leituras`,
+  ];
+  const left = daysBetween(today, start).length - 1;
+  if (left > 1) parts.push(`faltam ${left} dias`);
+  else if (left === 1) parts.push("falta 1 dia");
+  else if (today === start) parts.push("começa hoje");
+  return parts;
+}
+
+export interface PlanWeek {
+  /** Segunda-feira da semana, ou "reserva". */
+  key: string;
+  /** "21–27 dez", ou "Reserva". */
+  label: string;
+  entries: ScheduleEntry[];
+  done: number;
+}
+
+/** O plano em semanas de segunda a domingo; os itens sem dia vão para "Reserva", no fim. */
+export function planWeeks(entries: ScheduleEntry[]): PlanWeek[] {
+  const weeks = new Map<string, PlanWeek>();
+  const reserve: ScheduleEntry[] = [];
+  for (const entry of entries) {
+    if (!entry.item.day) {
+      reserve.push(entry);
+      continue;
+    }
+    const { from, to } = weekRange(entry.item.day);
+    const week = weeks.get(from) ?? { key: from, label: formatRange(from, to), entries: [], done: 0 };
+    week.entries.push(entry);
+    weeks.set(from, week);
+  }
+  const list = [...weeks.values()].sort((a, b) => a.key.localeCompare(b.key));
+  if (reserve.length) list.push({ key: "reserva", label: "Reserva", entries: reserve, done: 0 });
+  for (const week of list) week.done = week.entries.filter((entry) => entry.status === "feito").length;
+  return list;
+}
+
+/**
+ * Que semana abre: a de hoje; antes do plano, a primeira; depois dele, a
+ * primeira com algo por fazer (senão a última).
+ */
+export function openWeekKey(weeks: PlanWeek[], today: string): string | null {
+  const dated = weeks.filter((week) => week.key !== "reserva");
+  const current = weekRange(today).from;
+  if (dated.some((week) => week.key === current)) return current;
+  if (dated[0] && today < dated[0].key) return dated[0].key;
+  return (weeks.find((week) => week.done < week.entries.length) ?? weeks[weeks.length - 1])?.key ?? null;
+}
+
+// ------------------------------------------------------------- dica do dia
+
+/** Tipos de atualização que não são dica: a agenda (vem do Google) e o aviso de remarcação. */
+const NOT_TIPS = new Set(["agenda", "plano"]);
+
+/**
+ * As dicas de hoje, uma por série (a mais nova), na ordem das séries
+ * conhecidas. Lidas continuam aqui (dá para reabrir); as de outros dias
+ * não cobram nada e não aparecem.
+ */
+export function todayTips(updates: DailyUpdate[], today: string): DailyUpdate[] {
+  const byKind = new Map<string, DailyUpdate>();
+  for (const update of updates) {
+    if (NOT_TIPS.has(update.kind) || update.day !== today) continue;
+    const current = byKind.get(update.kind);
+    if (!current || update.created_at > current.created_at) byKind.set(update.kind, update);
+  }
+  const known = Object.keys(DAILY_UPDATE_KINDS);
+  const rank = (kind: string) => (known.includes(kind) ? known.indexOf(kind) : known.length);
+  return [...byKind.values()].sort((a, b) => rank(a.kind) - rank(b.kind) || a.kind.localeCompare(b.kind));
+}
+
+/** Avisos "Plano remarcado" ainda não lidos, o mais novo primeiro. */
+export function planNotices(updates: DailyUpdate[]): DailyUpdate[] {
+  return updates
+    .filter((update) => update.kind === "plano" && !update.read_at)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+// ---------------------------------------------------------------- tarefas
+
+/**
+ * As tarefas da tela: as do banco, com o que acabou de ser gravado por
+ * cima (até o banco trazer uma versão igual ou mais nova), as recém-criadas
+ * que ainda não voltaram e sem as removidas.
+ */
+export function mergeTasks(
+  base: AdminTask[],
+  overrides: ReadonlyMap<string, AdminTask>,
+  removed: ReadonlySet<string>,
+): AdminTask[] {
+  const seen = new Set<string>();
+  const merged: AdminTask[] = [];
+  for (const task of base) {
+    seen.add(task.id);
+    if (removed.has(task.id)) continue;
+    const override = overrides.get(task.id);
+    merged.push(override && override.updated_at >= task.updated_at ? override : task);
+  }
+  for (const [id, task] of overrides) if (!seen.has(id) && !removed.has(id)) merged.push(task);
+  return merged;
+}
+
+/** Posição de uma tarefa nova no fim de "A fazer". */
+export function nextTodoPosition(tasks: AdminTask[]): number {
+  return tasks.filter((task) => task.status === "todo").reduce((max, task) => Math.max(max, task.position + 1), 0);
+}

@@ -12,7 +12,7 @@ import { PainelSidebar, PainelTabBar } from "../components/painel/PainelNav";
 import { IdeaCaptureDialog } from "../components/painel/IdeaCapture";
 import { ToastProvider, useToast } from "../components/painel/Toast";
 import HabitsDialog from "../components/painel/HabitsDialog";
-import TodayPlaceholder from "../components/painel/TodayPlaceholder";
+import TodayPage from "../components/painel/TodayPage";
 import { AdminHubTab, adminHubPath, HABITS_PARAM, withoutParam } from "../lib/adminHubTabs";
 import { usePersonalWorkspace } from "../hooks/usePersonalWorkspace";
 import { useWorkspaceProjects } from "../hooks/useWorkspaceProjects";
@@ -181,7 +181,15 @@ function Hub({
           )}
           {PAGE_TITLE[tab] && <h1 className="pn-title">{PAGE_TITLE[tab]}</h1>}
           <div key={tab}>
-            {tab === "hoje" && <TodayPlaceholder onOpenHabits={() => setHabitsOpen(true)} />}
+            {tab === "hoje" && (
+              <TodayPage
+                tasks={data.tasks}
+                tasksLoading={loading}
+                projects={projectState.projects}
+                path={path}
+                onOpenHabits={() => setHabitsOpen(true)}
+              />
+            )}
             {tab === "ideias" && <TasksBoard requestedId={requestedId} />}
             {tab === "projetos" && (
               <ProjectsPanel
