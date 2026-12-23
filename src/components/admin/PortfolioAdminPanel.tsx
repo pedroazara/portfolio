@@ -2,9 +2,10 @@ import React, { useEffect, useId, useState } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { ResumeData } from "../../types";
 import { isDevPreview } from "../../lib/devPreview";
-import { taskDueDateSupport } from "../../lib/adminToolsService";
-import { connectGoogleAgenda, fetchGoogleAgendaStatus } from "../../lib/googleAgendaService";
-import { useTaskDueDateSupport } from "../../hooks/useTaskDueDateSupport";
+import { connectGoogleAgenda, disconnectGoogleAgenda, fetchGoogleAgendaStatus } from "../../lib/googleAgendaService";
+import { useTaskDueDateState } from "../../hooks/useTaskDueDateSupport";
+import { forgetGoogleAgenda } from "../../hooks/useGoogleAgenda";
+import ConfirmDialog from "../painel/ConfirmDialog";
 import BackupsTab from "./BackupsTab";
 import SecurityTab from "./SecurityTab";
 import MediaTab from "./MediaTab";
@@ -68,9 +69,9 @@ export default function PortfolioAdminPanel({
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [google, setGoogle] = useState<GoogleLine>("loading");
   const [googleError, setGoogleError] = useState("");
-  // A sonda da coluna due_date; o estado vem do serviço.
-  useTaskDueDateSupport();
-  const missingDueDate = taskDueDateSupport() === "no";
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  // "no" só quando o banco confirmou que falta a coluna (não na falha de rede).
+  const missingDueDate = useTaskDueDateState() === "no";
 
   useEffect(() => {
     let active = true;
@@ -121,28 +122,41 @@ export default function PortfolioAdminPanel({
           </span>
         </div>
         <ul className="pn-settings-facts">
-          <li>
-            {google === "loading" && "Google Agenda: …"}
-            {google === "connected" && "Google Agenda conectado"}
-            {google === "unconfigured" && "Google Agenda não configurado no servidor"}
-            {google === "error" && "Google Agenda: não deu para ver o estado"}
-            {google === "disconnected" && (
-              <>
-                Google Agenda desconectado ·{" "}
-                <button
-                  type="button"
-                  className="pn-link"
-                  onClick={() =>
-                    void connectGoogleAgenda().catch((err: unknown) =>
-                      setGoogleError(err instanceof Error ? err.message : "Não deu para conectar"),
-                    )
-                  }
-                >
-                  Conectar
-                </button>
-              </>
-            )}
-          </li>
+          {google !== "loading" && (
+            <li>
+              {google === "connected" && (
+                <>
+                  <span>Google Agenda conectado</span> ·{" "}
+                  <button
+                    type="button"
+                    className="pn-link"
+                    aria-label="Desconectar o Google Agenda"
+                    onClick={() => setConfirmDisconnect(true)}
+                  >
+                    Desconectar
+                  </button>
+                </>
+              )}
+              {google === "unconfigured" && "Google Agenda não configurado no servidor"}
+              {google === "error" && "Google Agenda: não deu para ver o estado"}
+              {google === "disconnected" && (
+                <>
+                  <span>Google Agenda desconectado</span> ·{" "}
+                  <button
+                    type="button"
+                    className="pn-link"
+                    onClick={() =>
+                      void connectGoogleAgenda().catch((err: unknown) =>
+                        setGoogleError(err instanceof Error ? err.message : "Não deu para conectar"),
+                      )
+                    }
+                  >
+                    Conectar
+                  </button>
+                </>
+              )}
+            </li>
+          )}
           {googleError && (
             <li role="alert" className="pn-error">
               {googleError}
@@ -155,6 +169,22 @@ export default function PortfolioAdminPanel({
           )}
         </ul>
       </Section>
+
+      {confirmDisconnect && (
+        <ConfirmDialog
+          title="Desconectar o Google Agenda?"
+          confirmLabel="Desconectar"
+          onConfirm={async () => {
+            await disconnectGoogleAgenda();
+            forgetGoogleAgenda();
+            setGoogleError("");
+            setGoogle("disconnected");
+          }}
+          onClose={() => setConfirmDisconnect(false)}
+        >
+          O painel deixa de ver sua agenda neste navegador. Dá para conectar de novo quando quiser.
+        </ConfirmDialog>
+      )}
 
       <Section title="Backups">
         <BackupsTab language={language} onRestore={onRestore} resumeData={resumeData} />

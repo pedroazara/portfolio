@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { menuItems, onMenuKeyDown, openKey } from "./menuKeys";
+import { useMenuFlip } from "./useMenuFlip";
 
 export interface MenuItem {
   label: string;
@@ -46,6 +47,7 @@ export default function Menu({
   const button = useRef<HTMLButtonElement>(null);
   const startAt = useRef<"first" | "last" | null>(null);
   const menuId = useId();
+  const up = useMenuFlip(open, root);
 
   useEffect(() => {
     if (!open) return;
@@ -105,7 +107,7 @@ export default function Menu({
         {children ?? label}
       </button>
       {open && (
-        <div className={`pn-menu${alignStart ? " pn-menu-start" : ""}`} id={menuId} role="menu" aria-label={label}>
+        <div className={`pn-menu${alignStart ? " pn-menu-start" : ""}${up ? " pn-menu-up" : ""}`} id={menuId} role="menu" aria-label={label}>
           {items.map((item, index) => (
             <React.Fragment key={`${index}-${item.label}`}>
               {item.separated && <div className="pn-menu-rule" role="separator" />}

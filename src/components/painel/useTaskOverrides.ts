@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AdminTask } from "../../lib/adminToolsService";
 import { mergeTasks } from "../../lib/painelToday";
 import type { TaskMove } from "../../lib/painelTasks";
@@ -15,6 +15,16 @@ export function useTaskOverrides(base: AdminTask[]) {
   const [created, setCreated] = useState<Set<string>>(() => new Set());
   const baseIds = useRef(new Set<string>());
   baseIds.current = new Set(base.map((task) => task.id));
+  // Quando o banco já traz a criada, ela deixa de ser "criada aqui": se um
+  // agente a apagar depois, ela some como as outras.
+  useEffect(() => {
+    setCreated((current) => {
+      if (!current.size) return current;
+      const ids = new Set(base.map((task) => task.id));
+      const next = new Set([...current].filter((id) => !ids.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [base]);
   const tasks = useMemo(() => mergeTasks(base, overrides, removed, created), [base, overrides, removed, created]);
   const overridesRef = useRef(overrides);
   overridesRef.current = overrides;

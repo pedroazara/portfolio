@@ -55,7 +55,8 @@ export function useDailyTips() {
     }
   }, []);
 
-  return { updates, markRead };
+  /** Relê por trás (sem limpar a lista); o `upTo` é o dia de agora. */
+  return { updates, markRead, reload: load };
 }
 
 export type DailyTipsState = ReturnType<typeof useDailyTips>;

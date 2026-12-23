@@ -82,7 +82,7 @@ export function useTodayHabits() {
     }
   };
 
-  return { habits, done, pending, loading, error, toggle };
+  return { habits, done, pending, loading, error, toggle, reload: load };
 }
 
 export type TodayHabitsState = ReturnType<typeof useTodayHabits>;

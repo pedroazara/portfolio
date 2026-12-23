@@ -16,16 +16,6 @@
 }
 
 .pn-root {
-  /* Telas antigas dentro do casco novo ainda leem estas variáveis; saem na limpeza. */
-  --ws-bg: var(--papel);
-  --ws-surface: var(--superficie);
-  --ws-soft: var(--superficie-alta);
-  --ws-border: var(--borda);
-  --ws-ink: var(--tinta);
-  --ws-muted: var(--tinta-fraca);
-  --ws-accent: var(--acento);
-  --ws-accent-soft: var(--acento-suave);
-
   min-height: 100dvh;
   background: var(--papel);
   color: var(--tinta);
@@ -719,6 +709,12 @@
   transition: border-color 0.12s, background-color 0.12s;
 }
 
+/* Gravando: além de apagado (regra geral de aria-disabled), o círculo fica tracejado. */
+.pn-check[aria-busy] .pn-check-mark {
+  border-style: dashed;
+  border-color: var(--acento);
+}
+
 button.pn-check:hover .pn-check-mark {
   border-color: var(--acento);
 }
@@ -1229,7 +1225,9 @@ button.pn-check:hover .pn-check-mark {
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  z-index: 40;
+  /* Acima da barra inferior do celular (50). Dentro de um contêiner
+     (Ideias, Projetos) o z-index não escapa: lá o menu abre para cima. */
+  z-index: 60;
   display: flex;
   flex-direction: column;
   width: 184px;
@@ -1238,6 +1236,12 @@ button.pn-check:hover .pn-check-mark {
   border: 1px solid var(--borda-forte);
   border-radius: 10px;
   background: var(--superficie);
+}
+
+/* Perto do fim da tela (ou da barra inferior), abre para cima. */
+.pn-menu-up {
+  top: auto;
+  bottom: calc(100% + 4px);
 }
 
 .pn-menu-list {
@@ -1887,8 +1891,11 @@ button.pn-check:hover .pn-check-mark {
   color: var(--pn-erro);
 }
 
-.pn-drafts-layout {
+.pn-drafts {
   container-type: inline-size;
+}
+
+.pn-drafts-layout {
   display: grid;
   gap: 16px;
 }
@@ -1971,6 +1978,22 @@ button.pn-check:hover .pn-check-mark {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* O editor de Markdown é o mesmo do editor de post; aqui só a caixa dele
+   entra no visual do painel (borda fina, raio de 8, sem branco puro). */
+.pn-draft-write .rounded-xl.border {
+  border-color: var(--borda) !important;
+  border-radius: 8px !important;
+  background: var(--superficie) !important;
+}
+
+.pn-draft-write .rounded-xl.border:focus-within {
+  border-color: var(--acento) !important;
+}
+
+.pn-draft-write .rounded-lg {
+  box-shadow: none !important;
 }
 
 .pn-draft-title-input,
@@ -2101,6 +2124,18 @@ button.pn-check:hover .pn-check-mark {
 .pn-link-domain {
   color: var(--tinta-fraca);
   font-size: 12px;
+}
+
+/* A nota ("por que guardei isso"): uma linha de apoio, cortada com reticências. */
+.pn-link-note {
+  flex-basis: 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tinta-fraca);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pn-tag {

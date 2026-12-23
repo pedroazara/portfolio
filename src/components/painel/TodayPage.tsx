@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import WorkspaceDialog from "../admin/WorkspaceDialog";
@@ -150,9 +150,7 @@ export default function TodayPage({
 
   // No celular a grade fica abaixo da lista: tocar num dia rola até o
   // cabeçalho dele e põe o foco no h1, para a lista nova não ficar escondida.
-  useLayoutEffect(() => {
-    if (!fromGrid.current) return;
-    fromGrid.current = false;
+  const revealHead = useCallback(() => {
     const head = headRef.current;
     if (!head || head.getBoundingClientRect().top >= 0) return;
     head.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
@@ -161,7 +159,12 @@ export default function TodayPage({
       title.tabIndex = -1;
       title.focus({ preventScroll: true });
     }
-  }, [selected, reduced]);
+  }, [reduced]);
+  useLayoutEffect(() => {
+    if (!fromGrid.current) return;
+    fromGrid.current = false;
+    revealHead();
+  }, [selected, revealHead]);
 
   // ------------------------------------------------------------ tarefas
 
@@ -252,6 +255,12 @@ export default function TodayPage({
 
   const select = (day: string) => setSelected(day);
   const selectFromGrid = (day: string) => {
+    // O mesmo dia não muda `selected` e o efeito não rodaria: a flag ficaria
+    // ligada para a próxima troca. Aqui só rola.
+    if (day === selected) {
+      revealHead();
+      return;
+    }
     fromGrid.current = true;
     setSelected(day);
   };
@@ -383,7 +392,7 @@ export default function TodayPage({
   const googleNotice =
     google.state === "disconnected" ? (
       <p className="pn-cal-notice">
-        Google Agenda desconectado ·{" "}
+        <span>Google Agenda desconectado</span> ·{" "}
         <button
           type="button"
           className="pn-link"

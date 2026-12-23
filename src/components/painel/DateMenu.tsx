@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { dateMenuOptions } from "../../lib/painelToday";
 import { menuItems, onMenuKeyDown, openKey } from "./menuKeys";
+import { useMenuFlip } from "./useMenuFlip";
 
 interface DateMenuProps {
   /** Hoje em São Paulo. */
@@ -51,6 +52,7 @@ export default function DateMenu({
   const button = useRef<HTMLButtonElement>(null);
   const startAt = useRef<"first" | "last">("first");
   const menuId = useId();
+  const up = useMenuFlip(open, root, choosing);
 
   useEffect(() => {
     if (!open) return;
@@ -117,7 +119,7 @@ export default function DateMenu({
         {display ?? "Data"}
       </button>
       {open && (
-        <div className={`pn-menu${alignStart ? " pn-menu-start" : ""}`}>
+        <div className={`pn-menu${alignStart ? " pn-menu-start" : ""}${up ? " pn-menu-up" : ""}`}>
           <div className="pn-menu-list" id={menuId} role="menu" aria-label={`Data de ${itemLabel}`}>
             {options.map((option, index) => (
               <React.Fragment key={`${option.label}-${option.day}`}>

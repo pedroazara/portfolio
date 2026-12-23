@@ -24,6 +24,11 @@ const REFRESH_MS = 5 * 60_000;
  */
 let lastSeen: { state: GoogleAgendaState; events: LiveEvent[] } | null = null;
 
+/** Depois de desconectar: o Hoje não deve montar com os compromissos de antes. */
+export function forgetGoogleAgenda() {
+  lastSeen = null;
+}
+
 /** Por dia; no dia, os de dia inteiro primeiro e depois por horário. */
 const sortEvents = (events: LiveEvent[]) =>
   [...events].sort((a, b) =>

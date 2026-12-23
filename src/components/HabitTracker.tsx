@@ -8,7 +8,7 @@ import {
   CalendarDays,
   Loader2,
 } from "lucide-react";
-import ConfirmModal from "./ConfirmModal";
+import ConfirmDialog from "./painel/ConfirmDialog";
 import {
   AdminHabit,
   AdminHabitLog,
@@ -452,14 +452,17 @@ export default function HabitTracker({ focusHabitId }: { focusHabitId?: string }
           </div>
         </>
       )}
-      <ConfirmModal
-        isOpen={Boolean(pendingDelete)}
-        onClose={() => setPendingDelete(null)}
-        onConfirm={confirmDelete}
-        title="Excluir hábito"
-        message={`“${pendingDelete?.name}” e todo o histórico dele serão removidos.`}
-        confirmText="Excluir"
-      />
+      {pendingDelete && (
+        <ConfirmDialog
+          title="Excluir hábito?"
+          confirmLabel="Excluir"
+          danger
+          onConfirm={confirmDelete}
+          onClose={() => setPendingDelete(null)}
+        >
+          <p>“{pendingDelete.name}” e todo o histórico dele saem de vez.</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

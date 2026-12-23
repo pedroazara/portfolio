@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Pencil, Copy, Check, Loader2 } from "lucide-react";
 import WorkspaceDialog from "./admin/WorkspaceDialog";
+import ConfirmDialog from "./painel/ConfirmDialog";
 import { AdminLink, listLinks, createLink, updateLink, deleteLink } from "../lib/adminToolsService";
 
 
@@ -100,15 +101,13 @@ export default function LinkVault({ requestedId }: { requestedId?: string | null
     } catch (err) { setFormError((err as Error).message); }
     finally { setIsSaving(false); }
   };
+  /** Rejeita se a exclusão falhar: o diálogo fica aberto com o erro, perto do clique. */
   const confirmDelete = async () => {
     if (!pendingDelete) return;
     const id = pendingDelete.id;
-    setPendingDelete(null);
-    try {
-      await deleteLink(id);
-      setLinks((prev) => prev.filter((link) => link.id !== id));
-      if (activeTag && !links.some((link) => link.id !== id && link.tags.includes(activeTag))) setActiveTag(null);
-    } catch (err) { setError((err as Error).message); }
+    await deleteLink(id);
+    setLinks((prev) => prev.filter((link) => link.id !== id));
+    if (activeTag && !links.some((link) => link.id !== id && link.tags.includes(activeTag))) setActiveTag(null);
   };
   const copyLink = async (link: AdminLink) => {
     try { await navigator.clipboard.writeText(link.url); setCopiedId(link.id); }
@@ -163,7 +162,13 @@ export default function LinkVault({ requestedId }: { requestedId?: string | null
             return (
               <li key={link.id} className="pn-link-row">
                 <div className="pn-link-main">
-                  <a className="pn-link-title" href={href} target="_blank" rel="noopener noreferrer" title={link.notes || undefined}>
+                  <a
+                    className="pn-link-title"
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-describedby={link.notes ? `link-note-${link.id}` : undefined}
+                  >
                     {link.title}
                   </a>
                   <span className="pn-link-domain pn-mono">{domainOf(link.url)}</span>
@@ -178,6 +183,11 @@ export default function LinkVault({ requestedId }: { requestedId?: string | null
                       {tag}
                     </button>
                   ))}
+                  {link.notes && (
+                    <span id={`link-note-${link.id}`} className="pn-link-note">
+                      {link.notes}
+                    </span>
+                  )}
                 </div>
                 <div className="pn-link-actions">
                   <button
@@ -232,15 +242,9 @@ export default function LinkVault({ requestedId }: { requestedId?: string | null
         </WorkspaceDialog>
       )}
       {pendingDelete && (
-        <WorkspaceDialog title="Excluir link?" onClose={() => setPendingDelete(null)}>
-          <div className="pn-dialog-body">
-            <p>“{pendingDelete.title}” sai da lista e dos projetos que o usam.</p>
-            <div className="pn-dialog-footer">
-              <button type="button" className="pn-button" data-autofocus onClick={() => setPendingDelete(null)}>Cancelar</button>
-              <button type="button" className="pn-button pn-button-danger" onClick={() => void confirmDelete()}>Excluir</button>
-            </div>
-          </div>
-        </WorkspaceDialog>
+        <ConfirmDialog title="Excluir link?" confirmLabel="Excluir" danger onConfirm={confirmDelete} onClose={() => setPendingDelete(null)}>
+          <p>“{pendingDelete.title}” sai da lista e dos projetos que o usam.</p>
+        </ConfirmDialog>
       )}
     </div>
   );

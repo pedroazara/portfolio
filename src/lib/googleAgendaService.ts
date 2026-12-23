@@ -134,6 +134,22 @@ export async function connectGoogleAgenda(): Promise<void> {
   window.location.assign(url);
 }
 
+/**
+ * Revoga o acesso no Google e apaga o cookie deste navegador. Na prévia,
+ * só marca a agenda como desconectada nesta aba.
+ */
+export async function disconnectGoogleAgenda(): Promise<void> {
+  if (isDevPreview()) {
+    try {
+      window.sessionStorage.setItem(PREVIEW_DISCONNECTED_KEY, "desconectado");
+    } catch {
+      // Sem sessionStorage a prévia continua "conectada"; nada a fazer.
+    }
+    return;
+  }
+  await call("disconnect", { method: "POST" });
+}
+
 export async function fetchGoogleAgendaEvents(from: string, to: string): Promise<LiveEvent[]> {
   if (isDevPreview()) return previewList().filter((event) => event.day >= from && event.day <= to);
   const { events } = await call<{ events: LiveEvent[] }>("events", { params: { from, to } });

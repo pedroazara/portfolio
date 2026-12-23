@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { createManualBackup } from "../../lib/backupService";
+import { Loader2 } from "lucide-react";
 import { ResumeData } from "../../types";
 import ConfirmDialog from "../painel/ConfirmDialog";
 import WorkspaceDialog from "./WorkspaceDialog";
@@ -7,8 +8,9 @@ import { parseResumeData } from "../../lib/contentSchema";
 
 /**
  * Avançado: cópia local em JSON (exportar e importar) e a zona de perigo
- * (restaurar o modelo, limpar tudo). As duas ações perigosas só rodam
- * depois de um backup na nuvem; se o backup falhar, nada muda e o diálogo diz.
+ * (restaurar o modelo, limpar tudo). Importar e as duas ações perigosas só
+ * rodam depois de um backup na nuvem; se o backup falhar, nada muda e o
+ * diálogo diz.
  */
 export default function AdvancedTab({
   language,
@@ -31,6 +33,7 @@ export default function AdvancedTab({
   const [importError, setImportError] = useState("");
   const [dangerAction, setDangerAction] = useState<"reset" | "clear" | null>(null);
   const [fileError, setFileError] = useState("");
+  const [importing, setImporting] = useState(false);
 
   const handleExportJSON = () => {
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(resumeData, null, 2));
@@ -67,16 +70,31 @@ export default function AdvancedTab({
     e.target.value = "";
   };
 
-  const handleConfirmImport = () => {
+  /** Como as ações perigosas: backup na nuvem primeiro; se falhar, nada é importado. */
+  const handleConfirmImport = async () => {
+    if (importing || !pendingJson) return;
     if (confirmText.trim().toUpperCase() !== "CONFIRMAR") {
       setImportError(t("Digite 'CONFIRMAR' para prosseguir.", "Please type CONFIRMAR to proceed."));
       return;
     }
-    if (pendingJson) {
-      handleExportJSON();
-      onRestore(pendingJson);
-      setPendingJson(null);
+    setImporting(true);
+    setImportError("");
+    try {
+      await createManualBackup();
+    } catch (err) {
+      console.error("Erro ao criar backup de segurança:", err);
+      setImportError(
+        t(
+          "Não deu para criar o backup antes. Nada foi importado.",
+          "Could not create the backup first. Nothing was imported.",
+        ),
+      );
+      return;
+    } finally {
+      setImporting(false);
     }
+    onRestore(pendingJson);
+    setPendingJson(null);
   };
 
   /** Backup na nuvem primeiro; se falhar, rejeita e nada é apagado. */
@@ -137,18 +155,23 @@ export default function AdvancedTab({
       </div>
 
       {pendingJson && (
-        <WorkspaceDialog title={t("Importar e sobrescrever?", "Import and overwrite?")} onClose={() => setPendingJson(null)}>
+        <WorkspaceDialog
+          title={t("Importar e sobrescrever?", "Import and overwrite?")}
+          onClose={() => {
+            if (!importing) setPendingJson(null);
+          }}
+        >
           <form
             className="pn-form"
             onSubmit={(event) => {
               event.preventDefault();
-              handleConfirmImport();
+              void handleConfirmImport();
             }}
           >
             <p>
               {t(
-                "O arquivo substitui todo o conteúdo do portfólio. Antes, uma cópia do estado atual é baixada neste computador.",
-                "The file replaces all portfolio content. A copy of the current state is downloaded to this computer first.",
+                "O arquivo substitui todo o conteúdo do portfólio. Antes, o estado atual vira um backup na nuvem.",
+                "The file replaces all portfolio content. The current state is backed up to the cloud first.",
               )}
             </p>
             <label className="pn-field">
@@ -170,10 +193,11 @@ export default function AdvancedTab({
               </p>
             )}
             <div className="pn-dialog-footer">
-              <button type="button" className="pn-button" onClick={() => setPendingJson(null)}>
+              <button type="button" className="pn-button" disabled={importing} onClick={() => setPendingJson(null)}>
                 {t("Cancelar", "Cancel")}
               </button>
-              <button type="submit" className="pn-button pn-button-danger-solid">
+              <button type="submit" className="pn-button pn-button-danger-solid" disabled={importing}>
+                {importing && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
                 {t("Importar", "Import")}
               </button>
             </div>

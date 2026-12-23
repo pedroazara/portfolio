@@ -16,7 +16,9 @@ export default function SecurityTab({ language }: { language: "pt" | "en" }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    currentUser().then((user) => setEmail(user?.email ?? null));
+    currentUser()
+      .then((user) => setEmail(user?.email ?? null))
+      .catch(() => setEmail(null));
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {

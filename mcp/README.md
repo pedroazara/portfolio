@@ -223,8 +223,10 @@ Claude Code ou no Claude Desktop do computador onde eles foram registrados.
 
 ## Registro de edições ("quem mexeu")
 
-A aba **Atividade** do painel (`/admin/painel/atividade`) mostra cada edição
-do portfólio com o autor:
+O **Histórico de edições**, em **Ajustes** do painel
+(`/admin/painel/administracao#historico`; o endereço antigo
+`/admin/painel/atividade` leva até lá), mostra cada edição do portfólio com o
+autor:
 
 - **Você** — gravações pelo painel do site. O salvamento automático grava a
   cada pausa na digitação; gravações seguidas nos mesmos itens, com menos de
@@ -235,9 +237,10 @@ do portfólio com o autor:
   recortar, apagar imagem) também entram.
 - **Sistema** — scripts com a chave de serviço ou o SQL Editor.
 
-Cartões no topo resumem por autor (edições, sessões, última atividade) e
-filtram a lista. Cada linha diz o que mudou — "alterou projeto “YOLOcraft” —
-texto da página, título (EN)" — com link para a página.
+O filtro Todos · Você · Agentes separa a lista (scripts e o SQL Editor só
+aparecem em Todos), agrupada por dia, 10 linhas por vez. Cada linha diz o que
+mudou — "14:02 · Claude Code · alterou projeto “YOLOcraft” — texto da página,
+título (EN)" — com link para a página.
 
 Como funciona: um gatilho no banco (`supabase/edit_log.sql`) anota toda
 gravação na tabela `portfolio`, venha de onde vier, comparando a versão
@@ -266,10 +269,10 @@ fixo a um agente (ex.: "Claude no notebook"), defina `PORTFOLIO_MCP_AGENT` no
 
 - **Vercel:** nada a configurar. Os servidores não são publicados — o SDK do
   MCP é dependência de desenvolvimento e nenhum arquivo de `mcp/` entra no
-  build. A aba Atividade vai junto com o próximo deploy do site.
+  build. O Histórico de edições vai junto com o próximo deploy do site.
 - **Supabase:** rode **uma vez** `supabase/edit_log.sql` no SQL Editor (cria a
   tabela do registro e o gatilho; pode rodar de novo sem problema). Sem ele,
-  os MCPs funcionam normalmente e a aba Atividade mostra como ativar. O resto
+  os MCPs funcionam normalmente e o Histórico de edições mostra como ativar. O resto
   usa o que já existe: tabela `portfolio`, bucket `images` e o usuário do
   painel para o login do administrador.
 

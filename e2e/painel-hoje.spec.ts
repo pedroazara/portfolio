@@ -292,11 +292,25 @@ for (const [width, dark] of [[390, false], [320, true]] as const) {
 
     await page.getByRole("button", { name: "Mês", exact: true }).click();
     expect(await fits()).toBe(true);
+    // No mês estreito só a contagem aparece; o leitor de tela ouve "N itens".
+    await expect(page.getByRole("button", { name: /^Quinta, 31 de dezembro\. \d+ ite(m|ns)$/ })).toBeVisible();
     await page.getByRole("button", { name: /^Quinta, 31 de dezembro/ }).click();
     // A grade fica embaixo: tocar num dia leva ao título dele.
     await expect(page.getByRole("heading", { level: 1, name: "Quinta, 31 de dezembro" })).toBeInViewport();
     await page.getByRole("button", { name: "Sem data (1)", exact: true }).click();
     expect(await fits()).toBe(true);
+    // A última linha da página: o menu Data não pode ficar atrás da barra inferior.
+    const undatedData = page.getByRole("button", { name: "Data de Comprar BME280", exact: true });
+    await undatedData.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await undatedData.click();
+    const undatedMenu = page.getByRole("menu", { name: "Data de Comprar BME280", exact: true });
+    const undatedBox = await undatedMenu.boundingBox();
+    const barBox = await page.getByRole("navigation", { name: "Navegação do painel" }).boundingBox();
+    expect(undatedBox!.y + undatedBox!.height).toBeLessThanOrEqual(barBox!.y);
+    expect(undatedBox!.y).toBeGreaterThanOrEqual(0);
+    await page.keyboard.press("Escape");
+    await expect(undatedMenu).toHaveCount(0);
     await page.screenshot({ path: `test-results/hoje-${width}${dark ? "-dark" : ""}-mes.png`, fullPage: true });
   });
 }

@@ -19,6 +19,7 @@ import { useWorkspaceProjects } from "../hooks/useWorkspaceProjects";
 import { useStudyPlan } from "../hooks/useStudyPlan";
 import { useDailyTips } from "../hooks/useDailyTips";
 import { useTodayHabits } from "../hooks/useTodayHabits";
+import { useToday } from "../components/painel/useToday";
 import { isDevPreview } from "../lib/devPreview";
 import { useLocalePath } from "../lib/routes";
 import type { Project } from "../types";
@@ -54,6 +55,36 @@ interface Props {
   admin: PortfolioAdminPanelProps;
 }
 
+const REVALIDATE_MS = 5 * 60_000;
+
+/**
+ * Com o cache no casco, o Hoje e o Plano não remontam do zero; então relê
+ * por trás (sem "Carregando…") ao entrar neles, quando o dia vira e a cada
+ * 5 minutos com a aba visível, para o que um agente gravou pelo MCP aparecer
+ * sem trocar de aba do navegador. A primeira carga é a dos próprios ganchos.
+ */
+function useRevalidateOnEnter(tab: AdminHubTab, ...reloads: Array<() => Promise<void>>) {
+  const today = useToday();
+  const mounted = useRef(false);
+  const reloadsRef = useRef(reloads);
+  reloadsRef.current = reloads;
+  const active = tab === "hoje" || tab === "estudos";
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    if (active) reloadsRef.current.forEach((reload) => void reload());
+  }, [tab, today, active]);
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") reloadsRef.current.forEach((reload) => void reload());
+    }, REVALIDATE_MS);
+    return () => window.clearInterval(timer);
+  }, [active]);
+}
+
 export default function AdminHubPage(props: Props) {
   return (
     <ToastProvider>
@@ -85,6 +116,7 @@ function Hub({
   const study = useStudyPlan();
   const tips = useDailyTips();
   const habits = useTodayHabits();
+  useRevalidateOnEnter(tab, study.reload, tips.reload, habits.reload);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [habitsOpen, setHabitsOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);

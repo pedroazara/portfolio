@@ -24,7 +24,8 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "voce", label: "Você" },
   { value: "agente", label: "Agentes" },
 ];
-const PAGE = 50;
+// Em Ajustes o Histórico vem antes do Avançado: poucas linhas, o resto em "Ver mais".
+const PAGE = 10;
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const dayLabel = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "short" });
@@ -152,7 +153,7 @@ export default function EditLogPanel() {
 
       {visible.length > shown && (
         <button type="button" className="pn-link" onClick={() => setShown((count) => count + PAGE)}>
-          Mostrar mais ({visible.length - shown})
+          Ver mais ({visible.length - shown})
         </button>
       )}
     </div>

@@ -79,6 +79,39 @@ test("requested item selects the correct draft without resetting typed tags", as
   await expect(page.getByRole("button", { name: "Escrever", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
+test("the draft editor sits beside the list on desktop and below it on a phone; deleting asks first", async ({ page }) => {
+  await page.addInitScript(key => {
+    const base = { created_at: "2026-10-06T12:00:00Z", updated_at: "2026-10-06T12:00:00Z", tags: [] };
+    localStorage.setItem(key, JSON.stringify({
+      tasks: [], habits: [], habitLogs: [], links: [], notes: [],
+      drafts: Array.from({ length: 9 }, (_, index) => ({ ...base, id: `d${index}`, title: `Rascunho ${index + 1}`, content: "Texto" })),
+    }));
+  }, workspaceKey);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/admin/painel/rascunhos?dev");
+  const list = page.getByRole("list", { name: "Rascunhos", exact: true });
+  const title = page.getByRole("textbox", { name: "Título do rascunho", exact: true });
+  await expect(title).toBeVisible();
+  const listBox = (await list.boundingBox())!;
+  const titleBox = (await title.boundingBox())!;
+  expect(titleBox.x).toBeGreaterThan(listBox.x + listBox.width - 1);
+  // Ao lado: o editor começa na altura da lista, sem rolar.
+  expect(titleBox.y).toBeLessThan(listBox.y + 80);
+  await expect(title).toBeInViewport();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await title.boundingBox())!.y).toBeGreaterThan((await list.boundingBox())!.y + 100);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  // Excluir: o diálogo novo (Cancelar primeiro), e só depois some da lista.
+  await page.getByRole("button", { name: "Excluir rascunho", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "Excluir rascunho?", exact: true });
+  await expect(confirm.getByRole("button", { name: "Cancelar", exact: true })).toBeFocused();
+  await confirm.getByRole("button", { name: "Excluir", exact: true }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect.poll(async () => (await records(page, "drafts")).length).toBe(8);
+});
+
 test("leaving for the portfolio drains pending edits before navigation", async ({ page }) => {
   await page.clock.install();
   await page.goto("/admin/painel/rascunhos?dev");
@@ -146,6 +179,9 @@ test("a link is edited and deleted from its one-line row", async ({ page }) => {
   }, workspaceKey);
   await page.goto("/admin/painel/links?dev");
   await expect(page.getByText("arxiv.org", { exact: true })).toBeVisible();
+  // A nota fica à vista, numa linha embaixo, e é a descrição do link.
+  await expect(page.getByText("Ler a seção 3", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Artigo de ARPES", exact: true })).toHaveAccessibleDescription("Ler a seção 3");
   await page.getByRole("button", { name: "sapê", exact: true }).click();
   await expect(page.getByText(/^Tag: sapê/)).toBeVisible();
   await page.getByRole("button", { name: "Editar link: Artigo de ARPES", exact: true }).click();

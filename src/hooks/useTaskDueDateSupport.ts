@@ -1,39 +1,40 @@
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import {
   ADMIN_WORKSPACE_CHANGED_EVENT,
   probeTaskDueDate,
+  subscribeTaskDueDateSupport,
   taskDueDateSupport,
-  tasksDueDateSupported,
-  TASKS_DUE_DATE_SUPPORT_EVENT,
+  type DueDateSupport,
 } from "../lib/adminToolsService";
 
+const serverSnapshot = (): DueDateSupport => "unknown";
+
 /**
- * Se as tarefas aceitam data neste banco. Começa com o que já se sabe e
- * sonda; enquanto a resposta for "não sei" (falha de rede), sonda de novo
- * quando a aba volta a ficar visível ou o painel muda. Se uma escrita
- * descobrir a falta da coluna, o serviço avisa e a tela esconde as datas.
+ * O que se sabe da coluna `due_date`: "yes", "no" (o banco confirmou que
+ * falta) ou "unknown". Lê direto do serviço, então qualquer mudança, até de
+ * "unknown" para "no", renderiza de novo. Sonda ao montar; enquanto for
+ * "unknown" (falha de rede), sonda de novo quando a aba volta a ficar
+ * visível ou o painel muda.
  */
-export function useTaskDueDateSupport(): boolean {
-  const [supported, setSupported] = useState(tasksDueDateSupported);
+export function useTaskDueDateState(): DueDateSupport {
+  const state = useSyncExternalStore(subscribeTaskDueDateSupport, taskDueDateSupport, serverSnapshot);
   useEffect(() => {
-    let active = true;
-    const update = () => {
-      if (active) setSupported(tasksDueDateSupported());
-    };
     const retry = () => {
       if (document.visibilityState === "hidden") return;
-      if (taskDueDateSupport() === "unknown") void probeTaskDueDate().then(update);
+      if (taskDueDateSupport() === "unknown") void probeTaskDueDate();
     };
-    void probeTaskDueDate().then(update);
-    window.addEventListener(TASKS_DUE_DATE_SUPPORT_EVENT, update);
+    void probeTaskDueDate();
     window.addEventListener(ADMIN_WORKSPACE_CHANGED_EVENT, retry);
     document.addEventListener("visibilitychange", retry);
     return () => {
-      active = false;
-      window.removeEventListener(TASKS_DUE_DATE_SUPPORT_EVENT, update);
       window.removeEventListener(ADMIN_WORKSPACE_CHANGED_EVENT, retry);
       document.removeEventListener("visibilitychange", retry);
     };
   }, []);
-  return supported;
+  return state;
+}
+
+/** Se as tarefas aceitam data neste banco (a prévia local sempre aceita). */
+export function useTaskDueDateSupport(): boolean {
+  return useTaskDueDateState() === "yes";
 }

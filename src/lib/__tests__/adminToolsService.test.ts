@@ -15,7 +15,7 @@ import {
   createNote, listNotes, updateNote, deleteNote,
   createLink, listLinks, updateLink, deleteLink,
   createDraft, listDrafts, updateDraft, deleteDraft,
-  probeTaskDueDate, tasksDueDateSupported, taskDueDateSupport, resetTaskDueDateSupport,
+  probeTaskDueDate, tasksDueDateSupported, taskDueDateSupport, resetTaskDueDateSupport, subscribeTaskDueDateSupport,
   TASKS_DUE_DATE_SQL_MESSAGE, TASKS_DUE_DATE_SUPPORT_EVENT,
 } from "../adminToolsService";
 
@@ -230,6 +230,26 @@ describe("production workspace", () => {
     expect(limit).toHaveBeenCalledOnce();
     expect(taskDueDateSupport()).toBe("no");
     expect(tasksDueDateSupported()).toBe(false);
+  });
+
+  it("tells subscribers when the probe finds the column missing, after they read \"unknown\"", async () => {
+    // O caso de Ajustes: a tela já leu "unknown" (que não mostrava nada) e a
+    // sonda responde "no" depois; sem o aviso ela nunca mostraria a linha do SQL.
+    let resolve: (value: unknown) => void = () => {};
+    const limit = vi.fn().mockReturnValue(new Promise((done) => (resolve = done)));
+    mocks.from.mockReturnValue({ select: vi.fn().mockReturnValue({ limit }) });
+    const seen: string[] = [];
+    const unsubscribe = subscribeTaskDueDateSupport(() => seen.push(taskDueDateSupport()));
+    const probe = probeTaskDueDate();
+    expect(taskDueDateSupport()).toBe("unknown");
+    resolve({ data: null, error: { code: "42703", message: "column admin_tasks.due_date does not exist" } });
+    await probe;
+    expect(seen).toEqual(["no"]);
+    unsubscribe();
+    resetTaskDueDateSupport();
+    mocks.from.mockReturnValue({ select: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue({ data: [], error: null }) }) });
+    await probeTaskDueDate();
+    expect(seen).toEqual(["no"]);
   });
 
   it("marks the column as supported when the probe succeeds", async () => {

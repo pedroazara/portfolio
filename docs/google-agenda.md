@@ -10,8 +10,10 @@ agenda principal. Depois disso:
   o compromisso fica o dia inteiro).
 
 A conexão fica guardada neste navegador, num cookie cifrado que só o servidor
-consegue abrir. Em outro navegador ou no celular, basta clicar em **Conectar
-com Google** uma vez lá também. **Desconectar** revoga o acesso no Google.
+consegue abrir. Em outro navegador ou no celular, basta clicar em **Conectar**
+uma vez lá também. Em **Ajustes → Site**, **Google Agenda conectado ·
+Desconectar** (depois de confirmar) revoga o acesso no Google e apaga a
+conexão deste navegador.
 
 ## Configuração (uma vez só)
 

@@ -138,15 +138,26 @@ export function todayKey(date = new Date()): string {
  * falha; por isso a presença é descoberta por uma sonda ou pela própria
  * escrita, e a tela esconde as datas até lá.
  */
-type DueDateSupport = "unknown" | "yes" | "no";
+export type DueDateSupport = "unknown" | "yes" | "no";
 let dueDateSupport: DueDateSupport = "unknown";
 
 /** Avisa quando se descobre se a coluna existe. */
 export const TASKS_DUE_DATE_SUPPORT_EVENT = "admin-tasks-due-date-support";
 
+const dueDateListeners = new Set<() => void>();
+
+/** Para `useSyncExternalStore`: chama `listener` a cada mudança, inclusive para "no". */
+export function subscribeTaskDueDateSupport(listener: () => void): () => void {
+  dueDateListeners.add(listener);
+  return () => {
+    dueDateListeners.delete(listener);
+  };
+}
+
 function setDueDateSupport(next: DueDateSupport) {
   if (next === dueDateSupport) return;
   dueDateSupport = next;
+  dueDateListeners.forEach((listener) => listener());
   if (typeof window !== "undefined") window.dispatchEvent(new Event(TASKS_DUE_DATE_SUPPORT_EVENT));
 }
 

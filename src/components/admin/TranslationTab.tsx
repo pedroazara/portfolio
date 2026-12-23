@@ -26,6 +26,7 @@ export default function TranslationTab({
   const [isRunning, setIsRunning] = useState(false);
   const [steps, setSteps] = useState<TranslateAllStep[]>([]);
   const [errors, setErrors] = useState<{ section: string; message: string }[]>([]);
+  const [runError, setRunError] = useState("");
   const [finished, setFinished] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -46,18 +47,27 @@ export default function TranslationTab({
     setErrors([]);
     setSteps(selectedSteps.map((s) => ({ ...s, status: "pending" })));
 
-    const { data, errors: runErrors } = await translateAllContent(
-      resumeData,
-      (key, status, error) => {
-        setSteps((prev) => prev.map((s) => (s.key === key ? { ...s, status, error } : s)));
-      },
-      selectedKeys
-    );
-
-    onRestore(data);
-    setErrors(runErrors);
-    setIsRunning(false);
-    setFinished(true);
+    setRunError("");
+    try {
+      const { data, errors: runErrors } = await translateAllContent(
+        resumeData,
+        (key, status, error) => {
+          setSteps((prev) => prev.map((s) => (s.key === key ? { ...s, status, error } : s)));
+        },
+        selectedKeys
+      );
+      onRestore(data);
+      setErrors(runErrors);
+      setFinished(true);
+    } catch (err) {
+      // Nada foi gravado: o conteúdo continua como estava.
+      setSteps([]);
+      setRunError(
+        `${t("A tradução parou; nada mudou.", "Translation stopped; nothing changed.")} ${err instanceof Error ? err.message : ""}`.trim(),
+      );
+    } finally {
+      setIsRunning(false);
+    }
   };
 
   const STATUS: Record<TranslateAllStep["status"], string> = {
@@ -123,6 +133,11 @@ export default function TranslationTab({
                 </li>
               ))}
             </ul>
+          )}
+          {runError && (
+            <p role="alert" className="pn-error">
+              {runError}
+            </p>
           )}
           {finished && (
             <p role="status" className="pn-quiet">

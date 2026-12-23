@@ -7,6 +7,9 @@ import {
 } from "../../lib/fullBackupService";
 import ConfirmDialog from "../painel/ConfirmDialog";
 
+/** O backup do estado atual, feito antes de restaurar, falhou: nada foi restaurado. */
+class SafetyBackupError extends Error {}
+
 /** Uma cópia específica, identificada para restaurar ou apagar. */
 type BackupRef = { kind: "light"; entry: BackupEntry } | { kind: "full"; entry: FullBackupEntry };
 
@@ -153,13 +156,15 @@ export default function BackupsTab({
         await createManualBackup();
       } catch (err) {
         console.error("Erro ao guardar o estado atual:", err);
-        throw new Error(
+        throw new SafetyBackupError(
           t(
             "Não deu para guardar o estado atual antes. Nada foi restaurado.",
             "Could not save the current state first. Nothing was restored.",
           ),
         );
       }
+      // O backup novo aparece na lista: prova do "antes, o estado atual vira um backup".
+      void loadBackups();
 
       if (pending.kind === "light") {
         onRestore(pending.entry.data);
@@ -169,7 +174,7 @@ export default function BackupsTab({
       }
     } catch (err) {
       console.error("Erro ao restaurar backup:", err);
-      if (err instanceof Error && err.message.startsWith(t("Não deu para guardar", "Could not save"))) throw err;
+      if (err instanceof SafetyBackupError) throw err;
       throw new Error(t("Não foi possível restaurar este backup.", "Could not restore this backup."));
     } finally {
       setRestoringKey(null);

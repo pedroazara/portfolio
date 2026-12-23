@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Plus, Trash2, Download, Loader2 } from "lucide-react";
 import ArticleContentEditor from "./ArticleContentEditor";
 import MarkdownRenderer from "./MarkdownRenderer";
-import ConfirmModal from "./ConfirmModal";
+import ConfirmDialog from "./painel/ConfirmDialog";
 import { AdminDraft, listDrafts, createDraft, updateDraft, deleteDraft } from "../lib/adminToolsService";
 
 type DraftPatch = Partial<Pick<AdminDraft, "title" | "content" | "tags">>;
@@ -109,11 +109,16 @@ export default function DraftsPanel({ requestedId }: { requestedId?: string | nu
     };
   }, []);
 
-  useEffect(() => {
+  const [loadFailed, setLoadFailed] = useState(false);
+  const loadDrafts = useCallback(() => {
     listDrafts().then((list) => {
+      setLoadFailed(false);
       setDrafts(list); setSelectedId(list[0]?.id ?? null); setTagsText(list[0]?.tags.join(", ") ?? "");
-    }).catch((err: Error) => setError(err.message)).finally(() => setIsLoading(false));
+    }).catch(() => setLoadFailed(true)).finally(() => setIsLoading(false));
   }, []);
+  useEffect(() => {
+    loadDrafts();
+  }, [loadDrafts]);
 
   useEffect(() => {
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
@@ -246,7 +251,14 @@ export default function DraftsPanel({ requestedId }: { requestedId?: string | nu
           )}
         </div>
       )}
-      {drafts.length === 0 ? (
+      {drafts.length === 0 && loadFailed ? (
+        <p role="alert" className="pn-alert pn-alert-row">
+          <span>Rascunhos não carregaram</span>
+          <button type="button" className="pn-link" onClick={loadDrafts}>
+            Tentar de novo
+          </button>
+        </p>
+      ) : drafts.length === 0 ? (
         <p className="pn-quiet pn-empty">Nenhum rascunho.</p>
       ) : (
         <div className="pn-drafts-layout">
@@ -319,7 +331,11 @@ export default function DraftsPanel({ requestedId }: { requestedId?: string | nu
           )}
         </div>
       )}
-      <ConfirmModal isOpen={Boolean(pendingDelete)} onClose={() => setPendingDelete(null)} onConfirm={confirmDelete} title="Excluir rascunho" message={`"${pendingDelete?.title || "Sem título"}" será removido permanentemente.`} confirmText="Excluir" />
+      {pendingDelete && (
+        <ConfirmDialog title="Excluir rascunho?" confirmLabel="Excluir" danger onConfirm={confirmDelete} onClose={() => setPendingDelete(null)}>
+          <p>“{pendingDelete.title || "Sem título"}” será removido de vez.</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
