@@ -5,6 +5,7 @@ import {
   applyMoves,
   columnTasks,
   dueLabel,
+  shortProjectName,
   ideaGroups,
   legacyAsTasks,
   legacyDone,
@@ -177,7 +178,7 @@ describe("projetos", () => {
   });
 
   it("escreve o prazo como na lista", () => {
-    expect(dueLabel("2026-12-20", "2026-12-23")).toBe("venceu dia 20");
+    expect(dueLabel("2026-12-20", "2026-12-23")).toBe("venceu 20 dez");
     expect(dueLabel("2026-11-28", "2026-12-23")).toBe("venceu 28 nov");
     expect(dueLabel("2026-12-23", "2026-12-23")).toBe("vence hoje");
     expect(dueLabel("2026-12-25", "2026-12-23")).toBe("sex 25");
@@ -249,5 +250,14 @@ describe("projetos", () => {
     expect(legacyDoneBody([{ source: "milestone", title: "Montar" }, { source: "checklist", title: "Soldar" }])).toBe(
       "Do checklist antigo, já feito: Etapa: Montar; Soldar.",
     );
+  });
+});
+
+describe("shortProjectName", () => {
+  it("usa o que vem antes do travessão e corta em 18", () => {
+    expect(shortProjectName("TCC — metalocenos no bifenileno")).toBe("TCC");
+    expect(shortProjectName("Estação meteorológica")).toBe("Estação meteorológica");
+    expect(shortProjectName("Bancada de espectroscopia óptica")).toBe("Bancada de…");
+    expect(shortProjectName("Sensor de café")).toBe("Sensor de café");
   });
 });

@@ -48,7 +48,7 @@ test("a task walks through A fazer, Fazendo and Feitas and survives a reload", a
       cloudWrites.push(request.url());
   });
   await page.goto("/admin/painel/ideias?dev");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ideias");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ideias e tarefas");
   await expect(column(page, "Fazendo")).toContainText("Nada em andamento.");
   await addTask(page, "Publicar meu próximo projeto");
   await expect(column(page, "A fazer").getByRole("button", { name: "Publicar meu próximo projeto", exact: true })).toBeVisible();

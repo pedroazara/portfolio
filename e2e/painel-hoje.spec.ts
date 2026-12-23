@@ -84,7 +84,7 @@ test("the study queue shows the next session and reading, not one line per late 
   const list = dayList(page);
   await expect(list.getByRole("button", { name: "Concluir Sessão 1 · Energia e momento do fotoelétron", exact: true })).toBeVisible();
   // Uma linha só: o atraso da primeira e, ao lado, o link para as outras.
-  await expect(list.getByText(/^atrasada · era de qua 23 · \+1 atrasada$/)).toBeVisible();
+  await expect(list.getByText(/^atrasada · qua 23 · \+1 atrasada$/)).toBeVisible();
   await expect(list.getByRole("link", { name: "+1 atrasada", exact: true })).toHaveAttribute("href", /\/admin\/painel\/estudos$/);
   await expect(list.getByRole("button", { name: /^Concluir Leitura 1 · / })).toBeVisible();
   await expect(list.getByRole("button", { name: /^Concluir Sessão 2 · / })).toHaveCount(0);
@@ -101,7 +101,7 @@ test("marking a late session keeps the planned day, and Fiz hoje / Desfazer chan
   await expect(notice).toBeVisible();
   // A fila anda: a próxima atrasada é a Sessão 2, e o feito de qua 23 não fica na lista de hoje.
   await expect(list.getByRole("button", { name: /^Concluir Sessão 2 · / })).toBeVisible();
-  await expect(list.getByText("atrasada · era de qui 24", { exact: true })).toBeVisible();
+  await expect(list.getByText("atrasada · qui 24", { exact: true })).toBeVisible();
   await expect(list.getByRole("link", { name: /atrasada/ })).toHaveCount(0);
   await expect(list.getByRole("button", { name: /^Desmarcar Sessão 1 · / })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Sapê: 1 de 30 sessões · 1 atrasada", exact: true })).toBeVisible();
@@ -127,7 +127,7 @@ test("a late task moves with Data, a day picked in the grid takes a new task, an
   await page.goto("/admin/painel?dev");
   await expect(page.getByRole("heading", { level: 1, name: "Sábado, 26 de dezembro" })).toBeVisible();
   const list = dayList(page);
-  await expect(list.getByText("era de seg 21", { exact: true })).toBeVisible();
+  await expect(list.getByText("atrasada · seg 21", { exact: true })).toBeVisible();
   await expect(list.getByText("fazendo", { exact: true })).toBeVisible();
   // Tocar na tarefa abre o diálogo ali mesmo: ele não sai do Hoje.
   await list.getByRole("button", { name: "Pagar inscrição", exact: true }).click();
@@ -222,7 +222,7 @@ test("only the 3 oldest overdue tasks show, and Passar todas para hoje moves the
   await expect(notice).toBeVisible();
   await expect.poll(async () => (await storedTasks(page)).filter(item => item.due_date === "2026-12-26").length).toBe(6);
   await expect(list.getByText(/vencidas/)).toHaveCount(0);
-  await expect(list.getByText(/^era de/)).toHaveCount(0);
+  await expect(list.getByText(/^atrasada · /)).toHaveCount(0);
 
   await notice.getByRole("button", { name: "Desfazer", exact: true }).click();
   await expect
@@ -281,7 +281,8 @@ test("Criar no Google always makes a Google event, all day when there is no time
   await expect(dialog).toHaveCount(0);
   const monday = dayList(page, "Lista de Segunda, 28 de dezembro");
   await expect(monday.getByText("Feriado da banca", { exact: true })).toBeVisible();
-  await expect(monday.getByText("dia inteiro", { exact: true })).toBeVisible();
+  // Sem hora, a coluna de hora diz "dia".
+  await expect(monday.getByRole("listitem").filter({ hasText: "Feriado da banca" }).getByText("dia", { exact: true })).toBeVisible();
   // Nada foi para as tarefas: tarefa é pelo "+ Tarefa".
   expect((await storedTasks(page)).some(item => item.title === "Feriado da banca")).toBe(false);
 
@@ -337,8 +338,9 @@ for (const [width, dark] of [[390, false], [320, true]] as const) {
     // No mês estreito só um ponto aparece; o leitor de tela ouve "N itens".
     await expect(page.getByRole("button", { name: /^Quinta, 31 de dezembro\. \d+ ite(m|ns)$/ })).toBeVisible();
     await page.getByRole("button", { name: /^Quinta, 31 de dezembro/ }).click();
-    // A grade fica embaixo: tocar num dia leva ao título dele.
-    await expect(page.getByRole("heading", { level: 1, name: "Quinta, 31 de dezembro" })).toBeInViewport();
+    // No mês estreito o dia escolhido aparece logo abaixo da grade, sem rolar; o título acompanha.
+    await expect(page.getByRole("group", { name: "Dia escolhido: Quinta, 31 de dezembro", exact: true })).toBeInViewport();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quinta, 31 de dezembro");
     await page.getByRole("button", { name: "Sem data (1)", exact: true }).click();
     expect(await fits()).toBe(true);
     // A última linha da página: o menu Data não pode ficar atrás da barra inferior.

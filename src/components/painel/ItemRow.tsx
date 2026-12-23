@@ -3,48 +3,73 @@ import { Check } from "lucide-react";
 
 interface ItemRowProps {
   done?: boolean;
-  /** Sem `onToggle` a linha não tem ○ (compromisso, prazo): só um espaço do mesmo tamanho. */
+  /** Sem `onToggle` a linha não tem ○ (compromisso, prazo): a coluna fica vazia. */
   onToggle?: () => void;
   /** "Concluir Sessão 7 · Condutância", "Desmarcar …". */
   toggleLabel?: string;
   busy?: boolean;
-  /** Antes do título: a hora do compromisso. */
-  lead?: React.ReactNode;
+  /**
+   * A coluna de hora, fixa: "09:00", "dia", "1h30", "—". Leva à esquerda a
+   * barra do tipo (a mesma do calendário). Sem ela a linha não tem a coluna.
+   */
+  time?: React.ReactNode;
+  /** A coluna de hora no acento (o "hoje" do plano). */
+  timeAccent?: boolean;
   title: React.ReactNode;
-  /** Segunda linha discreta: "atrasada · era de ter 22", "fazendo". */
+  /** Etiqueta na mesma linha do título: "atrasada · seg 21". */
+  flag?: React.ReactNode;
+  /** Segunda linha discreta, só quando existe. */
   sub?: React.ReactNode;
-  /** Palavra cinza à direita: "1h30", "Google", nome do projeto. */
+  /** Etiqueta à direita: nome curto do projeto. */
   meta?: string;
-  /** Botões à direita (o Data). */
+  /** Nome completo do projeto, para o title da etiqueta. */
+  metaTitle?: string;
+  /** Número discreto à direita, em mono: a duração no plano ("1h30"). */
+  aside?: string;
+  /** Botões à direita (o Data): com mouse, por cima da etiqueta, ao apontar. */
   actions?: React.ReactNode;
   /** Texto extra embaixo do título (os detalhes de uma leitura). */
   children?: React.ReactNode;
   late?: boolean;
-  /** Estudo, compromisso, tarefa ou prazo: o marcador da linha sem ○. */
+  /** Estudo, compromisso, tarefa ou prazo: a cor da barra da coluna de hora. */
   kind?: string;
+  /** "doing": o ○ vira ◐. */
+  status?: "doing";
 }
 
 /**
- * Uma linha da lista do dia e do plano. O ○ à esquerda é o único controle
- * de concluir; feito, vira ✓ e o texto fica cinza. O nome do botão diz o
- * que ele faz ("Concluir …"/"Desmarcar …"), sem aria-pressed por cima.
+ * Uma linha da lista do dia e do plano, em grade fixa: ○ | hora | título |
+ * etiqueta. O ○ é o único controle de concluir; em andamento é ◐, feito é
+ * ✓. O nome do botão diz o que ele faz ("Concluir …"/"Desmarcar …").
  */
 export default function ItemRow({
   done = false,
   onToggle,
   toggleLabel,
   busy = false,
-  lead,
+  time,
+  timeAccent = false,
   title,
+  flag,
   sub,
   meta,
+  metaTitle,
+  aside,
   actions,
   children,
   late = false,
   kind,
+  status,
 }: ItemRowProps) {
   return (
-    <li className="pn-item" data-done={done || undefined} data-late={late || undefined} data-kind={kind}>
+    <li
+      className="pn-item pn-row"
+      data-done={done || undefined}
+      data-late={late || undefined}
+      data-kind={kind}
+      data-status={!done && status ? status : undefined}
+      data-timed={time !== undefined || undefined}
+    >
       {onToggle ? (
         <button
           type="button"
@@ -64,15 +89,27 @@ export default function ItemRow({
       ) : (
         <span className="pn-check pn-check-none" aria-hidden="true" />
       )}
+      {time !== undefined && (
+        <span className="pn-row-time pn-mono" data-accent={timeAccent || undefined}>
+          {time}
+        </span>
+      )}
       <div className="pn-item-body">
         <div className="pn-item-line">
-          {lead && <span className="pn-item-lead pn-mono">{lead}</span>}
           <span className="pn-item-title">{title}</span>
+          {/* O ◐ diz "em andamento" à vista; o leitor de tela ouve a palavra. */}
+          {!done && status === "doing" && <span className="pn-sr-only">fazendo</span>}
+          {flag && <span className="pn-item-flag">{flag}</span>}
         </div>
         {sub && <div className="pn-item-sub">{sub}</div>}
         {children}
       </div>
-      {meta && <span className={`pn-item-meta${/^\d/.test(meta) ? " pn-mono" : ""}`}>{meta}</span>}
+      {meta && (
+        <span className="pn-item-meta pn-pill" title={metaTitle && metaTitle !== meta ? metaTitle : undefined}>
+          {meta}
+        </span>
+      )}
+      {aside && <span className="pn-item-aside pn-mono">{aside}</span>}
       {actions && <div className="pn-item-actions">{actions}</div>}
     </li>
   );

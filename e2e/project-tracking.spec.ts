@@ -160,8 +160,8 @@ test("a task opens in its own dialog inside the project, and the Data menu dates
   }, workspaceKey);
   await open(page);
   const region = page.getByRole("region", { name: "Tarefas do projeto", exact: true });
-  // Atrasada: o botão Data diz "era de seg 5"; o menu não oferece dias passados.
-  await region.getByRole("button", { name: "Data de Calibrar o termopar: era de seg 5", exact: true }).click();
+  // Atrasada: o botão Data diz "atrasada · seg 5"; o menu não oferece dias passados.
+  await region.getByRole("button", { name: "Data de Calibrar o termopar: atrasada · seg 5", exact: true }).click();
   const menu = page.getByRole("menu", { name: "Data de Calibrar o termopar", exact: true });
   await expect(menu.getByRole("menuitemradio")).toHaveText(["Hoje", "Amanhã", "sáb 10", "dom 11", "seg 12", "ter 13", "qua 14", "qui 15", "sex 16"]);
   await menu.getByRole("menuitemradio", { name: "Amanhã", exact: true }).click();

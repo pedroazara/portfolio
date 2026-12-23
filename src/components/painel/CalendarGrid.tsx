@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { clip, formatDayTitle, formatShortDay, type CalendarDay, type CalendarEntry } from "../../lib/painelCalendar";
-import { marcasDoEixo, tracarPulso } from "../../lib/pulso";
+import { marcasDaSemana, tracarPacote } from "../../lib/pulso";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 
 export type CalendarView = "semana" | "mes";
@@ -25,6 +25,8 @@ interface CalendarGridProps {
   onNext: () => void;
   /** Linha acima da grade (o Google desconectado). */
   notice?: React.ReactNode;
+  /** Minutos do dia agora, para o pino do eixo e a régua do dia de hoje. */
+  now?: number;
 }
 
 function EntryLabel({ entry }: { entry: CalendarEntry }) {
@@ -35,22 +37,23 @@ function EntryLabel({ entry }: { entry: CalendarEntry }) {
           <span className="pn-mono">{entry.time}</span> {entry.title}
         </>
       ) : (
-        entry.label
+        entry.label.replace(/^Prazo: /, "")
       )}
     </span>
   );
 }
 
-const PULSE_HEIGHT = 40;
+const PULSE_HEIGHT = 32;
 /** Mesmo vão da grade da semana (CSS: .pn-cal-grid[data-view="semana"] gap). */
 const GRID_GAP = 8;
 
 /**
- * O traço da home, em miniatura, sobre a semana: um eixo graduado e o
- * pacote de onda em cima do dia escolhido. Quando o dia muda, o pacote
- * desliza até ele. É decoração: fora da leitura de tela.
+ * O eixo da semana, como um instrumento: uma marca maior no meio-dia de
+ * cada coluna e menores a cada 4 horas, o pacote de onda (da largura de um
+ * dia) sobre o dia escolhido e um pino na hora de agora, dentro de hoje.
+ * Quando o dia muda, o pacote desliza até ele. Fora da leitura de tela.
  */
-function WeekPulse({ column }: { column: number }) {
+function WeekPulse({ column, nowColumn, nowFraction }: { column: number; nowColumn: number; nowFraction: number }) {
   const reduced = usePrefersReducedMotion();
   const boxRef = useRef<HTMLDivElement>(null);
   const carrierRef = useRef<SVGPathElement>(null);
@@ -67,13 +70,15 @@ function WeekPulse({ column }: { column: number }) {
     return () => observer.disconnect();
   }, []);
 
+  const cell = width ? (width - 6 * GRID_GAP) / 7 : 0;
+
   useLayoutEffect(() => {
     if (!width) return;
-    const cell = (width - 6 * GRID_GAP) / 7;
     const target = column * (cell + GRID_GAP) + cell / 2;
+    const shape = { sigma: cell / 6, amplitude: 11, lambda: Math.max(8, cell / 11) };
     const draw = (center: number) => {
       at.current = center;
-      const { portadora, superior, inferior } = tracarPulso(width, PULSE_HEIGHT, center);
+      const { portadora, superior, inferior } = tracarPacote(width, PULSE_HEIGHT, center, shape);
       carrierRef.current?.setAttribute("d", portadora);
       upperRef.current?.setAttribute("d", superior);
       lowerRef.current?.setAttribute("d", inferior);
@@ -94,17 +99,27 @@ function WeekPulse({ column }: { column: number }) {
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [width, column, reduced]);
+  }, [width, cell, column, reduced]);
 
   const mid = PULSE_HEIGHT / 2;
+  const nowX = nowColumn >= 0 ? Math.round(nowColumn * (cell + GRID_GAP) + cell * nowFraction) + 0.5 : null;
   return (
     <div ref={boxRef} className="pn-cal-pulse" aria-hidden="true">
       {width > 0 && (
         <svg width={width} height={PULSE_HEIGHT} viewBox={`0 0 ${width} ${PULSE_HEIGHT}`}>
-          <line className="pn-cal-pulse-axis" x1={0} x2={width} y1={mid + 0.5} y2={mid + 0.5} />
+          {Array.from({ length: 7 }, (_, index) => (
+            <line
+              key={index}
+              className="pn-cal-pulse-axis"
+              x1={index * (cell + GRID_GAP)}
+              x2={index * (cell + GRID_GAP) + cell}
+              y1={mid + 0.5}
+              y2={mid + 0.5}
+            />
+          ))}
           <g className="pn-cal-pulse-ticks">
-            {marcasDoEixo(width).map(({ x, meia }) => (
-              <line key={x} x1={x} x2={x} y1={mid - meia} y2={mid + meia} />
+            {marcasDaSemana(width, GRID_GAP).map(({ x, meia, coluna, hora }) => (
+              <line key={`${coluna}-${hora}`} x1={x} x2={x} y1={mid - meia} y2={mid + meia} data-noon={hora === 12 || undefined} />
             ))}
           </g>
           <g className="pn-cal-pulse-envelope">
@@ -112,6 +127,12 @@ function WeekPulse({ column }: { column: number }) {
             <path ref={lowerRef} />
           </g>
           <path ref={carrierRef} className="pn-cal-pulse-carrier" />
+          {nowX !== null && (
+            <g className="pn-cal-pulse-now">
+              <line x1={nowX} x2={nowX} y1={2} y2={PULSE_HEIGHT} />
+              <circle cx={nowX} cy={2.5} r={2.5} />
+            </g>
+          )}
         </svg>
       )}
     </div>
@@ -131,9 +152,17 @@ function dayName(day: CalendarDay, today: string, week: boolean): string {
   return `${parts.join(", ")}.`;
 }
 
+/** Legenda das barras de tipo: a mesma na lista do dia e na grade. */
+const LEGEND: { kind: string; label: string }[] = [
+  { kind: "estudo", label: "estudo" },
+  { kind: "compromisso", label: "compromisso" },
+  { kind: "tarefa", label: "tarefa" },
+  { kind: "prazo", label: "prazo" },
+];
+
 /**
  * A grade do Hoje: semana (padrão) ou mês, em palavras. Cada dia é um botão
- * que troca a lista de cima. Hoje e o dia escolhido levam o acento.
+ * que troca a lista. Hoje leva a faixa lavanda; o escolhido, a borda.
  */
 export default function CalendarGrid({
   view,
@@ -147,8 +176,13 @@ export default function CalendarGrid({
   onPrev,
   onNext,
   notice,
+  now = 0,
 }: CalendarGridProps) {
   const week = view === "semana";
+  const todayColumn = week ? days.findIndex((day) => day.day === today) : -1;
+  // Carga do mês: o dia mais cheio dá o tom mais forte do mapa de calor.
+  const busiest = week ? 0 : Math.max(1, ...days.filter((day) => Number(day.day.slice(5, 7)) === month).map((day) => day.entries.length));
+  const picked = days.find((day) => day.day === selected);
   return (
     <section className="pn-calendar" aria-labelledby="pn-cal-range">
       <div className="pn-cal-bar">
@@ -173,17 +207,32 @@ export default function CalendarGrid({
             <ChevronRight size={18} aria-hidden="true" />
           </button>
         </div>
-        <div className="pn-segmented" role="group" aria-label="Ver por">
-          <button type="button" aria-pressed={week} onClick={() => onView("semana")}>
-            Semana
-          </button>
-          <button type="button" aria-pressed={!week} onClick={() => onView("mes")}>
-            Mês
-          </button>
+        <div className="pn-cal-tools">
+          <ul className="pn-cal-legend" aria-label="Legenda">
+            {LEGEND.map((item) => (
+              <li key={item.kind} data-kind={item.kind}>
+                {item.label}
+              </li>
+            ))}
+          </ul>
+          <div className="pn-segmented" role="group" aria-label="Ver por">
+            <button type="button" aria-pressed={week} onClick={() => onView("semana")}>
+              Semana
+            </button>
+            <button type="button" aria-pressed={!week} onClick={() => onView("mes")}>
+              Mês
+            </button>
+          </div>
         </div>
       </div>
       {notice}
-      {week && <WeekPulse column={Math.max(0, days.findIndex((day) => day.day === selected))} />}
+      {week && (
+        <WeekPulse
+          column={Math.max(0, days.findIndex((day) => day.day === selected))}
+          nowColumn={todayColumn}
+          nowFraction={now / 1440}
+        />
+      )}
       {!week && (
         <div className="pn-cal-head" aria-hidden="true">
           {WEEKDAY_HEADERS.map((name) => (
@@ -195,27 +244,36 @@ export default function CalendarGrid({
         {days.map((day) => {
           const { shown, more } = clip(day.entries, MAX_LINES[view]);
           const outside = !week && Number(day.day.slice(5, 7)) !== month;
+          const isToday = day.day === today;
+          const load = !week && !outside && day.entries.length ? Math.min(4, Math.ceil((day.entries.length / busiest) * 4)) : 0;
           return (
             <li key={day.day}>
               <button
                 type="button"
                 className="pn-cal-day"
                 aria-pressed={day.day === selected}
-                aria-current={day.day === today ? "date" : undefined}
+                aria-current={isToday ? "date" : undefined}
                 data-outside={outside || undefined}
+                data-empty={!day.entries.length || undefined}
+                data-load={load || undefined}
                 onClick={() => onSelect(day.day)}
               >
                 <span className="pn-sr-only">{dayName(day, today, week)} </span>
                 <span className="pn-cal-date" aria-hidden="true">
                   {week && <span className="pn-cal-weekday">{formatShortDay(day.day).split(" ")[0]}</span>}
                   <span className="pn-cal-num">{Number(day.day.slice(8, 10))}</span>
-                  {day.day === today && <span className="pn-cal-today">hoje</span>}
+                  {isToday && <span className="pn-cal-today">hoje</span>}
+                  {isToday && week && (
+                    <span className="pn-cal-dayfill" style={{ "--pn-fill": `${(now / 1440) * 100}%` } as React.CSSProperties} />
+                  )}
                 </span>
                 {!week && day.entries.length > 0 && (
                   // Só aparece (e só é lida) no mês estreito, onde as palavras ficam
-                  // escondidas: um ponto à vista, "N itens" para o leitor de tela.
+                  // escondidas: até três pontos, um por item, na cor do tipo.
                   <span className="pn-cal-count">
-                    <span className="pn-cal-dot" aria-hidden="true" />
+                    {day.entries.slice(0, 3).map((entry) => (
+                      <span key={entry.key} className="pn-cal-dot" data-kind={entry.kind} aria-hidden="true" />
+                    ))}
                     <span className="pn-sr-only">
                       {day.entries.length} {day.entries.length === 1 ? "item" : "itens"}
                     </span>
@@ -225,14 +283,40 @@ export default function CalendarGrid({
                   {shown.map((entry) => (
                     <EntryLabel key={entry.key} entry={entry} />
                   ))}
-                  {more > 0 && <span className="pn-cal-more pn-mono">+{more}</span>}
-                  {week && !day.entries.length && day.free && <span className="pn-cal-free">Dia livre</span>}
+                  {more > 0 && (
+                    <span className="pn-cal-more">
+                      +{more} {more === 1 ? "item" : "itens"}
+                    </span>
+                  )}
+                  {week && !day.entries.length && (
+                    <span className="pn-cal-free">{day.free ? "Dia livre" : "nada marcado"}</span>
+                  )}
                 </span>
               </button>
             </li>
           );
         })}
       </ol>
+      {!week && picked && (
+        // Mês estreito: o dia escolhido, inteiro, embaixo da grade.
+        <div className="pn-cal-picked" role="group" aria-label={`Dia escolhido: ${formatDayTitle(picked.day, today)}`}>
+          <p className="pn-cal-picked-date">
+            <span className="pn-cal-weekday">{formatShortDay(picked.day).split(" ")[0]}</span>{" "}
+            <span className="pn-cal-num">{Number(picked.day.slice(8, 10))}</span>
+          </p>
+          {picked.entries.length ? (
+            <ul className="pn-cal-picked-list">
+              {picked.entries.map((entry) => (
+                <li key={entry.key}>
+                  <EntryLabel entry={entry} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="pn-cal-free">{picked.free ? "Dia livre" : "nada marcado"}</p>
+          )}
+        </div>
+      )}
     </section>
   );
 }

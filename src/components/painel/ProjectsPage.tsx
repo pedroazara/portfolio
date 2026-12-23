@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ChevronDown, Pencil, Trash2, Unlink } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, ChevronDown, Pencil, Plus, Trash2, Unlink } from "lucide-react";
 import WorkspaceDialog from "../admin/WorkspaceDialog";
 import DateMenu from "./DateMenu";
 import ProjectLog from "./ProjectLog";
@@ -46,6 +46,7 @@ import {
 } from "../../lib/painelTasks";
 import { formatDayMonth } from "../../lib/painelCalendar";
 import { dayPhrase, nextDaysFrom, wasDay } from "../../lib/painelToday";
+import { projectsLead } from "../../lib/painelLead";
 
 interface Props {
   projects: AdminWorkspaceProject[];
@@ -327,6 +328,7 @@ export default function ProjectsPage({
           <button
             type="button"
             className="pn-project-row"
+            data-status={project.status}
             ref={(node) => {
               if (node) rowRefs.current.set(project.id, node);
               else rowRefs.current.delete(project.id);
@@ -337,7 +339,15 @@ export default function ProjectsPage({
             <span className="pn-project-state" data-status={project.status}>
               <span className="pn-sr-only">, </span>
               {statusLabel(project.status).toLowerCase()}
+              <ArrowUpRight size={14} aria-hidden="true" className="pn-project-arrow" />
             </span>
+            {project.due_date && (
+              <span className={`pn-project-due${late ? " pn-flag" : " pn-mono"}`} data-late={late || undefined}>
+                <span className="pn-sr-only">, </span>
+                {project.status === "completed" ? formatDayMonth(project.due_date, today) : dueLabel(project.due_date, today)}
+              </span>
+            )}
+            {project.goal && <span className="pn-project-goal-short">{project.goal}</span>}
             <span className="pn-project-next">
               <span className="pn-project-next-label" aria-hidden="true">
                 Próxima
@@ -346,21 +356,26 @@ export default function ProjectsPage({
             </span>
             {own.length > 0 && (
               <span className="pn-project-progress" aria-label={`${doneCount} de ${own.length} tarefas feitas`}>
-                <span className="pn-meter" style={{ "--pn-fill": `${(doneCount / own.length) * 100}%` } as React.CSSProperties} />
+                <span className="pn-task-ticks" aria-hidden="true">
+                  {own.map((task) => (
+                    <span key={task.id} data-done={task.status === "done" || undefined} data-doing={task.status === "doing" || undefined} />
+                  ))}
+                </span>
                 <span className="pn-mono" aria-hidden="true">
                   {doneCount}/{own.length}
                 </span>
-              </span>
-            )}
-            {project.due_date && (
-              <span className="pn-project-due pn-mono" data-late={late || undefined}>
-                {project.status === "completed" ? formatDayMonth(project.due_date, today) : dueLabel(project.due_date, today)}
               </span>
             )}
           </button>
         </li>
       );
     };
+    const lead = projectsLead({
+      active: open.filter((project) => project.status === "active").length,
+      planned: open.filter((project) => project.status === "planned").length,
+      paused: open.filter((project) => project.status === "paused").length,
+      late: open.filter((project) => project.due_date && project.due_date < today).length,
+    });
     return (
       <div className="pn-page pn-projects">
         <div className="pn-page-head">
@@ -373,8 +388,10 @@ export default function ProjectsPage({
             disabled={Boolean(error) || loading}
             onClick={() => openEditor()}
           >
+            <Plus size={16} aria-hidden="true" />
             Novo projeto
           </button>
+          {!loading && !error && <p className="pn-lead">{lead}</p>}
         </div>
         {(error || actionError) && (
           <div className="pn-alert" role="alert">
@@ -395,7 +412,7 @@ export default function ProjectsPage({
                 {open.map(row)}
               </ul>
             ) : (
-              !error && <p className="pn-quiet pn-empty-box">Nenhum projeto.</p>
+              !error && <p className="pn-quiet pn-empty-box"><span>Nenhum projeto.</span></p>
             )}
             {completed.length > 0 && (
               <section className="pn-section pn-projects-completed" aria-labelledby="pn-projects-done">
@@ -443,7 +460,7 @@ export default function ProjectsPage({
   // ---------------------------------------------------------------- detalhe
   const late = Boolean(selected.due_date && selected.due_date < today && selected.status !== "completed");
   return (
-    <div className="pn-page pn-projects">
+    <div className="pn-page pn-projects pn-project-detail">
       <div className="pn-detail-bar">
         <button type="button" className="pn-back" onClick={closeDetail}>
           ← Projetos
@@ -454,7 +471,7 @@ export default function ProjectsPage({
           </button>
           <button
             type="button"
-            className="pn-icon-button"
+            className="pn-button pn-button-icon"
             aria-label={`Excluir projeto ${selected.title}`}
             title="Excluir projeto"
             disabled={Boolean(busy)}
@@ -476,7 +493,7 @@ export default function ProjectsPage({
             {statusLabel(selected.status)}
           </span>
           {selected.due_date && (
-            <span className="pn-mono" data-late={late || undefined}>
+            <span className={late ? "pn-flag" : "pn-mono"} data-late={late || undefined}>
               {late ? dueLabel(selected.due_date, today) : `prazo ${formatDayMonth(selected.due_date, today)}`}
             </span>
           )}
@@ -909,9 +926,10 @@ function ProjectTasks({
     return (
       <li
         key={task.id}
-        className="pn-item pn-project-task"
+        className="pn-item pn-row pn-project-task"
         data-done={done || undefined}
         data-late={lateTask || undefined}
+        data-status={!done && task.status === "doing" ? "doing" : undefined}
       >
         <button
           type="button"
@@ -930,8 +948,9 @@ function ProjectTasks({
             <button type="button" className="pn-task-title" onClick={() => setOpenTask(task)}>
               {task.title}
             </button>
+            {!done && task.status === "doing" && <span className="pn-sr-only">fazendo</span>}
           </div>
-          {!done && (datesSupported || task.status === "doing") && (
+          {!done && datesSupported && task.due_date && (
             <div className="pn-item-sub pn-task-meta">
               {datesSupported && (
                 <DateMenu
@@ -949,11 +968,21 @@ function ProjectTasks({
                   onPick={(day) => void setDate(task, day)}
                 />
               )}
-              {task.status === "doing" && <span>fazendo</span>}
             </div>
           )}
         </div>
         <div className="pn-item-actions">
+          {!done && datesSupported && !task.due_date && (
+            <DateMenu
+              today={today}
+              weekFrom={nextDaysFrom(today)}
+              value={null}
+              itemLabel={task.title}
+              icon={<CalendarDays size={15} aria-hidden="true" />}
+              disabled={busy === `date-${task.id}`}
+              onPick={(day) => void setDate(task, day)}
+            />
+          )}
           <button
             type="button"
             className="pn-icon-button"
@@ -971,14 +1000,22 @@ function ProjectTasks({
 
   return (
     <section className="pn-section" aria-label="Tarefas do projeto">
-      <h2 className="pn-section-title">Tarefas</h2>
+      <h2 className="pn-section-title">
+        Tarefas
+        {own.length > 0 && (
+          <span className="pn-kicker-aside" aria-hidden="true">
+            {doneTasks.length}/{own.length}
+          </span>
+        )}
+      </h2>
       {unavailable ? (
         <p className="pn-quiet">{loading ? "Carregando…" : "As tarefas voltam quando a conexão voltar."}</p>
       ) : (
         <>
           {openTasks.length > 0 ? <ul className="pn-list">{openTasks.map(row)}</ul> : <p className="pn-quiet">Nada a fazer.</p>}
-          <form className="pn-add-row pn-project-add" onSubmit={(event) => void addTask(event)}>
-            <span className="pn-add">
+          {/* O menu Data fica fora do form: o "OK" dele não pode enviar a tarefa. */}
+          <div className="pn-add-row pn-project-add">
+            <form id={`pn-new-task-${project.id}`} className="pn-add" onSubmit={(event) => void addTask(event)}>
               <input
                 aria-label="Nova tarefa do projeto"
                 placeholder="+ Tarefa"
@@ -988,24 +1025,26 @@ function ProjectTasks({
                 disabled={Boolean(createdTask) || busy === "new-task"}
                 onChange={(event) => setTitle(event.target.value)}
               />
-            </span>
+            </form>
             {datesSupported && !createdTask && (
-              <span className="pn-add pn-add-date">
-                <input
-                  type="date"
-                  aria-label="Data da nova tarefa"
-                  value={due}
-                  disabled={busy === "new-task"}
-                  onChange={(event) => setDue(event.target.value)}
-                />
-              </span>
+              <DateMenu
+                today={today}
+                weekFrom={nextDaysFrom(today)}
+                value={due || null}
+                itemLabel="nova tarefa"
+                label="Data da nova tarefa"
+                display={due ? dayPhrase(due, today) : undefined}
+                quiet
+                disabled={busy === "new-task"}
+                onPick={(day) => setDue(day ?? "")}
+              />
             )}
             {(createdTask || title.trim()) && (
-              <button type="submit" className="pn-button" disabled={Boolean(busy)}>
+              <button type="submit" form={`pn-new-task-${project.id}`} className="pn-button" disabled={Boolean(busy)}>
                 {busy === "new-task" ? "Salvando…" : createdTask ? "Vincular tarefa criada" : "Adicionar"}
               </button>
             )}
-          </form>
+          </div>
           {formError && (
             <p role="alert" className="pn-error">
               {formError}

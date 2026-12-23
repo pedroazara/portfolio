@@ -137,23 +137,23 @@ describe("dayAgenda", () => {
     event("g4", "2026-12-27", "Outro dia", "10:00"),
   ];
 
-  it("põe hoje na ordem estudo, compromissos, tarefas e prazos, com feitos no fim", () => {
+  it("põe hoje na ordem dia inteiro e prazos, compromissos por hora, estudo e tarefas, com feitos no fim", () => {
     const agenda = dayAgenda(input({ tasks, projects, google, sessions: [logged(item("sessao", 1))] }), "2026-12-26");
     expect(titles(agenda.items)).toEqual([
-      "Sessão 2 · Por que o ARPES vê só a superfície",
-      "Leitura 1 · " + item("leitura", 1).title,
       "Aniversário",
+      "Prazo: Sensor de café",
       "Academia",
       "Reunião IC",
+      "Sessão 2 · Por que o ARPES vê só a superfície",
+      "Leitura 1 · " + item("leitura", 1).title,
       "Revisar artigo",
       "Montar o probe",
       "Escrever o capítulo",
       "Slides da banca",
-      "Prazo: Sensor de café",
     ]);
-    expect(agenda.items[0]).toMatchObject({ lateFrom: "2026-12-24", meta: "1h30", label: "Sessão 2" });
-    expect(agenda.items[4]).toMatchObject({ time: "14:00", endTime: "15:00", label: "14:00 Reunião IC" });
-    expect(agenda.items[4].meta).toBeUndefined();
+    expect(agenda.items[4]).toMatchObject({ lateFrom: "2026-12-24", meta: "1h30", label: "Sessão 2" });
+    expect(agenda.items[3]).toMatchObject({ time: "14:00", endTime: "15:00", label: "14:00 Reunião IC" });
+    expect(agenda.items[3].meta).toBeUndefined();
     expect(agenda.items.find((entry) => entry.title === "Revisar artigo")?.lateFrom).toBe("2026-12-21");
     expect(agenda.items.find((entry) => entry.title === "Slides da banca")?.meta).toBe("TCC");
     expect(titles(agenda.done)).toEqual(["Mandar e-mail", "Feita às 23h"]);
@@ -177,7 +177,7 @@ describe("dayAgenda", () => {
 
   it("num dia futuro mostra o que está marcado para ele, sem fila nem vencidas", () => {
     const agenda = dayAgenda(input({ tasks, projects, google }), "2026-12-27");
-    expect(titles(agenda.items)).toEqual(["Sessão 4 · " + item("sessao", 4).title, "Outro dia"]);
+    expect(titles(agenda.items)).toEqual(["Outro dia", "Sessão 4 · " + item("sessao", 4).title]);
     expect(agenda.done).toEqual([]);
     expect(agenda.isToday).toBe(false);
   });
@@ -254,9 +254,9 @@ describe("buildCalendar", () => {
     expect(byDay["2026-12-24"].entries).toMatchObject([{ label: "Sessão 2", done: false, lateFrom: "2026-12-24" }]);
     expect(byDay["2026-12-25"]).toMatchObject({ entries: [], free: true });
     expect(byDay["2026-12-26"].entries.map((entry) => entry.label)).toEqual([
-      "Sessão 3", "Leitura 1", "Viagem", "Slides", "Prazo: Sensor",
+      "Viagem", "Prazo: Sensor", "Sessão 3", "Leitura 1", "Slides",
     ]);
-    expect(byDay["2026-12-27"].entries.map((entry) => entry.label)).toEqual(["Sessão 4", "Viagem"]);
+    expect(byDay["2026-12-27"].entries.map((entry) => entry.label)).toEqual(["Viagem", "Sessão 4"]);
     expect(days.flatMap((day) => day.entries).some((entry) => entry.title === "Sem data")).toBe(false);
   });
 
@@ -279,7 +279,7 @@ describe("buildCalendar", () => {
       projects: [project("p", { title: "interno", due_date: "2026-12-26" })],
       projectName: () => "Nome no site",
     }), "2026-12-26", "2026-12-26");
-    expect(days[0].entries.at(-1)?.label).toBe("Prazo: Nome no site");
+    expect(days[0].entries.find((entry) => entry.kind === "prazo")?.label).toBe("Prazo: Nome no site");
   });
 });
 

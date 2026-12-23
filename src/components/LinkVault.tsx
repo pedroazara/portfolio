@@ -3,6 +3,7 @@ import { Plus, Trash2, Pencil, Copy, Check, Loader2 } from "lucide-react";
 import WorkspaceDialog from "./admin/WorkspaceDialog";
 import ConfirmDialog from "./painel/ConfirmDialog";
 import { AdminLink, listLinks, createLink, updateLink, deleteLink } from "../lib/adminToolsService";
+import { linksLead } from "../lib/painelLead";
 
 
 function safeUrl(value: string): string | null {
@@ -114,16 +115,32 @@ export default function LinkVault({ requestedId }: { requestedId?: string | null
     catch { setError("Não deu para copiar o endereço. Você pode copiá-lo ao editar o link."); }
   };
 
-  if (isLoading) return <p className="pn-quiet pn-loading"><Loader2 size={16} className="animate-spin" aria-hidden="true" /> Carregando…</p>;
+  const tagCount = new Set(links.flatMap((link) => link.tags)).size;
+  const head = (
+    <header className="pn-page-head">
+      <h1 className="pn-title">Links</h1>
+      <button type="button" onClick={openNew} disabled={isLoading} className="pn-button pn-button-primary">
+        <Plus size={16} aria-hidden="true" />
+        Salvar link
+      </button>
+      {!isLoading && <p className="pn-lead">{linksLead(links.length, tagCount)}</p>}
+    </header>
+  );
+
+  if (isLoading) {
+    return (
+      <div className="pn-links pn-page">
+        {head}
+        <p className="pn-quiet pn-loading"><Loader2 size={16} className="animate-spin" aria-hidden="true" /> Carregando…</p>
+      </div>
+    );
+  }
 
   const filtered = Boolean(query.trim() || activeTag);
   return (
-    <div className="pn-links">
+    <div className="pn-links pn-page">
+      {head}
       <div className="pn-toolbar">
-        <button type="button" onClick={openNew} className="pn-button pn-button-primary">
-          <Plus size={16} aria-hidden="true" />
-          Salvar link
-        </button>
         {links.length > 0 && (
           <input
             type="search"
@@ -145,7 +162,7 @@ export default function LinkVault({ requestedId }: { requestedId?: string | null
       )}
       {error && <p role="alert" className="pn-error">{error}</p>}
       {links.length === 0 ? (
-        <p className="pn-quiet pn-empty-box">Nenhum link.</p>
+        <p className="pn-quiet pn-empty-box"><span>Nenhum link.</span></p>
       ) : visible.length === 0 ? (
         <p className="pn-quiet pn-empty">
           Nada encontrado.{" "}

@@ -67,7 +67,15 @@ export interface CalendarDay {
   free: boolean;
 }
 
-const KIND_ORDER: Record<EntryKind, number> = { estudo: 0, compromisso: 1, tarefa: 2, prazo: 3 };
+/**
+ * A ordem de um dia, a mesma na lista e na grade: o que vale o dia inteiro
+ * (compromisso sem hora, prazo), os compromissos com hora em ordem
+ * cronológica, o estudo e as tarefas.
+ */
+function rank(entry: CalendarEntry): number {
+  if (entry.kind === "compromisso") return entry.allDay ? 0 : 2;
+  return { prazo: 1, estudo: 3, tarefa: 4 }[entry.kind];
+}
 
 // ------------------------------------------------------------------ datas
 
@@ -248,14 +256,11 @@ function projectEntry(project: AdminWorkspaceProject, name: string): CalendarEnt
 }
 
 function compareEntries(a: CalendarEntry, b: CalendarEntry): number {
-  if (a.kind !== b.kind) return KIND_ORDER[a.kind] - KIND_ORDER[b.kind];
+  if (rank(a) !== rank(b)) return rank(a) - rank(b);
   if (a.kind === "estudo" && a.ref.type === "schedule" && b.ref.type === "schedule") {
     return compareScheduleItems({ ...a.ref.item, day: null }, { ...b.ref.item, day: null });
   }
-  if (a.kind === "compromisso") {
-    if (Boolean(a.allDay) !== Boolean(b.allDay)) return a.allDay ? -1 : 1;
-    return (a.time ?? "").localeCompare(b.time ?? "");
-  }
+  if (a.kind === "compromisso") return (a.time ?? "").localeCompare(b.time ?? "");
   if (a.kind === "tarefa") {
     // Atrasadas primeiro (a mais antiga em cima), depois a ordem do quadro.
     if ((a.lateFrom ?? "") !== (b.lateFrom ?? "")) {
@@ -309,7 +314,7 @@ function taskProjects(input: CalendarInput) {
 
 /**
  * A grade: para cada dia de `from` a `to`, o que acontece nele, já em
- * ordem (estudo, compromissos por hora, tarefas, prazos). O que foi feito
+ * ordem (dia inteiro e prazos, compromissos por hora, estudo, tarefas). O que foi feito
  * fica no próprio grupo, marcado com `done`. Tarefas sem data só entram na
  * lista do dia, não na grade.
  */

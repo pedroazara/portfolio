@@ -195,15 +195,13 @@ export function unlinkTaskPatch(
 }
 
 /**
- * O prazo numa linha: "venceu dia 20" (ou "venceu 20 nov" de outro mês),
- * "vence hoje", "sex 25" nesta semana e na próxima, "15 jan" depois.
+ * O prazo numa linha: "venceu 20 dez", "vence hoje", "sex 25" até 6 dias,
+ * "15 jan" depois.
  */
 export function dueLabel(due: string, today: string): string {
   if (due === today) return "vence hoje";
-  if (due < today) {
-    return due.slice(0, 7) === today.slice(0, 7) ? `venceu dia ${Number(due.slice(8))}` : `venceu ${formatDayMonth(due, today)}`;
-  }
-  return daysBetween(today, due).length <= 8 ? formatShortDay(due) : formatDayMonth(due, today);
+  if (due < today) return `venceu ${formatDayMonth(due, today)}`;
+  return daysBetween(today, due).length - 1 <= 6 ? formatShortDay(due) : formatDayMonth(due, today);
 }
 
 export interface LegacyTaskDraft {
@@ -307,4 +305,17 @@ export function splitProjects(projects: AdminWorkspaceProject[]): {
       .filter((project) => project.status === "completed")
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
   };
+}
+
+/**
+ * O apelido de um projeto para as etiquetas: o que vem antes de " — " ou
+ * ":" ("TCC — metalocenos no bifenileno" → "TCC"), com no máximo 22
+ * caracteres, cortado entre palavras.
+ */
+export function shortProjectName(title: string, max = 22): string {
+  const head = title.split(/\s+[—–-]\s+|:\s/)[0].trim() || title.trim();
+  if (head.length <= max) return head;
+  const cut = head.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 4 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }

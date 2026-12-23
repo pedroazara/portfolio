@@ -1,5 +1,9 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { dateMenuOptions } from "../../lib/painelToday";
+import { dayDistance } from "../../lib/painelDate";
+
+/** "em 2 dias", à direita de cada dia do menu (só à vista: o nome continua "sex 25"). */
+const distanceHint = (day: string, today: string) => `em ${dayDistance(day, today)} dias`;
 import { menuItems, onMenuKeyDown, openKey } from "./menuKeys";
 import { useMenuFlip } from "./useMenuFlip";
 
@@ -27,6 +31,10 @@ interface DateMenuProps {
   alignStart?: boolean;
   /** Botão discreto, sem borda (cartões de tarefa). */
   quiet?: boolean;
+  /** Ícone no lugar da palavra "Data" (o canto do cartão do quadro). */
+  icon?: React.ReactNode;
+  /** Nome do botão no lugar de "Data de …" ("Data da nova tarefa"). */
+  label?: string;
 }
 
 /**
@@ -45,6 +53,8 @@ export default function DateMenu({
   late = false,
   alignStart = false,
   quiet = false,
+  icon,
+  label,
 }: DateMenuProps) {
   const [open, setOpen] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -99,13 +109,14 @@ export default function DateMenu({
       <button
         ref={button}
         type="button"
-        className={quiet ? `pn-meta-button${display ? " pn-mono" : ""}` : "pn-chip-button"}
+        className={icon ? "pn-icon-button" : quiet ? `pn-meta-button${display ? " pn-mono" : ""}` : "pn-chip-button"}
+        title={icon ? "Data" : undefined}
         data-late={late || undefined}
         data-set={value ? "" : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={display ? `Data de ${itemLabel}: ${display}` : `Data de ${itemLabel}`}
+        aria-label={`${label ?? `Data de ${itemLabel}`}${display ? `: ${display}` : ""}`}
         aria-disabled={disabled || undefined}
         onClick={() => (open ? close(false) : !disabled && setOpen(true))}
         onKeyDown={(event) => {
@@ -116,7 +127,7 @@ export default function DateMenu({
           setOpen(true);
         }}
       >
-        {display ?? "Data"}
+        {icon && !display ? icon : display ?? "Data"}
       </button>
       {open && (
         <div className={`pn-menu${alignStart ? " pn-menu-start" : ""}${up ? " pn-menu-up" : ""}`}>
@@ -130,6 +141,7 @@ export default function DateMenu({
                   tabIndex={-1}
                   aria-checked={index === checkedIndex}
                   className="pn-menu-item"
+                  data-hint={index >= 2 ? distanceHint(option.day, today) : undefined}
                   onClick={() => pick(option.day)}
                 >
                   {option.label}

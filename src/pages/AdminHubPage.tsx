@@ -7,7 +7,7 @@ import ProjectsPage from "../components/painel/ProjectsPage";
 import StudyPanel from "../components/admin/StudyPanel";
 import EditLogPanel from "../components/admin/EditLogPanel";
 import type { PortfolioAdminPanelProps } from "../components/admin/PortfolioAdminPanel";
-import { PainelHeader, PainelTabBar } from "../components/painel/PainelNav";
+import { PainelFooter, PainelHeader, PainelTabBar } from "../components/painel/PainelNav";
 import { IdeaCaptureDialog } from "../components/painel/IdeaCapture";
 import { ToastProvider, useToast } from "../components/painel/Toast";
 import HabitsDialog from "../components/painel/HabitsDialog";
@@ -33,10 +33,12 @@ export type { AdminHubTab } from "../lib/adminHubTabs";
 
 /** Título das telas que ainda não desenham o próprio. */
 const PAGE_TITLE: Partial<Record<AdminHubTab, string>> = {
-  estudos: "Plano da Sapê",
-  rascunhos: "Rascunhos",
-  links: "Links",
   administracao: "Ajustes",
+};
+
+/** A frase de abertura dessas telas. */
+const PAGE_LEAD: Partial<Record<AdminHubTab, string>> = {
+  administracao: "O site, os backups, a conta e o histórico do que mudou.",
 };
 
 const GOOGLE_RETURN: Record<string, string> = {
@@ -278,7 +280,12 @@ function Hub({
               ← Hoje
             </Link>
           )}
-          {PAGE_TITLE[tab] && <h1 className="pn-title">{PAGE_TITLE[tab]}</h1>}
+          {PAGE_TITLE[tab] && (
+            <header className="pn-page-head pn-page-head-solo">
+              <h1 className="pn-title">{PAGE_TITLE[tab]}</h1>
+              {PAGE_LEAD[tab] && <p className="pn-lead">{PAGE_LEAD[tab]}</p>}
+            </header>
+          )}
           <div key={tab}>
             {tab === "hoje" && (
               <TodayPage
@@ -359,6 +366,7 @@ function Hub({
             </div>
           )}
         </div>
+        <PainelFooter preview={preview} homePath={localePath("/")} onLeave={onLeave} />
       </div>
       <PainelTabBar {...navProps} onCapture={() => setCaptureOpen(true)} />
       {captureOpen && <IdeaCaptureDialog onClose={() => setCaptureOpen(false)} />}

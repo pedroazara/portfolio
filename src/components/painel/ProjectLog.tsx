@@ -170,9 +170,12 @@ export default function ProjectLog({ project, onReload }: Props) {
           disabled={busy === "add"}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <button type="submit" className="pn-button" disabled={Boolean(busy) || !draft.trim()}>
-          {busy === "add" ? "Salvando…" : "Registrar"}
-        </button>
+        {/* Só aparece com texto: vazio, um botão apagado parece quebrado. */}
+        {(draft.trim() || busy === "add") && (
+          <button type="submit" className="pn-button pn-button-primary" disabled={Boolean(busy)}>
+            {busy === "add" ? "Salvando…" : "Registrar"}
+          </button>
+        )}
       </form>
       {!editor && !deleteTarget && errorContent}
       {visible.length > 0 && (

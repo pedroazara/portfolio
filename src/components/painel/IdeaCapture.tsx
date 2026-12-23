@@ -192,11 +192,6 @@ export function IdeaCaptureDialog({ onClose }: { onClose: () => void }) {
             )}
           </section>
         )}
-        <div className="pn-dialog-footer">
-          <button type="button" className="pn-button" onClick={onClose}>
-            Fechar
-          </button>
-        </div>
       </div>
     </WorkspaceDialog>
   );

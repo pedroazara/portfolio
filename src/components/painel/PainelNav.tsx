@@ -1,8 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { LogOut, Moon, Plus, Sun } from "lucide-react";
+import { ArrowUpRight, FileText, Link2, LogOut, Moon, Plus, Settings, Sun } from "lucide-react";
 import WorkspaceDialog from "../admin/WorkspaceDialog";
 import type { AdminHubTab } from "../../lib/adminHubTabs";
+import { formatFullShort, isoWeek } from "../../lib/painelDate";
+import { useToday } from "./useToday";
+
+const MORE_ICON: Partial<Record<AdminHubTab, React.ReactNode>> = {
+  rascunhos: <FileText size={16} aria-hidden="true" />,
+  links: <Link2 size={16} aria-hidden="true" />,
+  administracao: <Settings size={16} aria-hidden="true" />,
+};
 
 export const NAV_LABEL: Record<Exclude<AdminHubTab, "estudos">, string> = {
   hoje: "Hoje",
@@ -29,7 +37,19 @@ interface NavProps {
   preview: boolean;
 }
 
-function NavLink({ tab, current, path, onClick }: { tab: keyof typeof NAV_LABEL; current: AdminHubTab; path: NavProps["path"]; onClick?: () => void }) {
+function NavLink({
+  tab,
+  current,
+  path,
+  onClick,
+  icon,
+}: {
+  tab: keyof typeof NAV_LABEL;
+  current: AdminHubTab;
+  path: NavProps["path"];
+  onClick?: () => void;
+  icon?: React.ReactNode;
+}) {
   return (
     <Link
       to={path(tab)}
@@ -39,7 +59,8 @@ function NavLink({ tab, current, path, onClick }: { tab: keyof typeof NAV_LABEL;
       className="pn-nav-link"
       onClick={onClick}
     >
-      {NAV_LABEL[tab]}
+      {icon}
+      <span className="pn-nav-label">{NAV_LABEL[tab]}</span>
     </Link>
   );
 }
@@ -67,33 +88,13 @@ function LogoutButton({ onLogout }: { onLogout: () => void }) {
   );
 }
 
-/** Hora em mono no canto do cabeçalho; anda de minuto em minuto. */
-function Clock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    let timer = 0;
-    const tick = () => {
-      setNow(new Date());
-      timer = window.setTimeout(tick, 60_000 - (Date.now() % 60_000) + 50);
-    };
-    timer = window.setTimeout(tick, 60_000 - (Date.now() % 60_000) + 50);
-    return () => window.clearTimeout(timer);
-  }, []);
-  const time = now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  return (
-    <time className="pn-clock" dateTime={now.toISOString()} aria-hidden="true">
-      {time}
-    </time>
-  );
-}
-
 /**
  * Cabeçalho do painel, irmão do "Pedro Ázara / blog": a assinatura em texto,
- * a hora e o tema em cima; embaixo, as telas como abas sublinhadas. No
+ * o tema em cima; embaixo, as telas como abas sublinhadas. No
  * celular fica só a assinatura (a navegação vai para a barra de baixo).
  */
 export function PainelHeader(props: NavProps) {
-  const { tab, path, darkMode, onToggleTheme, onLogout, onLeave, homePath, leaving, preview } = props;
+  const { tab, path, darkMode, onToggleTheme, onLogout, onLeave, homePath, leaving } = props;
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -117,12 +118,6 @@ export function PainelHeader(props: NavProps) {
             <span className="pn-brand-slash"> / painel</span>
           </Link>
           <div className="pn-header-tools">
-            {preview && (
-              <span className="pn-preview" title="Prévia local: nada vai para a nuvem">
-                prévia
-              </span>
-            )}
-            <Clock />
             <button
               type="button"
               className="pn-header-icon"
@@ -147,7 +142,6 @@ export function PainelHeader(props: NavProps) {
                 <NavLink tab={key} current={tab} path={path} />
               </li>
             ))}
-            <li className="pn-nav-gap" aria-hidden="true" />
             {SECONDARY.map((key) => (
               <li key={key}>
                 <NavLink tab={key} current={tab} path={path} />
@@ -197,7 +191,7 @@ export function PainelTabBar(props: NavProps & { onCapture: () => void }) {
             <ul>
               {SECONDARY.map((key) => (
                 <li key={key}>
-                  <NavLink tab={key} current={tab} path={path} onClick={() => setMoreOpen(false)} />
+                  <NavLink tab={key} current={tab} path={path} icon={MORE_ICON[key]} onClick={() => setMoreOpen(false)} />
                 </li>
               ))}
               <li>
@@ -210,6 +204,7 @@ export function PainelTabBar(props: NavProps & { onCapture: () => void }) {
                     onLeave(event);
                   }}
                 >
+                  <ArrowUpRight size={16} aria-hidden="true" />
                   Ver o portfólio
                 </Link>
               </li>
@@ -229,5 +224,45 @@ export function PainelTabBar(props: NavProps & { onCapture: () => void }) {
         </WorkspaceDialog>
       )}
     </>
+  );
+}
+
+/**
+ * Rodapé mono, como o do site, servindo de barra de estado: onde as coisas
+ * gravam, a semana e a data; à direita, o atalho de anotar e o portfólio.
+ * No celular fica só a parte da esquerda, acima da barra de baixo.
+ */
+export function PainelFooter({
+  preview,
+  homePath,
+  onLeave,
+}: {
+  preview: boolean;
+  homePath: string;
+  onLeave: (event: React.MouseEvent<HTMLAnchorElement>) => void;
+}) {
+  const today = useToday();
+  return (
+    <footer className="pn-footer">
+      <div className="pn-footer-inner">
+        <p className="pn-footer-state">
+          <span className="pn-footer-dot" data-preview={preview || undefined} aria-hidden="true" />
+          <span>{preview ? "prévia local · nada vai para a nuvem" : "na nuvem"}</span>
+          <span aria-hidden="true">·</span>
+          <span>semana {isoWeek(today)}</span>
+          <span aria-hidden="true">·</span>
+          <span>{formatFullShort(today)}</span>
+        </p>
+        <p className="pn-footer-tools">
+          <span>
+            <kbd>Ctrl K</kbd> anotar
+          </span>
+          <span aria-hidden="true">·</span>
+          <Link to={homePath} onClick={onLeave}>
+            Ver o portfólio <ArrowUpRight size={12} aria-hidden="true" />
+          </Link>
+        </p>
+      </div>
+    </footer>
   );
 }

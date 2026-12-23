@@ -78,10 +78,11 @@ describe("menu Data", () => {
     expect(dayPhrase("2026-12-25", "2026-12-23")).toBe("sex 25");
     // Longe (mais de 8 dias), com o mês.
     expect(dayPhrase("2027-01-15", "2026-12-23")).toBe("15 jan 2027");
-    expect(dayPhrase("2026-12-31", "2026-12-23")).toBe("qui 31");
+    expect(dayPhrase("2026-12-31", "2026-12-23")).toBe("31 dez");
+    expect(dayPhrase("2026-12-29", "2026-12-23")).toBe("ter 29");
     expect(nearDay("2026-11-05", "2026-12-23")).toBe("5 nov");
-    expect(wasDay("2026-12-21", "2026-12-23")).toBe("era de seg 21");
-    expect(wasDay("2026-11-05", "2026-12-23")).toBe("era de 5 nov");
+    expect(wasDay("2026-12-21", "2026-12-23")).toBe("atrasada · seg 21");
+    expect(wasDay("2026-11-05", "2026-12-23")).toBe("atrasada · 5 nov");
   });
 });
 
@@ -100,9 +101,9 @@ describe("estudo marcado como feito", () => {
   });
 
   it("descreve o atraso", () => {
-    expect(lateLabel("2026-12-22", "2026-12-23", "estudo")).toBe("atrasada · era de ter 22");
-    expect(lateLabel("2026-12-21", "2026-12-23", "tarefa")).toBe("era de seg 21");
-    expect(lateLabel("2026-12-22", "2026-12-22", "estudo")).toBe("atrasada");
+    expect(lateLabel("2026-12-22", "2026-12-23")).toBe("atrasada · ter 22");
+    expect(lateLabel("2026-12-21", "2026-12-23")).toBe("atrasada · seg 21");
+    expect(lateLabel("2026-12-22", "2026-12-22")).toBe("atrasada");
   });
 });
 

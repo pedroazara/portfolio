@@ -11,6 +11,9 @@ import {
   fieldLabels,
 } from "../../lib/editLogService";
 import { useLocalePath } from "../../lib/routes";
+import { instantDay } from "../../lib/painelCalendar";
+import { formatDayHeader } from "../../lib/painelDate";
+import { todayKey } from "../../lib/dailyUpdates";
 
 /**
  * Histórico de edições (em Ajustes): o que mudou no portfólio, quando e se
@@ -28,7 +31,11 @@ const FILTERS: { value: Filter; label: string }[] = [
 const PAGE = 10;
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-const dayLabel = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "short" });
+/** "qua 23 dez": a gramática de data do painel. */
+const dayLabel = (iso: string) => {
+  const day = instantDay(iso);
+  return day ? formatDayHeader(day, todayKey()) : "";
+};
 
 export default function EditLogPanel() {
   const localePath = useLocalePath();

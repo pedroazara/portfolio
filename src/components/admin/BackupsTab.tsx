@@ -230,7 +230,7 @@ export default function BackupsTab({
           {isCreatingFull && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
           {isCreatingFull ? fullProgress || t("Criando…", "Creating…") : t("Criar backup completo", "Create full backup")}
         </button>
-        <button type="button" className="pn-link" onClick={() => void handleCreateBackup()} disabled={isCreating}>
+        <button type="button" className="pn-button" onClick={() => void handleCreateBackup()} disabled={isCreating}>
           {isCreating ? t("Criando…", "Creating…") : t("Só o conteúdo", "Content only")}
         </button>
       </div>

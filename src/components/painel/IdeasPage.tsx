@@ -28,7 +28,9 @@ import {
 import { ideaGroups, nextPosition, searchIdeas, splitIdea } from "../../lib/painelTasks";
 import { dateMenuOptions, dayPhrase, nextDaysFrom } from "../../lib/painelToday";
 import { withoutParam, type AdminHubTab } from "../../lib/adminHubTabs";
-import { formatDayMonth, instantDay } from "../../lib/painelCalendar";
+import { instantDay } from "../../lib/painelCalendar";
+import { formatarData } from "../../lib/painelDate";
+import { ideasLead } from "../../lib/painelLead";
 
 /** A busca aparece quando a coluna de ideias passa disto. */
 const SEARCH_FROM = 15;
@@ -309,7 +311,7 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
         found.length ? list(found) : <p className="pn-column-empty">Nada encontrado.</p>
       ) : (
         <>
-          {groups.recent.length ? list(groups.recent) : !groups.older.length && <p className="pn-column-empty">Nenhuma ideia.</p>}
+          {groups.recent.length ? list(groups.recent) : !groups.older.length && <p className="pn-column-empty"><span>Nenhuma ideia.</span></p>}
           {groups.older.length > 0 && (
             <div className="pn-older">
               <button
@@ -331,17 +333,28 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
 
   return (
     <div className="pn-page pn-ideas">
-      <h1 className="pn-title">Ideias</h1>
+      <header className="pn-page-head">
+        <h1 className="pn-title">Ideias e tarefas</h1>
+        <p className="pn-lead">
+          {ideasLead(
+            visible.length,
+            store.tasks.filter((task) => task.status === "todo").length,
+            store.tasks.filter((task) => task.status === "doing").length,
+          )}
+        </p>
+      </header>
       <IdeaField shortcutHint />
-      <div className="pn-segmented pn-board-switch" role="group" aria-label="Mostrar">
-        <button type="button" aria-pressed={view === "ideas"} onClick={() => setView("ideas")}>
-          Ideias
-        </button>
-        <button type="button" aria-pressed={view === "tasks"} onClick={() => setView("tasks")}>
-          Tarefas
-        </button>
-      </div>
       <TasksBoard
+        barStart={
+          <div className="pn-segmented pn-board-switch" role="group" aria-label="Mostrar">
+            <button type="button" aria-pressed={view === "ideas"} onClick={() => setView("ideas")}>
+              Ideias
+            </button>
+            <button type="button" aria-pressed={view === "tasks"} onClick={() => setView("tasks")}>
+              Tarefas
+            </button>
+          </div>
+        }
         store={store}
         loading={loading}
         error={error}
@@ -387,7 +400,7 @@ function IdeaCard({ note, busy, taskDays, toTask, toProject, toDraft, remove, ed
       <div className="pn-idea-actions">
         {created && (
           <time className="pn-idea-date" dateTime={created} aria-hidden="true">
-            {created === today ? "hoje" : formatDayMonth(created, today)}
+            {formatarData(created, today)}
           </time>
         )}
         {taskDays ? (

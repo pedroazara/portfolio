@@ -292,7 +292,7 @@ for (const [width, dark] of [[320, true], [390, false]] as const) {
   test(`Ideias fits ${width}px ${dark ? "dark" : "light"} without horizontal scroll`, async ({ page }) => {
     await page.setViewportSize({ width, height: 760 });
     await page.addInitScript((value) => localStorage.setItem("portfolio_dark_mode_v1", String(value)), dark);
-    // Uma tarefa atrasada (o botão Data fica largo, "era de seg 21") e um projeto.
+    // Uma tarefa atrasada (o botão Data fica largo, "atrasada · seg 21") e um projeto.
     await page.addInitScript(
       ({ workspace, projects }) => {
         if (localStorage.getItem(workspace)) return;
@@ -343,7 +343,7 @@ for (const [width, dark] of [[320, true], [390, false]] as const) {
     await field.press("Enter");
     await page.getByRole("button", { name: "Projeto de Pagar a inscrição do congresso: nenhum", exact: true }).click();
     await fits();
-    await page.getByRole("button", { name: "Data de Pagar a inscrição do congresso: era de seg 21", exact: true }).click();
+    await page.getByRole("button", { name: "Data de Pagar a inscrição do congresso: atrasada · seg 21", exact: true }).click();
     await fits();
     await page.screenshot({ path: `test-results/painel/ideias-${width}${dark ? "-dark" : ""}.png`, fullPage: true });
 

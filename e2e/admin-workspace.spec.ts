@@ -68,7 +68,7 @@ test("the side menu reaches every screen and keeps one title per screen", async 
   await expect(page.getByRole("button", { name: "Anotar uma ideia", exact: true })).toBeHidden();
 
   for (const [name, path, title] of [
-    ["Ideias", "/admin/painel/ideias", "Ideias"],
+    ["Ideias", "/admin/painel/ideias", "Ideias e tarefas"],
     ["Rascunhos", "/admin/painel/rascunhos", "Rascunhos"],
     ["Links", "/admin/painel/links", "Links"],
     ["Ajustes", "/admin/painel/administracao", "Ajustes"],
@@ -126,10 +126,11 @@ test("Ctrl K opens the idea capture anywhere, keeps it open after Enter and list
   await page.keyboard.press("Enter");
   await expect(saved.getByRole("listitem")).toHaveText([/^Medir a vibração da colhedora/]);
   await expect.poll(() => storedNotes(page)).toEqual(["Medir a vibração da colhedora"]);
+  // Campo → Desfazer → o × do cabeçalho (o diálogo não repete um "Fechar" embaixo).
   await field.focus();
   await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
-  await expect(dialog.getByRole("button", { name: "Fechar", exact: true })).toBeFocused();
+  await expect(undoFirst).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: /^Desfazer: / })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(dialog.getByRole("button", { name: "Fechar janela", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
@@ -220,7 +221,7 @@ for (const width of [320, 390]) {
       const saved = dialog.getByRole("region", { name: "Guardadas agora", exact: true });
       await expect(saved.getByRole("listitem")).toHaveText([/^Ideia no celular/]);
       await expect(saved.getByRole("button", { name: "Desfazer: Ideia no celular", exact: true })).toBeVisible();
-      await dialog.getByRole("button", { name: "Fechar", exact: true }).click();
+      await dialog.getByRole("button", { name: "Fechar janela", exact: true }).click();
       await expect(dialog).toHaveCount(0);
 
       await bar.getByRole("button", { name: "Mais", exact: true }).click();

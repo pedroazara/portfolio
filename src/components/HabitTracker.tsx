@@ -44,7 +44,12 @@ function habitStart(habit: AdminHabit): string {
   return Number.isNaN(created.getTime()) ? "1970-01-01" : todayKey(created);
 }
 
-const weekdayInitial = new Intl.DateTimeFormat("pt-BR", { weekday: "narrow" });
+const WEEKDAY_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+/** "qui 17": três letras e o número, para não confundir os dois "q" e os três "s". */
+const dayHeader = (day: string) => {
+  const date = new Date(`${day}T12:00:00`);
+  return { weekday: WEEKDAY_SHORT[date.getDay()], number: date.getDate() };
+};
 const dateLabel = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" });
 
 /**
@@ -216,7 +221,8 @@ export default function HabitTracker() {
             <span className="pn-habit-days">
               {days.map((day) => (
                 <span key={day} className="pn-habit-day" data-today={day === today || undefined}>
-                  {weekdayInitial.format(new Date(`${day}T12:00:00`))}
+                  <span>{dayHeader(day).weekday}</span>
+                  <span className="pn-habit-day-num">{dayHeader(day).number}</span>
                 </span>
               ))}
             </span>

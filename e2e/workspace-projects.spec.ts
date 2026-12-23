@@ -122,7 +122,12 @@ test("a new project gets a dated task, and the list shows name, next task and de
   await expect(page.getByText("Medir o café colhido em tempo real.", { exact: true })).toBeVisible();
 
   await tasksRegion(page).getByRole("textbox", { name: "Nova tarefa do projeto", exact: true }).fill("Calibrar a célula de carga");
-  await tasksRegion(page).getByLabel("Data da nova tarefa", { exact: true }).fill("2026-10-09");
+  // A data da tarefa nova é o mesmo menu Data das linhas: Escolher dia e o campo de data.
+  await tasksRegion(page).getByRole("button", { name: "Data da nova tarefa", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Escolher dia", exact: true }).click();
+  await page.getByLabel("Dia", { exact: true }).fill("2026-10-09");
+  await page.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(tasksRegion(page).getByRole("button", { name: /^Data da nova tarefa: / })).toBeVisible();
   await tasksRegion(page).getByRole("button", { name: "Adicionar", exact: true }).click();
   const item = tasksRegion(page).getByRole("listitem").filter({ hasText: "Calibrar a célula de carga" });
   await expect(item).toContainText("sex 9");
@@ -154,7 +159,7 @@ test("an overdue project says when it was due and completed projects fold away",
     { ...project, id: "done", title: "Protótipo antigo", status: "completed", due_date: null, task_ids: [], next_task_id: null },
   ]);
   await page.goto("/admin/painel/projetos?dev");
-  await expect(page.getByRole("button", { name: /^Bancada de espectroscopia/ })).toContainText("venceu dia 2");
+  await expect(page.getByRole("button", { name: /^Bancada de espectroscopia/ })).toContainText("venceu 2 out");
   await expect(page.getByRole("button", { name: /^Protótipo antigo/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Concluídos (1)", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Protótipo antigo/ })).toBeVisible();

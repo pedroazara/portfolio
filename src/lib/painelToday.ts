@@ -45,10 +45,10 @@ export function nextDaysFrom(today: string): string {
   return shiftDay(today, 2);
 }
 
-/** Até 8 dias de distância, "sex 25"; mais longe, com o mês ("15 jan", "5 nov"). */
+/** Até 6 dias de distância, "sex 25"; mais longe, com o mês ("15 jan", "5 nov"). */
 export function nearDay(day: string, today: string): string {
   const distance = Math.abs(daysBetween(day < today ? day : today, day < today ? today : day).length - 1);
-  return distance <= 8 ? formatShortDay(day) : formatDayMonth(day, today);
+  return distance <= 6 ? formatShortDay(day) : formatDayMonth(day, today);
 }
 
 /** "hoje", "sex 25" ou "15 jan", para "+ Tarefa para …" e "Tarefa para …". */
@@ -56,9 +56,9 @@ export function dayPhrase(day: string, today: string): string {
   return day === today ? "hoje" : nearDay(day, today);
 }
 
-/** "era de seg 21", "era de 5 nov": a data de uma tarefa vencida. */
+/** "atrasada · seg 21", "atrasada · 5 nov": a data de um item vencido. */
 export function wasDay(day: string, today: string): string {
-  return `era de ${nearDay(day, today)}`;
+  return `atrasada · ${nearDay(day, today)}`;
 }
 
 // ------------------------------------------------------------------ estudo
@@ -99,13 +99,11 @@ export function studyDoneMessage(
 }
 
 /**
- * O que a linha diz de um item atrasado. Estudo: "atrasada · era de ter 22";
- * tarefa: "era de seg 21". Olhando o próprio dia dele, só "atrasada".
+ * O que a linha diz de um item atrasado, estudo ou tarefa: "atrasada · ter 22".
+ * Olhando o próprio dia dele, só "atrasada".
  */
-export function lateLabel(lateFrom: string, viewedDay: string, kind: "estudo" | "tarefa"): string {
-  if (lateFrom === viewedDay) return "atrasada";
-  const was = wasDay(lateFrom, viewedDay);
-  return kind === "estudo" ? `atrasada · ${was}` : was;
+export function lateLabel(lateFrom: string, viewedDay: string): string {
+  return lateFrom === viewedDay ? "atrasada" : wasDay(lateFrom, viewedDay);
 }
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;

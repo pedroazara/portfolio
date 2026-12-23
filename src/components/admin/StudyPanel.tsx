@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { ChevronDown, Loader2, Plus, X } from "lucide-react";
 import WorkspaceDialog from "./WorkspaceDialog";
 import ItemRow from "../painel/ItemRow";
+import SessionRuler from "../painel/SessionRuler";
 import { useToast } from "../painel/Toast";
 import { useStudyToggle } from "../painel/useStudyToggle";
 import type { StudyPlanState } from "../../hooks/useStudyPlan";
@@ -20,6 +21,13 @@ import {
   type StudyChecklistItem,
   type StudyTopic,
 } from "../../lib/studyPlanService";
+
+/** "Em dia. Faltam 40 dias para o estágio.": a situação em frase. */
+function planLead(parts: string[]): string {
+  const [state, , left] = parts;
+  const first = state.replace(" · ", ", ");
+  return left ? `${first}. ${left[0].toUpperCase()}${left.slice(1)}.` : `${first}.`;
+}
 
 const flip = <T,>(set: Set<T>, value: T) => {
   const next = new Set(set);
@@ -77,16 +85,49 @@ export default function StudyPanel({ study }: { study: StudyPlanState }) {
     });
   };
 
+  const status = schedule.length ? planStatusParts(progress, today, SAPE_DEFAULT_START) : [];
+  const head = (
+    <header className="pn-page-head">
+      <div className="pn-head-text">
+        {status.length > 0 && (
+          <p className="pn-eyebrow pn-plan-status">
+            {status.map((part, index) => (
+              <React.Fragment key={part}>
+                {index > 0 && <span aria-hidden="true">·</span>}
+                <span data-accent={index === 0 && !progress.late ? true : undefined} data-late={index === 0 && progress.late > 0 ? true : undefined}>
+                  {part}
+                </span>
+              </React.Fragment>
+            ))}
+          </p>
+        )}
+        <h1 className="pn-title">Plano da Sapê</h1>
+      </div>
+      {topics.length > 0 && (
+        <button type="button" className="pn-button" onClick={() => setLogOpen(true)}>
+          <Plus size={16} aria-hidden="true" />
+          Registrar estudo fora do plano
+        </button>
+      )}
+      {status.length > 0 && <p className="pn-lead">{planLead(status)}</p>}
+    </header>
+  );
+
   if (study.loading && !topics.length && !study.error) {
     return (
-      <p className="pn-quiet pn-loading">
-        <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Carregando o plano…
-      </p>
+      <div className="pn-page pn-plan">
+        {head}
+        <p className="pn-quiet pn-loading">
+          <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Carregando o plano…
+        </p>
+      </div>
     );
   }
 
   if (study.error && !topics.length) {
     return (
+      <div className="pn-page pn-plan">
+      {head}
       <div role="alert" className="pn-alert">
         <p>{study.error}</p>
         {study.missingTables && (
@@ -96,37 +137,36 @@ export default function StudyPanel({ study }: { study: StudyPlanState }) {
           Tentar de novo
         </button>
       </div>
+      </div>
     );
   }
 
-  const status = planStatusParts(progress, today, SAPE_DEFAULT_START);
+  const sessionMarks = overview.entries
+    .filter((entry) => entry.item.kind === "sessao")
+    .sort((a, b) => a.item.number - b.item.number)
+    .map((entry) => entry.status);
 
   const row = (entry: ScheduleEntry) => {
     const { item, status: state, sessions: own } = entry;
     const studiedOn = own.map((session) => session.studied_on).sort()[0];
     const sub =
-      state === "feito"
-        ? studiedOn && studiedOn !== item.day
-          ? `feita em ${formatShortDay(studiedOn)}`
-          : undefined
-        : state === "atrasado"
-          ? lateLabel(item.day!, item.day!, "estudo")
-          : state === "hoje"
-            ? "hoje"
-            : undefined;
+      state === "feito" && studiedOn && studiedOn !== item.day ? `feita em ${formatShortDay(studiedOn)}` : undefined;
     const title = `${studyItemName(item)} · ${item.title}`;
     return (
       <ItemRow
         key={item.id}
+        kind="estudo"
         done={state === "feito"}
         late={state === "atrasado"}
         onToggle={() => void toggle.toggle(item, own)}
         toggleLabel={`${state === "feito" ? "Desmarcar" : "Concluir"} ${title}`}
         busy={toggle.busy.has(item.id)}
-        lead={item.day ? formatShortDay(item.day) : undefined}
+        time={state === "hoje" ? "hoje" : item.day ? formatShortDay(item.day) : "—"}
+        timeAccent={state === "hoje"}
         title={title}
+        flag={state === "atrasado" ? <span className="pn-flag">{lateLabel(item.day!, item.day!)}</span> : undefined}
         sub={sub}
-        meta={formatDuration(item.minutes)}
+        aside={formatDuration(item.minutes)}
       >
         {item.kind === "leitura" && item.details && <p className="pn-item-detail">{item.details}</p>}
       </ItemRow>
@@ -135,6 +175,7 @@ export default function StudyPanel({ study }: { study: StudyPlanState }) {
 
   return (
     <div className="pn-page pn-plan">
+      {head}
       {study.error && (
         <p role="alert" className="pn-error">
           {study.error}
@@ -142,13 +183,13 @@ export default function StudyPanel({ study }: { study: StudyPlanState }) {
       )}
 
       {schedule.length > 0 ? (
-        <p className="pn-plan-status">
-          {status.map((part, index) => (
-            <span key={part} data-late={index === 0 && progress.late > 0 ? true : undefined}>
-              {part}
-            </span>
-          ))}
-        </p>
+        <div className="pn-plan-ruler">
+          <SessionRuler marks={sessionMarks} size="large" />
+          <p className="pn-plan-ruler-scale" aria-hidden="true">
+            <span>sessão 1</span>
+            <span>{sessionMarks.length}</span>
+          </p>
+        </div>
       ) : (
         <div className="pn-plan-empty">
           <p className="pn-quiet">
@@ -250,14 +291,6 @@ export default function StudyPanel({ study }: { study: StudyPlanState }) {
             </ol>
           )}
         </section>
-      )}
-
-      {topics.length > 0 && (
-        <p>
-          <button type="button" className="pn-link" onClick={() => setLogOpen(true)}>
-            Registrar estudo fora do plano
-          </button>
-        </p>
       )}
 
       {logOpen && <LogSessionDialog topics={topics} today={today} onClose={() => setLogOpen(false)} onSave={saveFree} />}

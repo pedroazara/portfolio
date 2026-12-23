@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, GripVertical } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, FolderPlus, GripVertical } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
@@ -22,7 +22,7 @@ import type { useTaskOverrides } from "./painel/useTaskOverrides";
 import { moveTaskToProject } from "./painel/taskProject";
 import { createTask, deleteTask, updateTask, type AdminTask, type TaskStatus } from "../lib/adminToolsService";
 import type { AdminWorkspaceProject } from "../lib/workspaceProjectsService";
-import { columnTasks, moveTo, nextPosition, planDrop, projectOfTask, recentDone, type TaskMove } from "../lib/painelTasks";
+import { columnTasks, moveTo, nextPosition, planDrop, projectOfTask, recentDone, shortProjectName, type TaskMove } from "../lib/painelTasks";
 import { dayPhrase, nearDay, nextDaysFrom, wasDay } from "../lib/painelToday";
 
 export type TaskStore = ReturnType<typeof useTaskOverrides>;
@@ -45,6 +45,8 @@ interface TasksBoardProps {
   onRequestedClosed?: () => void;
   /** A coluna Ideias, desenhada antes das colunas de tarefa. */
   ideasColumn?: React.ReactNode;
+  /** À esquerda da linha acima do quadro (o par "Ideias | Tarefas" no celular). */
+  barStart?: React.ReactNode;
   /** Abaixo de 720 px só uma metade aparece: as ideias ou as tarefas. */
   view?: "ideas" | "tasks";
 }
@@ -68,6 +70,7 @@ export default function TasksBoard({
   requestedId,
   onRequestedClosed,
   ideasColumn,
+  barStart,
   view = "ideas",
 }: TasksBoardProps) {
   const notify = useToast();
@@ -293,6 +296,21 @@ export default function TasksBoard({
           )}
         </div>
       )}
+      <div className="pn-board-bar" data-view={view}>
+        {barStart}
+        {done.length > 0 && (
+          <button
+            type="button"
+            className="pn-board-done"
+            aria-expanded={doneOpen}
+            aria-controls={doneOpen ? "pn-done-list" : undefined}
+            onClick={() => setDoneOpen((value) => !value)}
+          >
+            Feitas
+            <ChevronDown size={14} className="pn-disclosure-icon" aria-hidden="true" />
+          </button>
+        )}
+      </div>
       <div className="pn-board" ref={boardRef} data-view={view}>
         {ideasColumn}
         <DndContext
@@ -337,21 +355,16 @@ export default function TasksBoard({
         </DndContext>
       </div>
 
-      {done.length > 0 && (
+      {done.length > 0 && doneOpen && (
         // Fica com as tarefas: no estreito, some junto com elas na metade Ideias.
-        <section className="pn-section pn-done" data-view={view} aria-labelledby="pn-done-title">
-          <h2 id="pn-done-title" className="pn-section-title">
-            <button
-              type="button"
-              className="pn-disclosure"
-              aria-expanded={doneOpen}
-              onClick={() => setDoneOpen((value) => !value)}
-            >
-              <ChevronDown size={16} className="pn-disclosure-icon" aria-hidden="true" />
-              Feitas
-            </button>
+        <section id="pn-done-list" className="pn-section pn-done" data-view={view} aria-labelledby="pn-done-title">
+          <h2 id="pn-done-title" className="pn-kicker">
+            Feitas
+            <span className="pn-kicker-aside" aria-hidden="true">
+              {done.length}
+            </span>
           </h2>
-          {doneOpen && (
+          {(
             <ul className="pn-list">
               {done.map((task) => (
                 <li key={task.id} className="pn-item" data-done>
@@ -372,7 +385,7 @@ export default function TasksBoard({
                       {task.title}
                     </button>
                   </div>
-                  {task.due_date && <span className="pn-item-meta pn-mono">{nearDay(task.due_date, today)}</span>}
+                  {task.due_date && <span className="pn-item-aside pn-mono">{nearDay(task.due_date, today)}</span>}
                 </li>
               ))}
             </ul>
@@ -447,7 +460,7 @@ function Column({
           {tasks.map((task) => (
             <TaskCard key={task.id} task={task} {...card} />
           ))}
-          {tasks.length === 0 && <li className="pn-column-empty">{empty}</li>}
+          {tasks.length === 0 && <li className="pn-column-empty"><span>{empty}</span></li>}
         </ul>
       </SortableContext>
       {footer}
@@ -477,11 +490,32 @@ function TaskCard({
   const late = Boolean(task.due_date && task.due_date < today);
   const dateText = task.due_date ? (late ? wasDay(task.due_date, today) : dayPhrase(task.due_date, today)) : undefined;
   const ariaBusy = busy || undefined;
+  // Abre para a esquerda: com a data ao lado, abrir para a direita passaria da tela a 320 px.
+  const projectMenu = (content: React.ReactNode, buttonClassName: string) => (
+    <Menu
+      label={`Projeto de ${task.title}: ${project?.title ?? "nenhum"}`}
+      buttonClassName={buttonClassName}
+      title={project ? undefined : "Projeto"}
+      set={Boolean(project)}
+      disabled={busy}
+      items={[
+        { label: "Sem projeto", checked: !project, onSelect: () => onProject(task, null) },
+        ...choices.map((item) => ({
+          label: item.title,
+          checked: item.id === project?.id,
+          onSelect: () => onProject(task, item.id),
+        })),
+      ]}
+    >
+      {content}
+    </Menu>
+  );
   return (
     <li
       ref={setNodeRef}
       className="pn-task"
       data-task={task.id}
+      data-status={task.status}
       data-dragging={isDragging || undefined}
       aria-busy={ariaBusy}
       style={{ transform: CSS.Transform.toString(transform), transition }}
@@ -501,9 +535,9 @@ function TaskCard({
         <button type="button" className="pn-task-title" onClick={() => onOpen(task)}>
           {task.title}
         </button>
-        {(datesSupported || choices.length > 0) && (
+        {((datesSupported && task.due_date) || project) && (
           <div className="pn-task-meta">
-            {datesSupported && (
+            {datesSupported && task.due_date && (
               <DateMenu
                 today={today}
                 weekFrom={weekFrom}
@@ -517,30 +551,24 @@ function TaskCard({
                 onPick={(day) => onDate(task, day)}
               />
             )}
-            {choices.length > 0 && (
-              // Abre para a esquerda: com "era de seg 21" ao lado, abrir para a
-              // direita passaria da tela a 320 px.
-              <Menu
-                label={`Projeto de ${task.title}: ${project?.title ?? "nenhum"}`}
-                buttonClassName="pn-meta-button pn-meta-project"
-                set={Boolean(project)}
-                disabled={busy}
-                items={[
-                  { label: "Sem projeto", checked: !project, onSelect: () => onProject(task, null) },
-                  ...choices.map((item) => ({
-                    label: item.title,
-                    checked: item.id === project?.id,
-                    onSelect: () => onProject(task, item.id),
-                  })),
-                ]}
-              >
-                {project?.title ?? "Projeto"}
-              </Menu>
-            )}
+            {project && projectMenu(<>{shortProjectName(project.title)}</>, "pn-meta-button pn-meta-project")}
           </div>
         )}
       </div>
+      {/* No canto, ao apontar: Data e Projeto ainda vazios, arrastar e mover. */}
       <div className="pn-task-side">
+        {datesSupported && !task.due_date && (
+          <DateMenu
+            today={today}
+            weekFrom={weekFrom}
+            value={null}
+            itemLabel={task.title}
+            icon={<CalendarDays size={15} aria-hidden="true" />}
+            disabled={busy}
+            onPick={(day) => onDate(task, day)}
+          />
+        )}
+        {!project && choices.length > 0 && projectMenu(<FolderPlus size={15} aria-hidden="true" />, "pn-icon-button")}
         <button
           type="button"
           className="pn-icon-button pn-task-grip"
