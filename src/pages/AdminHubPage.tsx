@@ -22,8 +22,6 @@ import { useTodayHabits } from "../hooks/useTodayHabits";
 import { isDevPreview } from "../lib/devPreview";
 import { useLocalePath } from "../lib/routes";
 import type { Project } from "../types";
-// As telas ainda não refeitas usam as classes antigas; sai na limpeza.
-import "./personal-workspace.css";
 import "../components/painel/painel.css";
 
 // Backups, tradução e companhia só são baixados quando a tela abre.

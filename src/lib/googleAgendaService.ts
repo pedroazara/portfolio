@@ -134,11 +134,6 @@ export async function connectGoogleAgenda(): Promise<void> {
   window.location.assign(url);
 }
 
-export async function disconnectGoogleAgenda(): Promise<void> {
-  if (isDevPreview()) return;
-  await call("disconnect", { method: "POST" });
-}
-
 export async function fetchGoogleAgendaEvents(from: string, to: string): Promise<LiveEvent[]> {
   if (isDevPreview()) return previewList().filter((event) => event.day >= from && event.day <= to);
   const { events } = await call<{ events: LiveEvent[] }>("events", { params: { from, to } });

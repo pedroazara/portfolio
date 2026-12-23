@@ -151,17 +151,3 @@ export async function setDailyUpdatesDone(ids: string[], done: boolean): Promise
   }
   window.dispatchEvent(new Event(DAILY_UPDATES_CHANGED_EVENT));
 }
-
-/** Quantas estão na caixa de entrada — o número ao lado da aba. */
-export async function countInboxDailyUpdates(): Promise<number> {
-  const today = todayKey();
-  if (isDevPreview()) return previewList().filter((update) => !update.read_at && update.day <= today).length;
-  if (!isSupabaseConfigured) return 0;
-  const { count, error } = await supabase
-    .from("admin_daily_updates")
-    .select("id", { count: "exact", head: true })
-    .is("read_at", null)
-    .lte("day", today);
-  // Sem a tabela (SQL ainda não rodado) a aba só fica sem número.
-  return error ? 0 : count ?? 0;
-}

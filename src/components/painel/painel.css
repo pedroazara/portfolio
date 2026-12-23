@@ -849,6 +849,12 @@ button.pn-check:hover .pn-check-mark {
   outline: none;
 }
 
+.pn-add input:focus-visible,
+.dark .pn-add input:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 1px;
+}
+
 .pn-add-google {
   min-height: 40px;
   font-size: 13px;
@@ -2468,6 +2474,12 @@ button.pn-check:hover .pn-check-mark {
   border-style: solid !important;
   border-color: var(--acento) !important;
   outline: none;
+}
+
+.pn-log-form textarea:focus-visible,
+.dark .pn-log-form textarea:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 1px;
 }
 
 .pn-log {

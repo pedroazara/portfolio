@@ -68,7 +68,7 @@ export default function WorkspaceDialog({
           <h2>{title}</h2>
           <button
             type="button"
-            className="ws-icon-button"
+            className="pn-icon-button"
             onClick={onClose}
             aria-label="Fechar janela"
           >

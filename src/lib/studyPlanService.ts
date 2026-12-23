@@ -1,5 +1,4 @@
 import { isDevPreview } from "./devPreview";
-import { scopedKey } from "./localWorkspace";
 import { isSupabaseConfigured, supabase } from "./supabase";
 import { todayKey } from "./dailyUpdates";
 import {
@@ -248,22 +247,4 @@ export async function deleteStudySession(id: number): Promise<void> {
   }
   const { error } = await supabase.from("study_sessions").delete().eq("id", id);
   if (error) throw failure("apagar a sessão", error);
-}
-
-/** Data de início do estágio. Fica neste navegador: é só para a contagem. */
-export function readStartDate(plan: string, fallback: string): string {
-  try {
-    const value = localStorage.getItem(scopedKey(`study-start:${plan}`));
-    return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export function saveStartDate(plan: string, day: string): void {
-  try {
-    localStorage.setItem(scopedKey(`study-start:${plan}`), day);
-  } catch {
-    // Sem armazenamento local a contagem volta ao padrão no próximo acesso.
-  }
 }
