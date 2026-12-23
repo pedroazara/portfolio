@@ -166,7 +166,7 @@ Abre uma página onde dá para chamar cada ferramenta à mão.
 | `get_study_plan` | Plano da Sapê: o item de hoje no calendário, o próximo, os atrasados, os dias livres da reserva, o ritmo e o progresso por tema. `includeCalendar: true` devolve o calendário inteiro |
 | `log_study_session` | Registra estudo: um item (`"sessão 5"`, `"leitura 3"`, `"hoje"`) ou um tema (estudo fora do calendário, com `minutes`). Recusa dia futuro e item já registrado (a não ser com `allowDuplicate`). Devolve o resumo novo do plano |
 | `update_study_topic` | Muda a situação de um tema (`a_fazer`, `fazendo`, `feito`) e marca, desmarca ou acrescenta itens do checklist, por id (`"s3"`) ou texto. Relê o tema antes de gravar; tudo ou nada |
-| `reschedule_study_sessions` | Empurra o que está atrasado para frente, na ordem, pulando 25/12 e 01/01 e gastando a reserva até 31/01. **Só simula por padrão** (`dryRun: true`); com `dryRun: false` grava e deixa no Hoje o aviso "Plano remarcado". `overflow: "reserva"` deixa sem dia o que não couber |
+| `reschedule_study_sessions` | Empurra o que está atrasado para frente, na ordem, pulando 25/12 e 01/01 e gastando a reserva até 31/01. **Só simula por padrão** (`dryRun: true`); com `dryRun: false` grava (sempre a partir de hoje: `day` de outro dia só vale na simulação) e deixa no Hoje o aviso "Plano remarcado". `overflow: "reserva"` deixa sem dia o que não couber |
 
 Onde cada coisa aparece no painel (`/admin/painel`):
 
@@ -224,8 +224,7 @@ Claude Code ou no Claude Desktop do computador onde eles foram registrados.
 ## Registro de edições ("quem mexeu")
 
 O **Histórico de edições**, em **Ajustes** do painel
-(`/admin/painel/administracao#historico`; o endereço antigo
-`/admin/painel/atividade` leva até lá), mostra cada edição do portfólio com o
+(`/admin/painel/administracao#historico`), mostra cada edição do portfólio com o
 autor:
 
 - **Você** — gravações pelo painel do site. O salvamento automático grava a

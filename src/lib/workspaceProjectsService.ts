@@ -97,8 +97,11 @@ function cloudError(
   );
 }
 
+/** O projeto mudou (ou sumiu) desde a leitura: a escrita com `updated_at` velho não entrou. */
+export class WorkspaceProjectConflictError extends Error {}
+
 function conflictError() {
-  return new Error(
+  return new WorkspaceProjectConflictError(
     "Este projeto foi alterado ou removido em outra aba. Atualize os projetos antes de salvar novamente para preservar as alterações.",
   );
 }

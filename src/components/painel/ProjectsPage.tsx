@@ -27,6 +27,7 @@ import {
   createWorkspaceProject,
   deleteWorkspaceProject,
   updateWorkspaceProject,
+  WorkspaceProjectConflictError,
   type AdminWorkspaceProject,
 } from "../../lib/workspaceProjectsService";
 import {
@@ -1257,10 +1258,14 @@ interface LegacyProps {
 
 type MovedItem = { sourceId: string; source: "checklist" | "milestone"; taskId: string };
 
-/** O que já virou tarefa numa tentativa que falhou no meio, guardado na aba. */
+/**
+ * O que já virou tarefa numa tentativa que falhou no meio. Fica no
+ * localStorage (por projeto, apagado no sucesso), para valer também depois
+ * de fechar a aba ou o navegador.
+ */
 function readMoved(projectId: string): Map<string, MovedItem> {
   try {
-    const raw = JSON.parse(sessionStorage.getItem(`pn-legacy-moved:${projectId}`) ?? "[]") as MovedItem[];
+    const raw = JSON.parse(localStorage.getItem(`pn-legacy-moved:${projectId}`) ?? "[]") as MovedItem[];
     return new Map(
       (Array.isArray(raw) ? raw : [])
         .filter((item) => item && typeof item.sourceId === "string" && typeof item.taskId === "string")
@@ -1274,10 +1279,10 @@ function readMoved(projectId: string): Map<string, MovedItem> {
 function writeMoved(projectId: string, moved: Map<string, MovedItem>) {
   try {
     const key = `pn-legacy-moved:${projectId}`;
-    if (moved.size) sessionStorage.setItem(key, JSON.stringify([...moved.values()]));
-    else sessionStorage.removeItem(key);
+    if (moved.size) localStorage.setItem(key, JSON.stringify([...moved.values()]));
+    else localStorage.removeItem(key);
   } catch {
-    // Sem sessionStorage, vale o que está na memória desta tela.
+    // Sem localStorage, vale o que está na memória desta tela.
   }
 }
 
@@ -1286,8 +1291,9 @@ function writeMoved(projectId: string, moved: Map<string, MovedItem>) {
  * com "Mover para tarefas". Cria uma tarefa por item pendente (com a data
  * dele), liga ao projeto e, no mesmo patch, tira os itens do checklist e põe
  * os já feitos numa linha do Registro. Se algo falhar no meio, as tarefas já
- * criadas ficam guardadas na aba (sessionStorage) e a próxima tentativa não
- * as cria de novo, mesmo depois de sair do projeto ou recarregar.
+ * criadas ficam guardadas no navegador (localStorage) e a próxima tentativa
+ * não as cria de novo, mesmo depois de sair do projeto, recarregar ou fechar
+ * a aba.
  */
 function LegacyChecklist({ project, tasks, datesSupported, today, onReload }: LegacyProps) {
   const notify = useToast();
@@ -1321,9 +1327,17 @@ function LegacyChecklist({ project, tasks, datesSupported, today, onReload }: Le
       for (const item of pendingItems) {
         const key = `${item.source}:${item.sourceId}`;
         if (store.has(key)) continue;
+        // Já existe no projeto uma tarefa com esse título: liga essa em vez de criar outra.
+        const title = item.title.slice(0, 300);
+        const existing = tasks.find((task) => project.task_ids.includes(task.id) && task.title.trim() === title.trim());
+        if (existing) {
+          store.set(key, { sourceId: item.sourceId, source: item.source, taskId: existing.id });
+          writeMoved(project.id, store);
+          continue;
+        }
         const withDate = dated && item.due_date;
         const task = await createTask({
-          title: item.title.slice(0, 300),
+          title,
           status: "todo",
           position: position++,
           notes: item.due_date && !withDate ? `Prazo antigo: ${formatDayMonth(item.due_date, today)}` : null,
@@ -1341,11 +1355,15 @@ function LegacyChecklist({ project, tasks, datesSupported, today, onReload }: Le
           legacyMovedPatch(project, list, doneItems, { id: crypto.randomUUID(), created_at: new Date().toISOString() }),
           project.updated_at,
         );
-      } catch {
-        // Outra aba mexeu no projeto: lê de novo para a próxima tentativa usar a versão nova.
+      } catch (cause) {
+        // Lê de novo para a próxima tentativa usar a versão nova do projeto.
         await onReload().catch(() => undefined);
+        const why =
+          cause instanceof WorkspaceProjectConflictError
+            ? "porque o projeto mudou em outra aba"
+            : `(${errorMessage(cause, "a gravação falhou").replace(/\.$/, "")})`;
         throw new Error(
-          "As tarefas foram criadas, mas o checklist não foi atualizado porque o projeto mudou em outra aba. Tente de novo; as tarefas não serão duplicadas.",
+          `As tarefas foram criadas, mas o checklist não foi atualizado ${why}. Tente de novo; as tarefas não serão duplicadas.`,
         );
       }
       store.clear();

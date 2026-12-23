@@ -7,6 +7,7 @@ import {
   setHabitLog,
   todayKey,
 } from "../lib/adminToolsService";
+import { coalesce } from "../lib/coalesce";
 
 /**
  * Hábitos de hoje para os chips do Hoje: a lista e o que já teve check-in
@@ -39,12 +40,15 @@ export function useTodayHabits() {
   useEffect(() => {
     void load();
     const refresh = () => void load();
-    window.addEventListener(ADMIN_WORKSPACE_CHANGED_EVENT, refresh);
+    // Vários avisos seguidos (uma escrita em lote) viram uma leitura só.
+    const changed = coalesce(refresh);
+    window.addEventListener(ADMIN_WORKSPACE_CHANGED_EVENT, changed);
     const timer = window.setInterval(() => {
       if (todayKey() !== today) refresh();
     }, 60_000);
     return () => {
-      window.removeEventListener(ADMIN_WORKSPACE_CHANGED_EVENT, refresh);
+      changed.cancel();
+      window.removeEventListener(ADMIN_WORKSPACE_CHANGED_EVENT, changed);
       window.clearInterval(timer);
     };
   }, [load, today]);

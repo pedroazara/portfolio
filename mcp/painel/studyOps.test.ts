@@ -7,6 +7,7 @@ import {
   matchChecklistRefs,
   parseItemRef,
   planReschedule,
+  rescheduleDay,
   rescheduleNotice,
   resolveLogTarget,
   resolveStudyOwner,
@@ -105,6 +106,7 @@ describe("resolveLogTarget", () => {
     expect(() => resolveLogTarget(data(), { item: "sessão 31" }, today)).toThrow(/sessões de 1 a 30/);
     expect(() => resolveLogTarget(data(), { item: "leitura 12" }, today)).toThrow(/leituras de 1 a 11/);
     expect(() => resolveLogTarget(data(), { item: "s3", topic: 2 }, today)).toThrow(/é do tema 1/);
+    expect(() => resolveLogTarget(data(), { item: "s3", kind: "sessao", number: 4 }, today)).toThrow(/item ou kind\+number/);
   });
 
   it('"hoje" é a sessão de hoje em 26/12 e um erro em 25/12', () => {
@@ -193,6 +195,15 @@ describe("planReschedule", () => {
     expect(reserve.status).toBe("remarcado");
     expect(reserve.write.filter((item) => item.to === null)).toHaveLength(3);
     expect(reserve.message).toMatch(/deixam de aparecer como atrasados/);
+  });
+
+  it("gravar só parte de hoje; outro dia só na simulação", () => {
+    expect(rescheduleDay(undefined, "2026-12-26", false)).toBe("2026-12-26");
+    expect(rescheduleDay("2026-12-26", "2026-12-26", false)).toBe("2026-12-26");
+    expect(rescheduleDay("2027-01-05", "2026-12-26", true)).toBe("2027-01-05");
+    expect(rescheduleDay("2026-12-20", "2026-12-26", true)).toBe("2026-12-20");
+    expect(() => rescheduleDay("2027-01-05", "2026-12-26", false)).toThrow(/parte de hoje \(26\/12\)/);
+    expect(() => rescheduleDay("2026-12-20", "2026-12-26", false)).toThrow(/dryRun: true/);
   });
 
   it("o aviso fala de leituras e da reserva", () => {

@@ -261,6 +261,7 @@ export default function StudyPanel({ study }: { study: StudyPlanState }) {
       )}
 
       {logOpen && <LogSessionDialog topics={topics} today={today} onClose={() => setLogOpen(false)} onSave={saveFree} />}
+      {toggle.dialog}
     </div>
   );
 }

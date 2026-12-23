@@ -224,6 +224,7 @@ export function resolveLogTarget(data: StudyData, input: LogInput, today: string
     throw new Error('Diga o que foi estudado: item ("sessão 5", "leitura 3", "hoje") ou topic (estudo fora do calendário).');
   }
   if ((input.kind === undefined) !== (input.number === undefined)) throw new Error("kind e number vão juntos.");
+  if (input.item?.trim() && input.kind !== undefined) throw new Error("Use item ou kind+number, não os dois.");
   const day = input.day ?? today;
   if (day > today) throw new Error(`Não dá para registrar estudo num dia que ainda não chegou (${dm(day)}).`);
   const warnings: string[] = [];
@@ -448,6 +449,22 @@ export interface ReschedulePlan {
   write: RescheduleChange[];
   /** O Markdown do aviso "Plano remarcado" do Hoje. */
   notice: string | null;
+}
+
+/**
+ * O dia de referência da remarcação. Simular pode partir de qualquer dia;
+ * gravar, só de hoje: com um dia futuro, o que ainda não venceu seria
+ * empurrado como atrasado; com um passado, itens iriam para dias que já
+ * passaram e continuariam atrasados.
+ */
+export function rescheduleDay(day: string | undefined, today: string, dryRun: boolean): string {
+  const chosen = day ?? today;
+  if (!dryRun && chosen !== today) {
+    throw new Error(
+      `Para gravar, a remarcação parte de hoje (${dm(today)}); ${dm(chosen)} só vale para simular (dryRun: true). Tire o day ou use dryRun: true.`,
+    );
+  }
+  return chosen;
 }
 
 /**

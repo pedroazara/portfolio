@@ -154,6 +154,7 @@ export default function TranslationTab({
 
       {confirmOpen && (
         <ConfirmDialog
+          language={language}
           title={t("Traduzir e sobrescrever?", "Translate and overwrite?")}
           confirmLabel={t("Traduzir", "Translate")}
           onConfirm={() => {

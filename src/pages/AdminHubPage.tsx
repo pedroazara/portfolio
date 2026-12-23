@@ -19,6 +19,7 @@ import { useWorkspaceProjects } from "../hooks/useWorkspaceProjects";
 import { useStudyPlan } from "../hooks/useStudyPlan";
 import { useDailyTips } from "../hooks/useDailyTips";
 import { useTodayHabits } from "../hooks/useTodayHabits";
+import { forgetGoogleAgenda } from "../hooks/useGoogleAgenda";
 import { useToday } from "../components/painel/useToday";
 import { isDevPreview } from "../lib/devPreview";
 import { useLocalePath } from "../lib/routes";
@@ -163,7 +164,14 @@ function Hub({
   };
   // Sair também é deixar o painel: os rascunhos pendentes gravam antes,
   // enquanto a sessão ainda vale.
-  const onLogout = admin.onLogout && (() => leaveWorkspace(admin.onLogout!));
+  // A agenda guardada para não piscar ao trocar de tela não passa para a próxima sessão.
+  const onLogout =
+    admin.onLogout &&
+    (() =>
+      leaveWorkspace(async () => {
+        forgetGoogleAgenda();
+        await admin.onLogout!();
+      }));
 
   // Ctrl/⌘ K abre a captura em qualquer tela, menos com outro diálogo aberto.
   useEffect(() => {

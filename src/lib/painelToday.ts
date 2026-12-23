@@ -9,7 +9,7 @@
 import type { AdminTask } from "./adminToolsService";
 import { DAILY_UPDATE_KINDS, shiftDay, type DailyUpdate } from "./dailyUpdates";
 import { daysBetween, formatDayMonth, formatRange, formatShortDay, weekRange, type StudyProgress } from "./painelCalendar";
-import type { ScheduleEntry, StudyScheduleItem } from "./studyPlan";
+import type { ScheduleEntry, StudyScheduleItem, StudySession } from "./studyPlan";
 
 // ------------------------------------------------------------- menu Data
 
@@ -74,6 +74,18 @@ export function studyItemName(item: Pick<StudyScheduleItem, "kind" | "number">):
  */
 export function studiedOnFor(item: Pick<StudyScheduleItem, "day">, today: string): string {
   return item.day && item.day < today ? item.day : today;
+}
+
+/**
+ * Desmarcar pede confirmação quando o item tem mais de um registro ou um
+ * que o painel não grava assim (com nota, ou com outra duração): é o que o
+ * Claude registra pelo MCP, e apagar sem avisar perderia a nota.
+ */
+export function unmarkNeedsConfirm(
+  item: Pick<StudyScheduleItem, "minutes">,
+  sessions: Pick<StudySession, "notes" | "minutes">[],
+): boolean {
+  return sessions.length > 1 || sessions.some((session) => Boolean(session.notes?.trim()) || session.minutes !== item.minutes);
 }
 
 /** "Sessão 7 feita em ter 22" quando gravou outro dia; "Sessão 8 feita" hoje. */

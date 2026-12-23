@@ -119,6 +119,25 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
     await createNote({ title: note.title, content: note.content });
   };
 
+  /**
+   * O Desfazer de uma conversão: apaga primeiro o que a ideia virou e só
+   * então traz a ideia de volta. Se o primeiro passo falhar, nada muda; se
+   * o segundo falhar, o aviso diz que a ideia não voltou (e o texto dela).
+   */
+  const undoConversion = async (note: AdminNote, what: string, removeTarget: () => Promise<void>) => {
+    try {
+      await removeTarget();
+    } catch (cause) {
+      notify({ message: errorText(cause, "Não deu para desfazer. Tente de novo."), tone: "error" });
+      return;
+    }
+    try {
+      await restore(note);
+    } catch {
+      notify({ message: `${what} saiu, mas a ideia não voltou: “${splitIdea(note).title}”. Anote de novo.`, tone: "error" });
+    }
+  };
+
   /** Apaga a ideia depois que o destino gravou. */
   const finish = async (note: AdminNote, result: Converted) => {
     converted.current.set(note.id, result);
@@ -156,15 +175,11 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
           actions: [
             {
               label: "Desfazer",
-              onClick: async () => {
-                try {
-                  await restore(note);
+              onClick: () =>
+                undoConversion(note, "A tarefa", async () => {
                   await deleteTask(task.id);
                   store.drop(task.id);
-                } catch (cause) {
-                  notify({ message: errorText(cause, "Não deu para desfazer."), tone: "error" });
-                }
-              },
+                }),
             },
           ],
         });
@@ -190,14 +205,7 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
             { label: "Abrir", onClick: () => navigate(`${path("projetos")}?item=${encodeURIComponent(project.id)}`) },
             {
               label: "Desfazer",
-              onClick: async () => {
-                try {
-                  await restore(note);
-                  await deleteWorkspaceProject(project.id);
-                } catch (cause) {
-                  notify({ message: errorText(cause, "Não deu para desfazer."), tone: "error" });
-                }
-              },
+              onClick: () => undoConversion(note, "O projeto", () => deleteWorkspaceProject(project.id)),
             },
           ],
         });
@@ -224,15 +232,11 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
             { label: "Abrir", onClick: () => navigate(`${path("rascunhos")}?item=${encodeURIComponent(id)}`) },
             {
               label: "Desfazer",
-              onClick: async () => {
-                try {
-                  await restore(note);
+              onClick: () =>
+                undoConversion(note, "O rascunho", async () => {
                   await deleteDraft(id);
                   window.dispatchEvent(new CustomEvent("admin-workspace-entry-removed", { detail: { type: "draft", id } }));
-                } catch (cause) {
-                  notify({ message: errorText(cause, "Não deu para desfazer."), tone: "error" });
-                }
-              },
+                }),
             },
           ],
         });

@@ -271,6 +271,27 @@ describe("rescheduleFrom", () => {
     expect(scheduleOverview(applyReschedule(items, result.changes), sessions, "2026-12-26").reserveDaysFree).toBe(7);
   });
 
+  it("dentro da reserva, as leituras seguem em ordem (o dia livre da reserva não passa à frente)", () => {
+    // 25/01, já na reserva: L10 atrasada (20/01) e L11 pendente em 28/01, todo o resto feito.
+    const custom = items.map((item) =>
+      item.kind === "leitura" && item.number === 10
+        ? { ...item, day: "2027-01-20" }
+        : item.kind === "leitura" && item.number === 11
+          ? { ...item, day: "2027-01-28" }
+          : item,
+    );
+    const sessions = custom
+      .filter((item) => !(item.kind === "leitura" && item.number >= 10))
+      .map((item) => doneOn(item.kind, item.number, item.day ?? "2027-01-01", 1000 + item.id));
+    const result = rescheduleFrom(custom, sessions, "2027-01-25");
+    expect(result.late).toEqual({ sessions: 0, readings: 1 });
+    const days = moved(result, "leitura");
+    expect(days[10]).toBe("2027-01-25");
+    // L11 fica em 28/01 (não anda para trás).
+    expect(days[11]).toBeUndefined();
+    expect(result.changes.every((item) => item.to === null || item.from === null || item.to >= item.from)).toBe(true);
+  });
+
   it("num dia livre (25/12), o primeiro dia disponível é 26/12", () => {
     const result = rescheduleFrom(items, [], "2026-12-25");
     const days = moved(result, "sessao");

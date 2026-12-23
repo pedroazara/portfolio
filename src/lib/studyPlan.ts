@@ -765,6 +765,9 @@ export function rescheduleFrom(
     for (let day = start; day <= lastDay && slots.length < pendingReadings.length; day = shiftDayKey(day, 1)) {
       if (!free.has(day) && !taken.has(day)) slots.push(day);
     }
+    // Os dias da reserva podem vir antes de um dia já ocupado por uma leitura
+    // pendente: em ordem, nenhuma leitura anda para trás nem troca de lugar.
+    slots.sort();
     pendingReadings.forEach((item, index) => place(item, slots[index] ?? null));
   }
 

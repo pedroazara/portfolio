@@ -121,6 +121,33 @@ export function useStudyPlan(plan = SAPE_PLAN_ID) {
   };
 
   /**
+   * O Desfazer de um desmarcar: recria cada sessão apagada igual (tema,
+   * item, dia, minutos e nota). Se uma falhar no meio, relê do banco.
+   */
+  const restore = async (removed: StudySession[]): Promise<StudySession[]> => {
+    const created: StudySession[] = [];
+    try {
+      for (const session of removed) {
+        created.push(
+          await logStudySession({
+            topic_id: session.topic_id,
+            schedule_id: session.schedule_id,
+            studied_on: session.studied_on,
+            minutes: session.minutes,
+            notes: session.notes,
+          }),
+        );
+      }
+    } catch (err) {
+      void reload();
+      throw err;
+    }
+    settle();
+    setSessions((current) => [...created, ...current]);
+    return created;
+  };
+
+  /**
    * "Fiz hoje": grava a mesma sessão em outro dia. Cria a nova antes de
    * apagar a velha, para nunca ficar sem nenhuma.
    */
@@ -173,6 +200,7 @@ export function useStudyPlan(plan = SAPE_PLAN_ID) {
     logItem,
     logFree,
     undo,
+    restore,
     redate,
     patchTopic,
   };

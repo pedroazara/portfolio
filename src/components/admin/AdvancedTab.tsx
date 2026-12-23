@@ -207,6 +207,7 @@ export default function AdvancedTab({
 
       {dangerAction && (
         <ConfirmDialog
+          language={language}
           title={dangerAction === "reset" ? t("Restaurar o modelo padrão?", "Reset to template?") : t("Limpar todo o conteúdo?", "Clear all content?")}
           confirmLabel={dangerAction === "reset" ? t("Restaurar modelo", "Reset") : t("Limpar tudo", "Clear all")}
           danger

@@ -645,6 +645,8 @@ export default function TodayPage({
         />
       )}
 
+      {studyToggle.dialog}
+
       {openTask && (
         <TaskDialog
           task={allTasks.find((task) => task.id === openTask.id) ?? openTask}

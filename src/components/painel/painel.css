@@ -2375,6 +2375,13 @@ button.pn-check:hover .pn-check-mark {
   border-bottom: 1px solid var(--borda-suave);
 }
 
+.pn-confirm-list {
+  margin: 8px 0;
+  padding-left: 16px;
+  color: var(--tinta-suave);
+  overflow-wrap: anywhere;
+}
+
 .pn-settings-label {
   color: var(--tinta-suave);
   font-size: 13px;

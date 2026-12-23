@@ -158,12 +158,12 @@ export default function TasksBoard({
       const results = await Promise.allSettled(
         moves.map((item) => updateTask(item.id, { status: item.status, position: item.position })),
       );
-      for (const result of results) if (result.status === "fulfilled") keep(result.value);
       const failure = results.find((result) => result.status === "rejected");
-      if (failure?.status === "rejected") {
-        undo();
-        throw failure.reason;
-      }
+      // Numa falha parcial, a tela volta ao de antes e só então recebe o que o
+      // banco gravou: ela mostra o estado real, não um que a recarga desmente.
+      if (failure) undo();
+      for (const result of results) if (result.status === "fulfilled") keep(result.value);
+      if (failure?.status === "rejected") throw failure.reason;
     });
 
   /** Onde o foco fica quando o cartão sai da coluna (vai para Feitas): o vizinho. */

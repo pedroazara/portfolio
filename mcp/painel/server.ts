@@ -15,6 +15,7 @@ import {
   describeEntry,
   loadStudyData,
   planReschedule,
+  rescheduleDay,
   resolveLogTarget,
   resolveStudyOwner,
   resolveTopic,
@@ -59,7 +60,7 @@ Plano de estudo: o estágio na linha Sapê, com 9 temas, 30 sessões de 1h30 e l
 - get_study_plan diz o que é de hoje, o que está atrasado, quanto da reserva sobra e o progresso por tema. Chame antes de sugerir o que estudar.
 - log_study_session registra o que Pedro estudou: um item ("sessão 5", "leitura 3", "hoje") ou um tema (estudo fora do calendário, com minutes). Não registra dia futuro nem o mesmo item duas vezes.
 - update_study_topic muda a situação de um tema e marca, desmarca ou acrescenta itens do checklist (por id, como "s3", ou pelo texto). Tudo ou nada.
-- reschedule_study_sessions empurra o que está atrasado para frente, na ordem, gastando a reserva. Por padrão só simula (dryRun: true): mostre as mudanças a Pedro e grave com dryRun: false só depois que ele concordar.`;
+- reschedule_study_sessions empurra o que está atrasado para frente, na ordem, gastando a reserva. Por padrão só simula (dryRun: true): mostre as mudanças a Pedro e grave com dryRun: false só depois que ele concordar. A gravação parte sempre de hoje (day de outro dia só na simulação).`;
 
 const server = new McpServer({ name: "portfolio-painel", version: "0.1.0" }, { instructions: INSTRUCTIONS });
 trackClient(server, "portfolio-painel");
@@ -323,15 +324,17 @@ server.registerTool(
         .enum(["recusar", "reserva"])
         .optional()
         .describe('O que não cabe até 31/01: "recusar" (padrão, nada é gravado) ou "reserva" (fica sem dia e deixa de aparecer como atrasado).'),
-      day: DAY_SCHEMA.describe("Dia de referência AAAA-MM-DD (padrão: hoje em São Paulo)."),
+      day: DAY_SCHEMA.describe(
+        "Dia de referência AAAA-MM-DD (padrão: hoje em São Paulo). Outro dia só na simulação; com dryRun: false, tem de ser hoje.",
+      ),
       plan: z.string().optional().describe('Plano (padrão: "sape").'),
-      dryRun: z.boolean().optional().describe("Padrão: true (só mostra). false grava."),
+      dryRun: z.boolean().optional().describe("Padrão: true (só mostra). false grava, sempre a partir de hoje."),
     },
   },
   async ({ readings, overflow, day, plan = SAPE_PLAN_ID, dryRun = true }) => {
     const { supabase, owner, data } = await studyContext(plan);
     if (!data.schedule.length) return reply({ status: "vazio", message: EMPTY_PLAN, panel: STUDY_URL });
-    const today = day ? resolveDay(day) : todayKey();
+    const today = rescheduleDay(day ? resolveDay(day) : undefined, todayKey(), dryRun);
     const { write, notice, ...outcome } = planReschedule(data, today, { readings, overflow, dryRun });
     if (!write.length) return reply({ ...outcome, ...(notice ? { noticePreview: notice } : {}), panel: STUDY_URL });
 

@@ -99,6 +99,49 @@ test("the old checklist shows read-only, folded; pending items become dated task
   await expect(list).toHaveText([/Testar a leitura do sensor/, /Protótipo montado/]);
 });
 
+test("if the checklist save fails after the tasks exist, a retry in another tab does not duplicate them", async ({ page }) => {
+  await open(page);
+  // A gravação do projeto (o último passo) falha uma vez; as tarefas já foram criadas.
+  await page.evaluate((key) => {
+    const original = Storage.prototype.setItem;
+    let failed = false;
+    Storage.prototype.setItem = function (name, value) {
+      if (name === key && !failed) {
+        failed = true;
+        throw new Error("Sem espaço para salvar");
+      }
+      return original.call(this, name, value);
+    };
+  }, projectKey);
+  await page.getByRole("button", { name: "Checklist antigo (3)", exact: true }).click();
+  await page.getByRole("button", { name: "Mover para tarefas", exact: true }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "As tarefas foram criadas, mas o checklist não foi atualizado" });
+  await expect(alert).toBeVisible();
+  // Não foi conflito: a mensagem não culpa outra aba.
+  await expect(alert).not.toContainText("outra aba");
+  await expect(alert).toContainText("as tarefas não serão duplicadas");
+  expect(await tasks(page)).toHaveLength(2);
+  // O progresso fica no localStorage: vale numa aba nova (sem o sessionStorage desta).
+  expect(await page.evaluate((id) => localStorage.getItem(`pn-legacy-moved:${id}`), project.id)).toContain("taskId");
+
+  const other = await page.context().newPage();
+  await other.route("**/*", (route) =>
+    ["127.0.0.1", "localhost"].includes(new URL(route.request().url()).hostname)
+      ? route.continue()
+      : route.fulfill({ status: 204, body: "" }),
+  );
+  await other.emulateMedia({ reducedMotion: "reduce" });
+  await other.clock.setFixedTime(new Date("2026-10-08T15:00:00-03:00"));
+  await other.goto(`/admin/painel/projetos?dev&item=${project.id}`);
+  await other.getByRole("button", { name: "Checklist antigo (3)", exact: true }).click();
+  await other.getByRole("button", { name: "Mover para tarefas", exact: true }).click();
+  await expect(other.getByRole("status").filter({ hasText: "2 itens viraram tarefas" })).toBeVisible();
+  expect(await tasks(other)).toHaveLength(2);
+  await expect.poll(async () => (await records(other))[0].task_ids.length).toBe(2);
+  expect(await other.evaluate((id) => localStorage.getItem(`pn-legacy-moved:${id}`), project.id)).toBeNull();
+  await other.close();
+});
+
 test("a task opens in its own dialog inside the project, and the Data menu dates it there", async ({ page }) => {
   await page.addInitScript((key) => {
     const saved = JSON.parse(localStorage.getItem(key)!);

@@ -17,6 +17,7 @@ import {
   weekLateCount,
   planNotices,
   planStatusParts,
+  unmarkNeedsConfirm,
   planWeeks,
   sapeLine,
   studiedOnFor,
@@ -102,6 +103,18 @@ describe("estudo marcado como feito", () => {
     expect(lateLabel("2026-12-22", "2026-12-23", "estudo")).toBe("atrasada · era de ter 22");
     expect(lateLabel("2026-12-21", "2026-12-23", "tarefa")).toBe("era de seg 21");
     expect(lateLabel("2026-12-22", "2026-12-22", "estudo")).toBe("atrasada");
+  });
+});
+
+describe("desmarcar um estudo", () => {
+  const sessao = { minutes: 90 };
+  it("apaga direto o que o painel grava e pergunta antes do que veio de outro lugar", () => {
+    expect(unmarkNeedsConfirm(sessao, [{ notes: null, minutes: 90 }])).toBe(false);
+    expect(unmarkNeedsConfirm(sessao, [{ notes: "  ", minutes: 90 }])).toBe(false);
+    // Com nota, com outra duração ou com mais de um registro (o MCP grava assim).
+    expect(unmarkNeedsConfirm(sessao, [{ notes: "Revisei a fórmula de Fermi", minutes: 90 }])).toBe(true);
+    expect(unmarkNeedsConfirm(sessao, [{ notes: null, minutes: 45 }])).toBe(true);
+    expect(unmarkNeedsConfirm(sessao, [{ notes: null, minutes: 90 }, { notes: null, minutes: 90 }])).toBe(true);
   });
 });
 

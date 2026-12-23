@@ -318,6 +318,7 @@ export default function BackupsTab({
 
       {pendingRestore && (
         <ConfirmDialog
+          language={language}
           title={t("Restaurar este backup?", "Restore this backup?")}
           confirmLabel={t("Restaurar", "Restore")}
           danger
@@ -342,6 +343,7 @@ export default function BackupsTab({
 
       {pendingDelete && (
         <ConfirmDialog
+          language={language}
           title={t("Apagar este backup?", "Delete this backup?")}
           confirmLabel={t("Apagar", "Delete")}
           danger

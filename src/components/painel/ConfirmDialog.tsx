@@ -12,6 +12,8 @@ interface ConfirmDialogProps {
   /** Se rejeitar, o diálogo fica aberto e mostra o erro. */
   onConfirm: () => Promise<void> | void;
   onClose: () => void;
+  /** Ajustes segue o idioma do site; o resto do painel é só em português. */
+  language?: "pt" | "en";
 }
 
 /**
@@ -19,7 +21,16 @@ interface ConfirmDialogProps {
  * roda, o botão espera e o diálogo não fecha; se ela falhar, o erro fica
  * no próprio diálogo, em vez de sumir com ele.
  */
-export default function ConfirmDialog({ title, children, confirmLabel, danger = false, onConfirm, onClose }: ConfirmDialogProps) {
+export default function ConfirmDialog({
+  title,
+  children,
+  confirmLabel,
+  danger = false,
+  onConfirm,
+  onClose,
+  language = "pt",
+}: ConfirmDialogProps) {
+  const en = language === "en";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const busyRef = useRef(false);
@@ -33,7 +44,7 @@ export default function ConfirmDialog({ title, children, confirmLabel, danger = 
       await onConfirm();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu certo. Tente de novo.");
+      setError(err instanceof Error ? err.message : en ? "It did not work. Try again." : "Não deu certo. Tente de novo.");
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -56,7 +67,7 @@ export default function ConfirmDialog({ title, children, confirmLabel, danger = 
         )}
         <div className="pn-dialog-footer">
           <button type="button" className="pn-button" data-autofocus disabled={busy} onClick={onClose}>
-            Cancelar
+            {en ? "Cancel" : "Cancelar"}
           </button>
           <button
             type="button"
