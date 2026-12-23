@@ -1,11 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2, ArrowUpRight, Pencil, Search, Bookmark, Copy, Check, Loader2, Tags, Globe2 } from "lucide-react";
-import EditModal from "./EditModal";
-import ConfirmModal from "./ConfirmModal";
+import { Plus, Trash2, Pencil, Copy, Check, Loader2 } from "lucide-react";
+import WorkspaceDialog from "./admin/WorkspaceDialog";
 import { AdminLink, listLinks, createLink, updateLink, deleteLink } from "../lib/adminToolsService";
 
-const fieldClass = "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-white";
-const accents = ["bg-indigo-50 text-indigo-500 dark:bg-indigo-950/50 dark:text-indigo-400", "bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400", "bg-teal-50 text-teal-600 dark:bg-teal-950/40 dark:text-teal-400", "bg-violet-50 text-violet-500 dark:bg-violet-950/40 dark:text-violet-400"];
 
 function safeUrl(value: string): string | null {
   try {
@@ -26,7 +23,6 @@ export default function LinkVault({ requestedId }: { requestedId?: string | null
   const [formError, setFormError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [activeTag, setActiveTag] = useState<string | null>(null);
-  const [sort, setSort] = useState("recent");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [editing, setEditing] = useState<AdminLink | null>(null);
@@ -71,12 +67,11 @@ export default function LinkVault({ requestedId }: { requestedId?: string | null
     return () => clearTimeout(timer);
   }, [copiedId]);
 
-  const allTags = useMemo(() => [...new Set(links.flatMap((link) => link.tags))].sort((a, b) => a.localeCompare(b, "pt-BR")), [links]);
   const visible = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("pt-BR");
     return links.filter((link) => (!activeTag || link.tags.includes(activeTag)) && `${link.title} ${link.url} ${link.notes ?? ""} ${link.tags.join(" ")}`.toLocaleLowerCase("pt-BR").includes(term))
-      .sort((a, b) => sort === "title" ? a.title.localeCompare(b.title, "pt-BR") : b.created_at.localeCompare(a.created_at));
-  }, [links, query, activeTag, sort]);
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }, [links, query, activeTag]);
 
   const openNew = () => {
     setEditing(null); setUrl(""); setTitle(""); setNotes(""); setTagsInput(""); setFormError(null); setIsFormOpen(true);
@@ -120,54 +115,133 @@ export default function LinkVault({ requestedId }: { requestedId?: string | null
     catch { setError("Não foi possível copiar o endereço. Você pode copiá-lo ao editar o link."); }
   };
 
-  if (isLoading) return <div className="flex items-center justify-center gap-2 py-24 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Organizando sua biblioteca…</div>;
+  if (isLoading) return <p className="pn-quiet pn-loading"><Loader2 size={16} className="animate-spin" aria-hidden="true" /> Carregando…</p>;
 
+  const filtered = Boolean(query.trim() || activeTag);
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div><h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Boas referências merecem um lugar.</h2><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Sua coleção de descobertas, ferramentas e inspiração.</p></div>
-        <button type="button" onClick={openNew} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition hover:bg-indigo-500"><Plus className="h-4 w-4" />Salvar link</button>
+    <div className="pn-links">
+      <div className="pn-toolbar">
+        <button type="button" onClick={openNew} className="pn-button pn-button-primary">
+          <Plus size={16} aria-hidden="true" />
+          Salvar link
+        </button>
+        {links.length > 0 && (
+          <input
+            type="search"
+            className="pn-search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Buscar"
+            aria-label="Buscar links"
+          />
+        )}
       </div>
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="relative min-w-0 flex-1 basis-56"><Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Encontre uma referência…" aria-label="Buscar links" className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-3 text-sm text-slate-900 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-950/40 dark:text-white" /></label>
-          <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Ordenar links" className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium text-slate-500 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"><option value="recent">Mais recentes</option><option value="title">Título: A–Z</option></select>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setActiveTag(null)} aria-pressed={!activeTag} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${!activeTag ? "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300" : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>Todos <span className="ml-1.5 opacity-60">{links.length}</span></button>
-          {allTags.map((tag) => <button key={tag} type="button" onClick={() => setActiveTag(activeTag === tag ? null : tag)} aria-pressed={activeTag === tag} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${activeTag === tag ? "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300" : "text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800"}`}>{tag}</button>)}
-          {!allTags.length && <span className="ml-1 flex items-center gap-1.5 text-xs text-slate-400"><Tags className="h-3.5 w-3.5" />Use tags para criar suas coleções</span>}
-        </div>
-      </div>
-      {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">{error}</p>}
-      {visible.length === 0 ? <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 bg-white/60 px-6 py-16 text-center dark:border-slate-800 dark:bg-slate-900/40"><div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-violet-50 text-violet-500 dark:bg-violet-950/40"><Bookmark className="h-7 w-7" strokeWidth={1.5} /></div><h3 className="text-lg font-bold text-slate-800 dark:text-white">{links.length ? "Vamos tentar outra busca?" : "Seu próximo achado começa aqui."}</h3><p className="mt-2 max-w-sm text-sm leading-relaxed text-slate-400">{links.length ? "Nenhuma referência corresponde aos filtros selecionados." : "Guarde os links que fazem você pensar, aprender e criar. Tudo organizado por assunto."}</p><button type="button" onClick={links.length ? () => { setQuery(""); setActiveTag(null); } : openNew} className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-indigo-600 dark:text-indigo-400">{links.length ? "Limpar filtros" : "Salvar minha primeira referência"}<ArrowUpRight className="h-4 w-4" /></button></div> : <>
-        <div className="flex items-center justify-between text-[11px] text-slate-400"><span>{visible.length} {visible.length === 1 ? "referência" : "referências"}{activeTag ? ` em ${activeTag}` : " na sua biblioteca"}</span><span className="hidden sm:block">Uma coleção feita por você</span></div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {activeTag && (
+        <p className="pn-quiet pn-filter-line">
+          Tag: <strong>{activeTag}</strong> ·{" "}
+          <button type="button" className="pn-link" onClick={() => setActiveTag(null)}>
+            Todas
+          </button>
+        </p>
+      )}
+      {error && <p role="alert" className="pn-error">{error}</p>}
+      {links.length === 0 ? (
+        <p className="pn-quiet pn-empty">Nenhum link.</p>
+      ) : visible.length === 0 ? (
+        <p className="pn-quiet pn-empty">
+          Nada encontrado.{" "}
+          {filtered && (
+            <button type="button" className="pn-link" onClick={() => { setQuery(""); setActiveTag(null); }}>
+              Limpar filtros
+            </button>
+          )}
+        </p>
+      ) : (
+        <ul className="pn-link-list">
           {visible.map((link) => {
-            const hostname = domainOf(link.url);
-            const accent = accents[hostname.length % accents.length];
-            return <article key={link.id} className="group flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-800">
-              <div className="mb-5 flex items-center justify-between gap-3"><div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-bold ${accent}`}>{hostname ? hostname.charAt(0).toUpperCase() : <Globe2 className="h-5 w-5" />}</div><div className="flex gap-0.5"><button type="button" onClick={() => copyLink(link)} aria-label={copiedId === link.id ? "Link copiado" : `Copiar link: ${link.title}`} title="Copiar endereço" className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-50 hover:text-indigo-500 dark:hover:bg-slate-800">{copiedId === link.id ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button><button type="button" onClick={() => openEdit(link)} aria-label={`Editar link: ${link.title}`} className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-50 hover:text-indigo-500 dark:hover:bg-slate-800"><Pencil className="h-3.5 w-3.5" /></button><button type="button" onClick={() => setPendingDelete(link)} aria-label={`Excluir link: ${link.title}`} className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-950/30"><Trash2 className="h-3.5 w-3.5" /></button></div></div>
-              <a href={safeUrl(link.url) ?? undefined} target="_blank" rel="noopener noreferrer" className="flex items-start justify-between gap-3 text-sm font-bold text-slate-800 transition hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400"><span className="line-clamp-2">{link.title}</span><ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-slate-300 transition group-hover:text-indigo-500" /></a>
-              <p className="mt-1.5 truncate text-[11px] text-slate-400">{hostname}</p>
-              {link.notes && <p className="mt-4 line-clamp-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{link.notes}</p>}
-              <div className="mt-auto flex flex-wrap gap-1.5 pt-5">{link.tags.map((tag) => <button type="button" onClick={() => setActiveTag(tag)} key={tag} className="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-medium text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-indigo-950">{tag}</button>)}{!link.tags.length && <span className="py-1 text-[10px] text-slate-400">Adicionado em {new Date(link.created_at).toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}</span>}</div>
-            </article>;
+            const href = safeUrl(link.url) ?? undefined;
+            return (
+              <li key={link.id} className="pn-link-row">
+                <div className="pn-link-main">
+                  <a className="pn-link-title" href={href} target="_blank" rel="noopener noreferrer" title={link.notes || undefined}>
+                    {link.title}
+                  </a>
+                  <span className="pn-link-domain pn-mono">{domainOf(link.url)}</span>
+                  {link.tags.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      className="pn-tag"
+                      aria-pressed={activeTag === tag}
+                      onClick={() => setActiveTag(activeTag === tag ? null : tag)}
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
+                <div className="pn-link-actions">
+                  <button
+                    type="button"
+                    className="pn-icon-button"
+                    onClick={() => void copyLink(link)}
+                    aria-label={copiedId === link.id ? "Link copiado" : `Copiar link: ${link.title}`}
+                    title="Copiar endereço"
+                  >
+                    {copiedId === link.id ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                  </button>
+                  <button type="button" className="pn-icon-button" onClick={() => openEdit(link)} aria-label={`Editar link: ${link.title}`} title="Editar">
+                    <Pencil size={16} aria-hidden="true" />
+                  </button>
+                  <button type="button" className="pn-icon-button" onClick={() => setPendingDelete(link)} aria-label={`Excluir link: ${link.title}`} title="Excluir">
+                    <Trash2 size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </li>
+            );
           })}
-        </div>
-      </>}
-      <EditModal isOpen={isFormOpen} onClose={() => { if (!isSaving) setIsFormOpen(false); }} title={editing ? "Editar referência" : "Uma nova descoberta"}>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <p className="text-sm text-slate-500">Salve o endereço e o que torna essa referência especial.</p>
-          {formError && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{formError}</p>}
-          <div><label htmlFor="vault-url" className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Endereço do link</label><input id="vault-url" autoFocus required value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://uma-boa-referencia.com" className={fieldClass} /></div>
-          <div><label htmlFor="vault-title" className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Título</label><input id="vault-title" required value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Como você quer encontrar este link?" className={fieldClass} /></div>
-          <div><label htmlFor="vault-notes" className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Por que guardar? <span className="font-normal text-slate-400">Opcional</span></label><textarea id="vault-notes" value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} placeholder="Uma ideia, um trecho ou o contexto da descoberta…" className={`${fieldClass} resize-y`} /></div>
-          <div><label htmlFor="vault-tags" className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Tags</label><input id="vault-tags" value={tagsInput} onChange={(event) => setTagsInput(event.target.value)} placeholder="design, pesquisa, ler depois" className={fieldClass} /><p className="mt-1.5 text-[11px] text-slate-400">Separe por vírgulas para organizar em coleções.</p></div>
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800"><button type="button" disabled={isSaving} onClick={() => setIsFormOpen(false)} className="rounded-xl px-4 py-2.5 text-sm font-medium text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800">Cancelar</button><button type="submit" disabled={isSaving} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-60">{isSaving && <Loader2 className="h-4 w-4 animate-spin" />}{isSaving ? "Salvando…" : "Salvar referência"}</button></div>
-        </form>
-      </EditModal>
-      <ConfirmModal isOpen={Boolean(pendingDelete)} onClose={() => setPendingDelete(null)} onConfirm={confirmDelete} title="Excluir referência" message={`"${pendingDelete?.title}" será removido da sua biblioteca.`} confirmText="Excluir" />
+        </ul>
+      )}
+      {isFormOpen && (
+        <WorkspaceDialog title={editing ? "Editar link" : "Novo link"} onClose={() => { if (!isSaving) setIsFormOpen(false); }}>
+          <form onSubmit={handleSubmit} className="pn-form">
+            <label className="pn-field">
+              <span>Endereço do link</span>
+              <input data-autofocus required value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" inputMode="url" />
+            </label>
+            <label className="pn-field">
+              <span>Título</span>
+              <input required value={title} onChange={(event) => setTitle(event.target.value)} />
+            </label>
+            <label className="pn-field">
+              <span>Notas</span>
+              <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
+            </label>
+            <label className="pn-field">
+              <span>Tags</span>
+              <input value={tagsInput} onChange={(event) => setTagsInput(event.target.value)} placeholder="Separadas por vírgula" />
+            </label>
+            {formError && <p role="alert" className="pn-error">{formError}</p>}
+            <div className="pn-dialog-footer">
+              <button type="button" className="pn-button" disabled={isSaving} onClick={() => setIsFormOpen(false)}>Cancelar</button>
+              <button type="submit" className="pn-button pn-button-primary" disabled={isSaving}>
+                {isSaving && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+                {isSaving ? "Salvando…" : "Salvar"}
+              </button>
+            </div>
+          </form>
+        </WorkspaceDialog>
+      )}
+      {pendingDelete && (
+        <WorkspaceDialog title="Excluir link?" onClose={() => setPendingDelete(null)}>
+          <div className="pn-dialog-body">
+            <p>“{pendingDelete.title}” sai da lista e dos projetos que o usam.</p>
+            <div className="pn-dialog-footer">
+              <button type="button" className="pn-button" data-autofocus onClick={() => setPendingDelete(null)}>Cancelar</button>
+              <button type="button" className="pn-button pn-button-danger" onClick={() => void confirmDelete()}>Excluir</button>
+            </div>
+          </div>
+        </WorkspaceDialog>
+      )}
     </div>
   );
 }

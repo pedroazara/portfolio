@@ -197,7 +197,7 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
         notify({
           message: "Rascunho criado",
           actions: [
-            { label: "Abrir", onClick: () => navigate(`${path("rascunhos")}?item=${encodeURIComponent(id)}&editar=1`) },
+            { label: "Abrir", onClick: () => navigate(`${path("rascunhos")}?item=${encodeURIComponent(id)}`) },
             {
               label: "Desfazer",
               onClick: async () => {

@@ -127,7 +127,7 @@ test("Virar projeto and Escrever sobre isso stay on the screen and offer Abrir",
   await expect(draft).toBeVisible();
   await expect.poll(async () => (await stored(page)).drafts.map((item) => item.title)).toEqual(["Texto sobre ARPES"]);
   await draft.getByRole("button", { name: "Abrir", exact: true }).click();
-  await expect(page).toHaveURL(/\/admin\/painel\/rascunhos\?item=.+&editar=1/);
+  await expect(page).toHaveURL(/\/admin\/painel\/rascunhos\?item=[^&]+$/);
   await expect(page.getByRole("button", { name: "Escrever", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("textbox", { name: "Título do rascunho", exact: true })).toHaveValue("Texto sobre ARPES");
 });

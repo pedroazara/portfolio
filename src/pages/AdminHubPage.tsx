@@ -277,10 +277,7 @@ function Hub({
           {/* Fica montado depois da primeira visita: é ele que grava o texto pendente ao sair. */}
           {(visitedEditors.has("rascunhos") || tab === "rascunhos") && (
             <div hidden={tab !== "rascunhos"}>
-              <DraftsPanel
-                requestedId={tab === "rascunhos" ? requestedId : null}
-                requestedEdit={tab === "rascunhos" && params.get("editar") === "1"}
-              />
+              <DraftsPanel requestedId={tab === "rascunhos" ? requestedId : null} />
             </div>
           )}
         </div>

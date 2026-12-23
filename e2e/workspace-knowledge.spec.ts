@@ -44,9 +44,13 @@ test("drafts preserve title, text and comma separated tags across immediate navi
   await page.reload();
   await page.clock.resume();
   await page.getByRole("link", { name: /^Rascunhos/ }).click();
+  // Abre no modo escrever; a prévia fica a um toque.
+  await expect(page.getByRole("button", { name: "Escrever", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("textbox", { name: "Título do rascunho", exact: true })).toHaveValue("A primeira descoberta");
+  await page.getByRole("button", { name: "Prévia", exact: true }).click();
   await expect(page.getByRole("heading", { name: "A primeira descoberta", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Uma hipótese", exact: true })).toBeVisible();
-  await page.getByRole("textbox", { name: "Buscar rascunhos", exact: true }).fill("óptica");
+  await page.getByRole("searchbox", { name: "Buscar rascunhos", exact: true }).fill("óptica");
   await expect(page.getByRole("button", { name: /A primeira descoberta/ })).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exportar .md", exact: true }).click();
@@ -62,13 +66,13 @@ test("requested item selects the correct draft without resetting typed tags", as
     }));
   }, workspaceKey);
   await page.goto("/admin/painel/rascunhos?dev&item=draft-new");
-  await expect(page.getByRole("heading", { name: "Rascunho recente", exact: true })).toBeVisible();
+  const title = page.getByRole("textbox", { name: "Título do rascunho", exact: true });
+  await expect(title).toHaveValue("Rascunho recente");
   await page.evaluate(() => {
     history.pushState(null, "", "/admin/painel/rascunhos?dev&item=draft-old");
     dispatchEvent(new PopStateEvent("popstate"));
   });
-  await expect(page.getByRole("heading", { name: "Rascunho antigo", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Escrever", exact: true }).click();
+  await expect(title).toHaveValue("Rascunho antigo");
   await page.getByRole("textbox", { name: "Tags separadas por vírgulas", exact: true }).press("End");
   await page.getByRole("textbox", { name: "Tags separadas por vírgulas", exact: true }).pressSequentially(", nova");
   await expect(page.getByRole("textbox", { name: "Tags separadas por vírgulas", exact: true })).toHaveValue("original, nova");
@@ -114,19 +118,44 @@ test("links normalize addresses, search tags and copy the saved address", async 
   await page.getByRole("textbox", { name: "Endereço do link", exact: true }).fill("example.com/pesquisa");
   await page.getByRole("textbox", { name: "Título", exact: true }).fill("Referência de estudo");
   await page.getByRole("textbox", { name: "Tags", exact: true }).fill("óptica, leitura, óptica");
-  await page.getByRole("button", { name: "Salvar referência", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Novo link", exact: true });
+  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Referência de estudo", exact: true })).toHaveAttribute("href", "https://example.com/pesquisa");
   await expect.poll(() => records(page, "links")).toMatchObject([{ title: "Referência de estudo", tags: ["óptica", "leitura"] }]);
-  await page.getByRole("textbox", { name: "Buscar links", exact: true }).fill("óptica");
+  await page.getByRole("searchbox", { name: "Buscar links", exact: true }).fill("óptica");
   await expect(page.getByRole("link", { name: "Referência de estudo", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Copiar link: Referência de estudo", exact: true }).click();
   await expect(page.getByRole("button", { name: "Link copiado", exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("https://example.com/pesquisa");
-  await page.getByRole("textbox", { name: "Buscar links", exact: true }).fill("não existe");
-  await expect(page.getByText("Vamos tentar outra busca?", { exact: true })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Buscar links", exact: true }).fill("não existe");
+  await expect(page.getByText(/^Nada encontrado\./)).toBeVisible();
   await page.getByRole("button", { name: "Limpar filtros", exact: true }).click();
   await page.reload();
   await expect(page.getByRole("link", { name: "Referência de estudo", exact: true })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 740 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("a link is edited and deleted from its one-line row", async ({ page }) => {
+  await page.addInitScript(key => {
+    localStorage.setItem(key, JSON.stringify({
+      tasks: [], habits: [], habitLogs: [], notes: [], drafts: [],
+      links: [{ id: "l1", url: "https://arxiv.org/abs/1234", title: "Artigo de ARPES", notes: "Ler a seção 3", tags: ["sapê"], created_at: "2026-10-06T12:00:00Z" }],
+    }));
+  }, workspaceKey);
+  await page.goto("/admin/painel/links?dev");
+  await expect(page.getByText("arxiv.org", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "sapê", exact: true }).click();
+  await expect(page.getByText(/^Tag: sapê/)).toBeVisible();
+  await page.getByRole("button", { name: "Editar link: Artigo de ARPES", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Editar link", exact: true });
+  await expect(dialog.getByRole("textbox", { name: "Notas", exact: true })).toHaveValue("Ler a seção 3");
+  await dialog.getByRole("textbox", { name: "Título", exact: true }).fill("ARPES: revisão");
+  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.getByRole("link", { name: "ARPES: revisão", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Excluir link: ARPES: revisão", exact: true }).click();
+  await page.getByRole("dialog", { name: "Excluir link?", exact: true }).getByRole("button", { name: "Excluir", exact: true }).click();
+  await expect(page.getByText("Nenhum link.", { exact: true })).toBeVisible();
+  await expect.poll(() => records(page, "links")).toEqual([]);
 });
