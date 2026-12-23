@@ -216,7 +216,10 @@ for (const width of [320, 390]) {
       expect(box!.x + box!.width).toBeLessThanOrEqual(width);
       await dialog.getByRole("textbox", { name: "Anotar uma ideia", exact: true }).fill("Ideia no celular");
       await page.keyboard.press("Enter");
-      await expect(dialog.getByRole("listitem")).toHaveText(["Ideia no celular"]);
+      // A linha guardada traz o próprio Desfazer, como no computador.
+      const saved = dialog.getByRole("region", { name: "Guardadas agora", exact: true });
+      await expect(saved.getByRole("listitem")).toHaveText([/^Ideia no celular/]);
+      await expect(saved.getByRole("button", { name: "Desfazer: Ideia no celular", exact: true })).toBeVisible();
       await dialog.getByRole("button", { name: "Fechar", exact: true }).click();
       await expect(dialog).toHaveCount(0);
 

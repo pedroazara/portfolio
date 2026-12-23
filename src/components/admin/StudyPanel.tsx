@@ -429,7 +429,6 @@ function LogSessionDialog({
               aria-label="Minutos"
               min={1}
               max={720}
-              step={5}
               value={Number.isFinite(minutes) ? minutes : ""}
               disabled={saving}
               onChange={(event) => setMinutes(event.target.valueAsNumber)}

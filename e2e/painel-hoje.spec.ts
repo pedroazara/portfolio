@@ -83,7 +83,8 @@ test("the study queue shows the next session and reading, not one line per late 
   await openTodayWithPlan(page);
   const list = dayList(page);
   await expect(list.getByRole("button", { name: "Concluir Sessão 1 · Energia e momento do fotoelétron", exact: true })).toBeVisible();
-  await expect(list.getByText("atrasada · era de qua 23", { exact: true })).toBeVisible();
+  // Uma linha só: o atraso da primeira e, ao lado, o link para as outras.
+  await expect(list.getByText(/^atrasada · era de qua 23 · \+1 atrasada$/)).toBeVisible();
   await expect(list.getByRole("link", { name: "+1 atrasada", exact: true })).toHaveAttribute("href", /\/admin\/painel\/estudos$/);
   await expect(list.getByRole("button", { name: /^Concluir Leitura 1 · / })).toBeVisible();
   await expect(list.getByRole("button", { name: /^Concluir Sessão 2 · / })).toHaveCount(0);

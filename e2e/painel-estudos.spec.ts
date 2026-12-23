@@ -100,11 +100,14 @@ test("themes are folded with their checklist, and study outside the plan is a li
   await expect(themes).toHaveAttribute("aria-expanded", "false");
   await themes.click();
   const first = page.getByRole("button", { name: /^1\. Panorama de ARPES/ });
+  // A prévia já traz os dois primeiros itens do tema 1 feitos.
+  await expect(first).toContainText("2/4");
   await first.click();
-  const item = page.getByRole("checkbox", { name: "Damascelli, Physica Scripta T109 (2004)", exact: true });
+  const item = page.getByRole("checkbox", { name: "Balanço de energia e conservação do momento paralelo", exact: true });
+  await expect(item).not.toBeChecked();
   await item.check();
   await expect(item).toBeChecked();
-  await expect(first).toContainText("1/4");
+  await expect(first).toContainText("3/4");
 
   await page.getByRole("button", { name: "Registrar estudo fora do plano", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Estudo fora do plano", exact: true });

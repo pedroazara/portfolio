@@ -195,6 +195,8 @@ function Hub({
       return;
     }
     if (new URLSearchParams(window.location.search).has("item")) return;
+    // A tela nova pode chegar depois de um Ctrl+K: não tira o foco do diálogo aberto.
+    if (document.querySelector('[aria-modal="true"]')) return;
     const title = document.querySelector<HTMLElement>(".pn-content h1");
     if (!title) return;
     title.tabIndex = -1;

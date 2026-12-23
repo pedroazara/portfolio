@@ -172,7 +172,7 @@ test("a task opens in its own dialog inside the project, and the Data menu dates
   await region.getByRole("button", { name: "Calibrar o termopar", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/painel\/projetos/);
   const dialog = page.getByRole("dialog", { name: "Tarefa", exact: true });
-  await dialog.getByLabel("Projeto", { exact: true }).selectOption("outro");
+  await dialog.getByRole("combobox", { name: "Projeto", exact: true }).selectOption("outro");
   await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(async () => (await records(page)).map((item: { id: string; task_ids: string[] }) => [item.id, item.task_ids])).toEqual([
@@ -214,7 +214,7 @@ test("Registro adds, edits and resolves entries and survives a reload", async ({
 
   await log.getByRole("button", { name: "Editar registro: Troquei o resistor de pull-up.", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Editar registro", exact: true });
-  await dialog.getByLabel("O que aconteceu?", { exact: true }).fill("Troquei o resistor de pull-up por um de 4,7 kΩ.");
+  await dialog.getByRole("textbox", { name: "O que aconteceu?", exact: true }).fill("Troquei o resistor de pull-up por um de 4,7 kΩ.");
   await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
@@ -285,7 +285,7 @@ test("an entry deleted in another session is not silently recreated by an edit",
   await open(page);
   await registro(page).getByRole("button", { name: "Editar registro: O sensor satura acima de 40 °C.", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Editar registro", exact: true });
-  await dialog.getByLabel("O que aconteceu?", { exact: true }).fill("Texto novo");
+  await dialog.getByRole("textbox", { name: "O que aconteceu?", exact: true }).fill("Texto novo");
   await page.evaluate((key) => {
     const saved = JSON.parse(localStorage.getItem(key)!);
     saved[0].updated_at = new Date(Date.now() + 1000).toISOString();
@@ -295,7 +295,7 @@ test("an entry deleted in another session is not silently recreated by an edit",
   await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("alterado");
   await dialog.getByRole("button", { name: "Recarregar dados", exact: true }).click();
-  await expect(dialog.getByLabel("O que aconteceu?", { exact: true })).toHaveValue("Texto novo");
+  await expect(dialog.getByRole("textbox", { name: "O que aconteceu?", exact: true })).toHaveValue("Texto novo");
   await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("excluído em outra sessão");
   expect((await records(page))[0].updates).toEqual([]);

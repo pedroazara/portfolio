@@ -149,7 +149,7 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
     } catch (cause) {
       setFlag(setHidden, note.id, false);
       const what = result.kind === "task" ? "A tarefa" : result.kind === "project" ? "O projeto" : "O rascunho";
-      throw new Error(`${what} foi criado${result.kind === "task" ? "a" : ""}; a ideia continua aqui. Tente de novo. ${errorText(cause, "")}`.trim());
+      throw new Error(`${what} foi ${result.kind === "task" ? "criada" : "criado"}; a ideia continua aqui. Tente de novo. ${errorText(cause, "")}`.trim());
     }
   };
 

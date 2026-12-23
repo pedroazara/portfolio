@@ -116,7 +116,7 @@ test("a new project gets a dated task, and the list shows name, next task and de
   await editor.getByLabel("Nome do projeto", { exact: true }).fill("Sensor de café");
   await editor.getByLabel("Objetivo", { exact: true }).fill("Medir o café colhido em tempo real.");
   await editor.getByLabel("Prazo", { exact: true }).fill("2026-10-20");
-  await editor.getByLabel("Situação", { exact: true }).selectOption("active");
+  await editor.getByRole("combobox", { name: "Situação", exact: true }).selectOption("active");
   await editor.getByRole("button", { name: "Criar projeto", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Sensor de café", exact: true })).toBeVisible();
   await expect(page.getByText("Medir o café colhido em tempo real.", { exact: true })).toBeVisible();
@@ -225,7 +225,7 @@ test("the next task skips removed and completed tasks, and a task opens right in
   await tasksRegion(page).getByRole("button", { name: "Medir a resposta do sensor", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Tarefa", exact: true });
   await expect(dialog.getByLabel("Título", { exact: true })).toHaveValue("Medir a resposta do sensor");
-  await expect(dialog.getByLabel("Projeto", { exact: true })).toHaveValue(projectId);
+  await expect(dialog.getByRole("combobox", { name: "Projeto", exact: true })).toHaveValue(projectId);
   await expect(page).toHaveURL(/\/admin\/painel\/projetos/);
   await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
   // Fechar deixa você no projeto.

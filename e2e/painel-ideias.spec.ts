@@ -237,8 +237,8 @@ test("a task card links to a project and the dialog shows it", async ({ page }) 
 
   await page.getByRole("button", { name: "Slides da banca", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Tarefa", exact: true });
-  await expect(dialog.getByLabel("Projeto", { exact: true })).toHaveValue("tcc");
-  await dialog.getByLabel("Projeto", { exact: true }).selectOption("");
+  await expect(dialog.getByRole("combobox", { name: "Projeto", exact: true })).toHaveValue("tcc");
+  await dialog.getByRole("combobox", { name: "Projeto", exact: true }).selectOption("");
   await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect.poll(async () => (await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!)[0].task_ids, PROJECTS))).toEqual([]);
 });
