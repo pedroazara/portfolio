@@ -10,6 +10,8 @@ import {
   mergeTasks,
   nextTodoPosition,
   openWeekKey,
+  openWeekKeys,
+  weekLateCount,
   planNotices,
   planStatusParts,
   planWeeks,
@@ -114,6 +116,19 @@ describe("situação do plano", () => {
     expect(openWeekKey(weeks, "2027-03-01")).toBe("2026-12-21");
     expect(openWeekKey([], "2026-12-23")).toBeNull();
   });
+
+  it("abre também as semanas com atrasadas", () => {
+    const weeks = planWeeks(scheduleOverview(schedule, [], "2027-01-05").entries);
+    expect(weekLateCount(weeks[0])).toBe(5);
+    expect(weekLateCount(weeks[1])).toBeGreaterThan(0);
+    const keys = openWeekKeys(weeks, "2027-01-05");
+    expect(keys.has("2027-01-04")).toBe(true);
+    expect(keys.has("2026-12-21")).toBe(true);
+    expect(keys.has("2026-12-28")).toBe(true);
+    expect(keys.has("2027-01-11")).toBe(false);
+    const early = planWeeks(scheduleOverview(schedule, [], "2026-12-21").entries);
+    expect([...openWeekKeys(early, "2026-12-21")]).toEqual(["2026-12-21"]);
+  });
 });
 
 describe("dica do dia", () => {
@@ -150,6 +165,13 @@ describe("tarefas gravadas agora", () => {
     const newer = task("a", { title: "Outra sessão", updated_at: "2026-12-23T13:00:00.000Z" });
     expect(mergeTasks([newer], new Map([["a", done]]), new Set())).toEqual([newer]);
     expect(mergeTasks([], new Map([["c", created]]), new Set(["c"]))).toEqual([]);
+  });
+
+  it("com a lista das criadas aqui, uma apagada em outro lugar não volta", () => {
+    const done = task("a", { status: "done", updated_at: "2026-12-23T12:00:00.000Z" });
+    const created = task("c", { due_date: "2026-12-25" });
+    const overrides = new Map([["a", done], ["c", created]]);
+    expect(mergeTasks([], overrides, new Set(), new Set(["c"]))).toEqual([created]);
   });
 
   it("põe a tarefa nova no fim de A fazer", () => {

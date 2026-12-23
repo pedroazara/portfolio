@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { AdminTask } from "../../lib/adminToolsService";
 import { mergeTasks } from "../../lib/painelToday";
 import type { TaskMove } from "../../lib/painelTasks";
@@ -10,10 +10,18 @@ import type { TaskMove } from "../../lib/painelTasks";
 export function useTaskOverrides(base: AdminTask[]) {
   const [overrides, setOverrides] = useState<Map<string, AdminTask>>(() => new Map());
   const [removed, setRemoved] = useState<Set<string>>(() => new Set());
-  const tasks = useMemo(() => mergeTasks(base, overrides, removed), [base, overrides, removed]);
+  // As criadas nesta tela entram mesmo sem par no banco; as outras, não
+  // (uma tarefa apagada em outro lugar some, em vez de virar fantasma).
+  const [created, setCreated] = useState<Set<string>>(() => new Set());
+  const baseIds = useRef(new Set<string>());
+  baseIds.current = new Set(base.map((task) => task.id));
+  const tasks = useMemo(() => mergeTasks(base, overrides, removed, created), [base, overrides, removed, created]);
 
   /** Guarda a versão que o banco devolveu. */
   const keep = useCallback((task: AdminTask) => {
+    if (!baseIds.current.has(task.id)) {
+      setCreated((current) => (current.has(task.id) ? current : new Set(current).add(task.id)));
+    }
     setOverrides((current) => new Map(current).set(task.id, task));
     setRemoved((current) => {
       if (!current.has(task.id)) return current;

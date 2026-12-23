@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import WorkspaceDialog from "../admin/WorkspaceDialog";
@@ -12,11 +12,14 @@ import { IdeaField } from "./IdeaCapture";
 import { useToast } from "./Toast";
 import { useStudyToggle } from "./useStudyToggle";
 import { useToday } from "./useToday";
+import { useFocusRescue } from "./useFocusRescue";
+import { useTaskOverrides } from "./useTaskOverrides";
 import { useGoogleAgenda } from "../../hooks/useGoogleAgenda";
-import { useStudyPlan } from "../../hooks/useStudyPlan";
-import { useDailyTips } from "../../hooks/useDailyTips";
-import { useTodayHabits } from "../../hooks/useTodayHabits";
+import type { StudyPlanState } from "../../hooks/useStudyPlan";
+import type { DailyTipsState } from "../../hooks/useDailyTips";
+import type { TodayHabitsState } from "../../hooks/useTodayHabits";
 import { useTaskDueDateSupport } from "../../hooks/useTaskDueDateSupport";
+import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import {
   createTask,
   deleteTask,
@@ -30,7 +33,9 @@ import {
   formatDayTitle,
   formatMonth,
   formatRange,
+  formatShortDay,
   monthRange,
+  shiftRangeFrom,
   studyProgress,
   undatedTasks,
   weekRange,
@@ -39,7 +44,6 @@ import {
 import {
   dayPhrase,
   lateLabel,
-  mergeTasks,
   nextTodoPosition,
   planNotices,
   sapeLine,
@@ -52,9 +56,16 @@ import type { AdminHubTab } from "../../lib/adminHubTabs";
 interface TodayPageProps {
   tasks: AdminTask[];
   tasksLoading: boolean;
+  /** Erro ao carregar as tarefas: o Hoje não pode dizer "Nada para hoje." nesse caso. */
+  tasksError: string;
+  onRetryTasks: () => void;
   projects: AdminWorkspaceProject[];
   path: (tab: AdminHubTab) => string;
   onOpenHabits: () => void;
+  /** Ficam no casco, para o Hoje não recomeçar do zero a cada troca de tela. */
+  study: StudyPlanState;
+  tips: DailyTipsState;
+  habits: TodayHabitsState;
 }
 
 const parts = (day: string) => day.split("-").map(Number) as [number, number, number];
@@ -65,19 +76,33 @@ const parts = (day: string) => day.split("-").map(Number) as [number, number, nu
  * setas do título, o "Hoje" e um clique na grade o trocam, e a grade
  * acompanha.
  */
-export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenHabits }: TodayPageProps) {
+export default function TodayPage({
+  tasks,
+  tasksLoading,
+  tasksError,
+  onRetryTasks,
+  projects,
+  path,
+  onOpenHabits,
+  study,
+  tips,
+  habits,
+}: TodayPageProps) {
   const notify = useToast();
   const today = useToday();
+  const reduced = usePrefersReducedMotion();
   const [selected, setSelected] = useState(today);
   const [view, setView] = useState<CalendarView>("semana");
   const [eventOpen, setEventOpen] = useState(false);
-  const [reading, setReading] = useState<DailyUpdate | null>(null);
+  const [reading, setReading] = useState<DailyUpdate[] | null>(null);
   const [undatedOpen, setUndatedOpen] = useState(false);
   const [newTask, setNewTask] = useState("");
   const [busyTasks, setBusyTasks] = useState<Set<string>>(() => new Set());
-  const [overrides, setOverrides] = useState<Map<string, AdminTask>>(() => new Map());
-  const [removed, setRemoved] = useState<Set<string>>(() => new Set());
   const addingRef = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const fromGrid = useRef(false);
+  useFocusRescue(rootRef);
 
   // Se o dia virar com a tela aberta no "hoje" de antes, segue para o novo.
   const lastToday = useRef(today);
@@ -95,13 +120,9 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
   const visibleWeek = weekRange(selected).from;
 
   const google = useGoogleAgenda(range);
-  const study = useStudyPlan();
   const studyToggle = useStudyToggle(study, today);
-  const tips = useDailyTips();
-  const habits = useTodayHabits();
   const datesSupported = useTaskDueDateSupport();
-
-  const allTasks = useMemo(() => mergeTasks(tasks, overrides, removed), [tasks, overrides, removed]);
+  const { tasks: allTasks, keep, drop } = useTaskOverrides(tasks);
   const input = useMemo(
     () => ({
       today,
@@ -124,11 +145,26 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
   const notices = useMemo(() => planNotices(tips.updates), [tips.updates]);
 
   const isToday = selected === today;
+  const isPast = selected < today;
   const phrase = dayPhrase(selected, today);
+
+  // No celular a grade fica abaixo da lista: tocar num dia rola até o
+  // cabeçalho dele e põe o foco no h1, para a lista nova não ficar escondida.
+  useLayoutEffect(() => {
+    if (!fromGrid.current) return;
+    fromGrid.current = false;
+    const head = headRef.current;
+    if (!head || head.getBoundingClientRect().top >= 0) return;
+    head.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+    const title = head.querySelector<HTMLElement>("h1");
+    if (title) {
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    }
+  }, [selected, reduced]);
 
   // ------------------------------------------------------------ tarefas
 
-  const keep = (task: AdminTask) => setOverrides((current) => new Map(current).set(task.id, task));
   const writeTask = async (id: string, write: () => Promise<void>) => {
     if (busyTasks.has(id)) return;
     setBusyTasks((current) => new Set(current).add(id));
@@ -187,7 +223,7 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
           onClick: () =>
             writeTask(task.id, async () => {
               await deleteTask(task.id);
-              setRemoved((current) => new Set(current).add(task.id));
+              drop(task.id);
             }),
         },
       ],
@@ -199,10 +235,13 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
     const title = newTask.trim();
     if (!title || addingRef.current) return;
     addingRef.current = true;
+    // Limpa já, para o que for digitado durante a gravação não se perder;
+    // se falhar, o título volta (antes do que foi digitado depois).
+    setNewTask("");
     try {
       await createDayTask(title, selected);
-      setNewTask("");
     } catch (err) {
+      setNewTask((current) => (current ? `${title} ${current}` : title));
       notify({ message: err instanceof Error ? err.message : "Não deu para criar a tarefa.", tone: "error" });
     } finally {
       addingRef.current = false;
@@ -212,25 +251,25 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
   // ------------------------------------------------------------ navegação
 
   const select = (day: string) => setSelected(day);
+  const selectFromGrid = (day: string) => {
+    fromGrid.current = true;
+    setSelected(day);
+  };
   /** Semana ou mês ao lado: a lista vai para hoje se ele estiver lá, senão para o primeiro dia. */
-  const shiftRange = (direction: 1 | -1) => {
-    let from: string;
-    let to: string;
-    if (view === "semana") {
-      from = shiftDay(weekRange(selected).from, 7 * direction);
-      to = shiftDay(from, 6);
-    } else {
-      const target = new Date(Date.UTC(year, month - 1 + direction, 1));
-      from = target.toISOString().slice(0, 10);
-      to = shiftDay(new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 1)).toISOString().slice(0, 10), -1);
-    }
-    setSelected(today >= from && today <= to ? today : from);
+  const shiftRange = (direction: 1 | -1) => setSelected(shiftRangeFrom(view, selected, today, direction));
+
+  /** Abre uma dica, ou todos os avisos de remarcação juntos, e marca como lido. */
+  const openUpdates = (updates: DailyUpdate[]) => {
+    if (!updates.length) return;
+    setReading(updates);
+    const unread = updates.filter((update) => !update.read_at).map((update) => update.id);
+    if (unread.length) void tips.markRead(unread);
   };
 
-  const openUpdate = (update: DailyUpdate) => {
-    setReading(update);
-    if (!update.read_at) void tips.markRead(update.id);
-  };
+  const toggleHabit = (id: string) =>
+    habits.toggle(id).catch((err: unknown) =>
+      notify({ message: err instanceof Error ? err.message : "Não deu para marcar o hábito.", tone: "error" }),
+    );
 
   // ------------------------------------------------------------ linhas
 
@@ -309,7 +348,7 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
           meta={entry.meta}
           sub={late ? lateLabel(entry.lateFrom!, selected, "tarefa") : !entry.done && task.status === "doing" ? "fazendo" : undefined}
           actions={
-            late && datesSupported ? (
+            !entry.done && datesSupported ? (
               <DateMenu
                 today={today}
                 weekFrom={visibleWeek}
@@ -335,8 +374,12 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
     );
   };
 
-  const firstLoad = (tasksLoading && !tasks.length) || (study.loading && !study.schedule.length);
-  const empty = !agenda.items.length && !agenda.done.length && !agenda.free;
+  // "Carregando…" só na primeira carga; depois a lista fica e se atualiza por trás.
+  const firstLoad =
+    (tasksLoading && !tasks.length && !tasksError) || (study.loading && !study.schedule.length && !study.error);
+  const tasksFailed = Boolean(tasksError) && !tasks.length;
+  const studyFailed = Boolean(study.error) && !study.missingTables && !study.schedule.length;
+  const empty = !agenda.items.length && !agenda.done.length && !agenda.free && !tasksFailed && !studyFailed;
   const googleNotice =
     google.state === "disconnected" ? (
       <p className="pn-cal-notice">
@@ -363,10 +406,10 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
     ) : null;
 
   return (
-    <div className="pn-page pn-today">
+    <div className="pn-page pn-today" ref={rootRef}>
       <IdeaField shortcutHint />
 
-      <div className="pn-day-head">
+      <div className="pn-day-head" ref={headRef}>
         <h1 className="pn-title">{formatDayTitle(selected, today)}</h1>
         <div className="pn-day-nav">
           <button type="button" className="pn-icon-button" aria-label="Dia anterior" onClick={() => select(shiftDay(selected, -1))}>
@@ -388,6 +431,22 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
           <p className="pn-quiet pn-empty">Carregando…</p>
         ) : (
           <>
+            {tasksFailed && (
+              <p className="pn-day-notice">
+                Tarefas não carregaram ·{" "}
+                <button type="button" className="pn-link" onClick={onRetryTasks}>
+                  Tentar de novo
+                </button>
+              </p>
+            )}
+            {studyFailed && (
+              <p className="pn-day-notice">
+                Plano da Sapê não carregou ·{" "}
+                <button type="button" className="pn-link" onClick={() => void study.reload()}>
+                  Tentar de novo
+                </button>
+              </p>
+            )}
             {(agenda.free || agenda.items.length > 0 || agenda.done.length > 0) && (
               <ul className="pn-list">
                 {agenda.free && (
@@ -397,6 +456,14 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
                   </li>
                 )}
                 {agenda.items.map(renderEntry)}
+                {agenda.moreDoing > 0 && (
+                  <li className="pn-item pn-item-more">
+                    <span className="pn-check pn-check-none" aria-hidden="true" />
+                    <Link className="pn-link pn-item-body" to={path("ideias")}>
+                      +{agenda.moreDoing} em andamento
+                    </Link>
+                  </li>
+                )}
                 {agenda.done.map(renderEntry)}
               </ul>
             )}
@@ -405,7 +472,7 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
         )}
 
         <div className="pn-add-row">
-          {datesSupported && (
+          {datesSupported && !isPast && (
             <form className="pn-add" onSubmit={(event) => void submitNewTask(event)}>
               <input
                 aria-label={`Tarefa para ${phrase}`}
@@ -426,11 +493,11 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
       <QuietLine
         tips={dayTips}
         notices={notices}
-        onOpen={openUpdate}
-        habits={habits.habits.filter((habit) => !habit.archived)}
+        onOpen={openUpdates}
+        habits={isToday ? habits.habits.filter((habit) => !habit.archived) : []}
         habitsDone={habits.done}
         habitsPending={habits.pending}
-        onToggleHabit={(id) => void habits.toggle(id)}
+        onToggleHabit={(id) => void toggleHabit(id)}
         onOpenHabits={onOpenHabits}
         sape={progress && today < SAPE_DEFAULT_START ? sapeLine(progress) : null}
         sapeHref={path("estudos")}
@@ -443,7 +510,7 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
         month={month}
         today={today}
         selected={selected}
-        onSelect={select}
+        onSelect={selectFromGrid}
         rangeLabel={view === "semana" ? formatRange(range.from, range.to) : formatMonth(year, month)}
         onPrev={() => shiftRange(-1)}
         onNext={() => shiftRange(1)}
@@ -494,6 +561,7 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
       {eventOpen && (
         <NewDayItemDialog
           day={selected}
+          waiting={google.state === "loading"}
           onCreateEvent={
             google.state === "connected"
               ? async (event) => {
@@ -502,7 +570,6 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
                 }
               : undefined
           }
-          onCreateTask={datesSupported ? createDayTask : undefined}
           onClose={() => setEventOpen(false)}
           onOpenedGoogle={() => {
             setEventOpen(false);
@@ -513,13 +580,26 @@ export default function TodayPage({ tasks, tasksLoading, projects, path, onOpenH
 
       {reading && (
         <WorkspaceDialog
-          title={reading.kind === "plano" ? "Plano remarcado" : `${kindLabel(reading.kind)}: ${reading.title}`}
+          title={
+            reading[0].kind === "plano"
+              ? "Plano remarcado"
+              : `${kindLabel(reading[0].kind)}: ${reading[0].title}`
+          }
           onClose={() => setReading(null)}
         >
           <div className="pn-dialog-body">
-            <MarkdownRenderer content={reading.content} className="pn-prose" />
+            {reading.map((update) => (
+              <div key={update.id} className="pn-notice">
+                {reading.length > 1 && (
+                  <p className="pn-quiet pn-notice-day">
+                    {formatShortDay(update.day)} · {update.title}
+                  </p>
+                )}
+                <MarkdownRenderer content={update.content} className="pn-prose" />
+              </div>
+            ))}
             <div className="pn-dialog-footer">
-              {reading.kind === "plano" && (
+              {reading[0].kind === "plano" && (
                 <Link className="pn-button" to={path("estudos")} onClick={() => setReading(null)}>
                   Ver o plano
                 </Link>

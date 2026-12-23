@@ -5,6 +5,7 @@ import {
   setDailyUpdatesDone,
   type DailyUpdate,
 } from "../lib/dailyUpdatesService";
+import { todayKey } from "../lib/dailyUpdates";
 
 /**
  * O que os agentes publicam em admin_daily_updates, menos a agenda (que o
@@ -19,8 +20,8 @@ export function useDailyTips() {
   const load = useCallback(async () => {
     const id = ++request.current;
     try {
-      const list = await fetchDailyUpdates(200);
-      if (id === request.current) setUpdates(list.filter((update) => update.kind !== "agenda"));
+      const list = await fetchDailyUpdates(200, { excludeKind: "agenda", upTo: todayKey() });
+      if (id === request.current) setUpdates(list);
     } catch {
       // Sem tabela ou sem rede: nada a mostrar.
     }
@@ -42,11 +43,13 @@ export function useDailyTips() {
   }, [load]);
 
   /** Abrir a dica a marca como lida. Uma falha não aparece: tenta de novo na próxima vez. */
-  const markRead = useCallback(async (id: string) => {
+  const markRead = useCallback(async (ids: string[]) => {
     const now = new Date().toISOString();
-    setUpdates((current) => current.map((update) => (update.id === id && !update.read_at ? { ...update, read_at: now } : update)));
+    setUpdates((current) =>
+      current.map((update) => (ids.includes(update.id) && !update.read_at ? { ...update, read_at: now } : update)),
+    );
     try {
-      await setDailyUpdatesDone([id], true);
+      await setDailyUpdatesDone(ids, true);
     } catch {
       // Fica lida só nesta tela; a próxima carga traz o estado do banco.
     }
@@ -54,3 +57,5 @@ export function useDailyTips() {
 
   return { updates, markRead };
 }
+
+export type DailyTipsState = ReturnType<typeof useDailyTips>;

@@ -137,6 +137,23 @@ export function openWeekKey(weeks: PlanWeek[], today: string): string | null {
   return (weeks.find((week) => week.done < week.entries.length) ?? weeks[weeks.length - 1])?.key ?? null;
 }
 
+/** Quantos itens da semana estão atrasados. */
+export function weekLateCount(week: PlanWeek): number {
+  return week.entries.filter((entry) => entry.status === "atrasado").length;
+}
+
+/**
+ * As semanas que o Plano abre sozinho: a de `openWeekKey` e toda semana
+ * com item atrasado, para o "+N atrasadas" do Hoje levar a algo visível.
+ */
+export function openWeekKeys(weeks: PlanWeek[], today: string): Set<string> {
+  const keys = new Set<string>();
+  const main = openWeekKey(weeks, today);
+  if (main) keys.add(main);
+  for (const week of weeks) if (weekLateCount(week) > 0) keys.add(week.key);
+  return keys;
+}
+
 // ------------------------------------------------------------- dica do dia
 
 /** Tipos de atualização que não são dica: a agenda (vem do Google) e o aviso de remarcação. */
@@ -171,12 +188,15 @@ export function planNotices(updates: DailyUpdate[]): DailyUpdate[] {
 /**
  * As tarefas da tela: as do banco, com o que acabou de ser gravado por
  * cima (até o banco trazer uma versão igual ou mais nova), as recém-criadas
- * que ainda não voltaram e sem as removidas.
+ * que ainda não voltaram e sem as removidas. Com `created`, só as
+ * recém-criadas aqui entram sem par no banco: uma tarefa apagada em outro
+ * lugar some, em vez de ficar como fantasma.
  */
 export function mergeTasks(
   base: AdminTask[],
   overrides: ReadonlyMap<string, AdminTask>,
   removed: ReadonlySet<string>,
+  created?: ReadonlySet<string>,
 ): AdminTask[] {
   const seen = new Set<string>();
   const merged: AdminTask[] = [];
@@ -186,7 +206,11 @@ export function mergeTasks(
     const override = overrides.get(task.id);
     merged.push(override && override.updated_at >= task.updated_at ? override : task);
   }
-  for (const [id, task] of overrides) if (!seen.has(id) && !removed.has(id)) merged.push(task);
+  for (const [id, task] of overrides) {
+    if (seen.has(id) || removed.has(id)) continue;
+    if (created && !created.has(id)) continue;
+    merged.push(task);
+  }
   return merged;
 }
 

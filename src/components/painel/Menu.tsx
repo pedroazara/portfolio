@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
+import { menuItems, onMenuKeyDown, openKey } from "./menuKeys";
 
 export interface MenuItem {
   label: string;
@@ -39,6 +40,7 @@ export default function Menu({
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const startAt = useRef<"first" | "last" | null>(null);
   const menuId = useId();
 
   useEffect(() => {
@@ -47,10 +49,15 @@ export default function Menu({
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
-    const first =
-      root.current?.querySelector<HTMLElement>('[aria-checked="true"]') ??
-      root.current?.querySelector<HTMLElement>('[role="menuitem"], [role="menuitemradio"]');
-    first?.focus();
+    const items = menuItems(root.current);
+    const target =
+      startAt.current === "last"
+        ? items.at(-1)
+        : startAt.current === "first"
+          ? items[0]
+          : (root.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? items[0]);
+    startAt.current = null;
+    target?.focus();
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
 
@@ -59,30 +66,14 @@ export default function Menu({
     if (focusButton) button.current?.focus();
   };
 
-  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!open) return;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-      return;
-    }
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const options = Array.from(
-      root.current?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]') ?? [],
-    );
-    const index = options.indexOf(document.activeElement as HTMLElement);
-    if (index < 0) return;
-    event.preventDefault();
-    options[(index + (event.key === "ArrowDown" ? 1 : options.length - 1)) % options.length]?.focus();
-  };
-
   const radio = items.some((item) => item.checked !== undefined);
   return (
     <div
       className="pn-menu-anchor"
       ref={root}
-      onKeyDown={onKeyDown}
+      onKeyDown={(event) => {
+        if (open) onMenuKeyDown(event, root.current, () => close());
+      }}
       onBlur={(event) => {
         if (open && event.relatedTarget && !root.current?.contains(event.relatedTarget as Node)) close(false);
       }}
@@ -98,6 +89,13 @@ export default function Menu({
         title={title}
         disabled={disabled}
         onClick={() => (open ? close(false) : setOpen(true))}
+        onKeyDown={(event) => {
+          const start = open ? null : openKey(event);
+          if (!start) return;
+          event.preventDefault();
+          startAt.current = start;
+          setOpen(true);
+        }}
       >
         {children ?? label}
       </button>
@@ -109,6 +107,7 @@ export default function Menu({
               <button
                 type="button"
                 role={radio ? "menuitemradio" : "menuitem"}
+                tabIndex={-1}
                 aria-checked={radio ? Boolean(item.checked) : undefined}
                 className="pn-menu-item"
                 onClick={() => {

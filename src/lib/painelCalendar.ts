@@ -156,6 +156,29 @@ export function monthWeeks(year: number, month: number): { day: string; inMonth:
   return weeks;
 }
 
+/** Quantas tarefas em andamento (sem data de hoje) a lista de hoje mostra. */
+export const MAX_DOING = 3;
+
+/**
+ * O dia escolhido depois de "Semana anterior/Próxima semana" ou
+ * "Mês anterior/Próximo mês": hoje, se ele cair na faixa nova, senão o
+ * primeiro dia dela.
+ */
+export function shiftRangeFrom(view: "semana" | "mes", selected: string, today: string, direction: 1 | -1): string {
+  let from: string;
+  let to: string;
+  if (view === "semana") {
+    from = shiftDay(weekRange(selected).from, 7 * direction);
+    to = shiftDay(from, 6);
+  } else {
+    const [year, month] = parts(selected);
+    const first = new Date(Date.UTC(year, month - 1 + direction, 1));
+    from = first.toISOString().slice(0, 10);
+    to = shiftDay(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1)).toISOString().slice(0, 10), -1);
+  }
+  return today >= from && today <= to ? today : from;
+}
+
 /** Primeiro e último dia da grade do mês (no máximo 42 dias). */
 export function monthRange(year: number, month: number): { from: string; to: string } {
   const weeks = monthWeeks(year, month);
@@ -314,7 +337,8 @@ export function buildCalendar(input: CalendarInput, from: string, to: string): C
   return [...days].map(([day, entries]) => ({
     day,
     entries: entries.sort(compareEntries),
-    free: free.has(day) && !entries.some((entry) => entry.kind === "estudo"),
+    // "Dia livre" é da Sapê: sem plano carregado, não aparece.
+    free: input.schedule.length > 0 && free.has(day) && !entries.some((entry) => entry.kind === "estudo"),
   }));
 }
 
@@ -392,6 +416,8 @@ export interface DayAgenda {
   free: boolean;
   /** Estudos atrasados além dos que a fila mostra. */
   moreLate: number;
+  /** Tarefas em andamento além das 3 que a lista de hoje mostra. */
+  moreDoing: number;
 }
 
 /**
@@ -426,6 +452,8 @@ export function dayAgenda(input: CalendarInput, day: string): DayAgenda {
   for (const event of input.google) if (event.day === day) items.push(googleEntry(event));
 
   const projectsByTask = taskProjects(input);
+  let doing = 0;
+  let moreDoing = 0;
   for (const task of input.tasks) {
     const meta = projectsByTask.get(task.id);
     if (task.status === "done") {
@@ -435,7 +463,11 @@ export function dayAgenda(input: CalendarInput, day: string): DayAgenda {
     if (task.due_date === day) items.push(taskEntry(task, day, meta, day < today ? day : undefined));
     else if (isToday && task.due_date && task.due_date < today) items.push(taskEntry(task, day, meta, task.due_date));
     else if (isToday && task.status === "doing" && (!task.due_date || task.due_date > today)) {
-      items.push(taskEntry(task, day, meta));
+      // Em andamento sem data de hoje: até 3, o resto vira "+N em andamento".
+      if (doing < MAX_DOING) {
+        doing += 1;
+        items.push(taskEntry(task, day, meta));
+      } else moreDoing += 1;
     }
   }
 
@@ -445,8 +477,12 @@ export function dayAgenda(input: CalendarInput, day: string): DayAgenda {
   }
 
   const isStudy = (entry: CalendarEntry) => entry.kind === "estudo";
-  const free = new Set(input.freeDays ?? SAPE_FREE_DAYS).has(day) && !items.some(isStudy) && !done.some(isStudy);
-  return { day, isToday, items: items.sort(compareEntries), done: done.sort(compareEntries), free, moreLate };
+  const free =
+    input.schedule.length > 0 &&
+    new Set(input.freeDays ?? SAPE_FREE_DAYS).has(day) &&
+    !items.some(isStudy) &&
+    !done.some(isStudy);
+  return { day, isToday, items: items.sort(compareEntries), done: done.sort(compareEntries), free, moreLate, moreDoing };
 }
 
 /** Tarefas a fazer sem data, para o "Sem data (N)" embaixo da grade. */

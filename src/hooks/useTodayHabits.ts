@@ -9,8 +9,8 @@ import {
 } from "../lib/adminToolsService";
 
 /**
- * Hábitos de hoje para o card da agenda em Meu espaço: a lista e o que já
- * teve check-in hoje, com marcar/desmarcar. Usa o mesmo dia local do
+ * Hábitos de hoje para os chips do Hoje: a lista e o que já teve check-in
+ * hoje, com marcar/desmarcar (`toggle` rejeita se a gravação falhar). Usa o mesmo dia local do
  * acompanhamento de hábitos e se atualiza quando o painel muda em outro lugar.
  */
 export function useTodayHabits() {
@@ -71,6 +71,8 @@ export function useTodayHabits() {
         return next;
       });
       setError(err instanceof Error ? err.message : String(err));
+      // Quem chamou mostra o aviso: o chip volta, mas não em silêncio.
+      throw err;
     } finally {
       setPending((current) => {
         const next = new Set(current);
@@ -82,3 +84,5 @@ export function useTodayHabits() {
 
   return { habits, done, pending, loading, error, toggle };
 }
+
+export type TodayHabitsState = ReturnType<typeof useTodayHabits>;

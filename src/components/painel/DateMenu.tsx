@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { dateMenuOptions } from "../../lib/painelToday";
+import { menuItems, onMenuKeyDown, openKey } from "./menuKeys";
 
 interface DateMenuProps {
   /** Hoje em São Paulo. */
@@ -44,6 +45,7 @@ export default function DateMenu({
   const [chosen, setChosen] = useState("");
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const startAt = useRef<"first" | "last">("first");
   const menuId = useId();
 
   useEffect(() => {
@@ -52,7 +54,9 @@ export default function DateMenu({
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
-    root.current?.querySelector<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')?.focus();
+    const items = menuItems(root.current);
+    (startAt.current === "last" ? items.at(-1) : items[0])?.focus();
+    startAt.current = "first";
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
 
@@ -66,30 +70,21 @@ export default function DateMenu({
     onPick(day);
   };
 
-  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      // Não deixa o Esc chegar ao diálogo por baixo.
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-      return;
-    }
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const items = Array.from(
-      root.current?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]') ?? [],
-    );
-    const index = items.indexOf(document.activeElement as HTMLElement);
-    if (index < 0) return;
-    event.preventDefault();
-    items[(index + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
-  };
-
   const options = dateMenuOptions(today, weekFrom);
+  // Só a primeira opção que bate fica marcada (hoje é "Hoje" e também "sáb 26").
+  const checkedIndex = value ? options.findIndex((option) => option.day === value) : -1;
   return (
     <div
       className="pn-menu-anchor"
       ref={root}
-      onKeyDown={onKeyDown}
+      onKeyDown={(event) => {
+        if (open && !choosing) onMenuKeyDown(event, root.current, () => close());
+        else if (open && event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+        }
+      }}
       onBlur={(event) => {
         // Tab para fora fecha o menu sem roubar o foco de volta.
         if (open && event.relatedTarget && !root.current?.contains(event.relatedTarget as Node)) close(false);
@@ -106,49 +101,40 @@ export default function DateMenu({
         aria-label={display ? `Data de ${itemLabel}: ${display}` : `Data de ${itemLabel}`}
         disabled={disabled}
         onClick={() => (open ? close(false) : setOpen(true))}
+        onKeyDown={(event) => {
+          const start = open ? null : openKey(event);
+          if (!start) return;
+          event.preventDefault();
+          startAt.current = start;
+          setOpen(true);
+        }}
       >
         {display ?? "Data"}
       </button>
       {open && (
-        <div className={`pn-menu${alignStart ? " pn-menu-start" : ""}`} id={menuId} role="menu" aria-label={`Data de ${itemLabel}`}>
-          {options.map((option, index) => (
-            <React.Fragment key={`${option.label}-${option.day}`}>
-              {index === 2 && <div className="pn-menu-rule" role="separator" />}
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={value === option.day}
-                className="pn-menu-item"
-                onClick={() => pick(option.day)}
-              >
-                {option.label}
-              </button>
-            </React.Fragment>
-          ))}
-          <div className="pn-menu-rule" role="separator" />
-          {choosing ? (
-            <form
-              className="pn-menu-date"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (chosen) pick(chosen);
-              }}
-            >
-              <input
-                type="date"
-                aria-label="Escolher dia"
-                autoFocus
-                value={chosen}
-                onChange={(event) => setChosen(event.target.value)}
-              />
-              <button type="submit" className="pn-chip-button" disabled={!chosen}>
-                OK
-              </button>
-            </form>
-          ) : (
+        <div className={`pn-menu${alignStart ? " pn-menu-start" : ""}`}>
+          <div className="pn-menu-list" id={menuId} role="menu" aria-label={`Data de ${itemLabel}`}>
+            {options.map((option, index) => (
+              <React.Fragment key={`${option.label}-${option.day}`}>
+                {index === 2 && <div className="pn-menu-rule" role="separator" />}
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  tabIndex={-1}
+                  aria-checked={index === checkedIndex}
+                  className="pn-menu-item"
+                  onClick={() => pick(option.day)}
+                >
+                  {option.label}
+                </button>
+              </React.Fragment>
+            ))}
+            <div className="pn-menu-rule" role="separator" />
             <button
               type="button"
               role="menuitem"
+              tabIndex={-1}
+              aria-expanded={choosing}
               className="pn-menu-item"
               onClick={() => {
                 setChosen(value ?? today);
@@ -157,11 +143,34 @@ export default function DateMenu({
             >
               Escolher dia
             </button>
-          )}
-          {value && (
-            <button type="button" role="menuitem" className="pn-menu-item" onClick={() => pick(null)}>
-              Tirar data
-            </button>
+            {value && (
+              <button type="button" role="menuitem" tabIndex={-1} className="pn-menu-item" onClick={() => pick(null)}>
+                Tirar data
+              </button>
+            )}
+          </div>
+          {/* O campo de data não é item de menu: fica num grupo ao lado. */}
+          {choosing && (
+            <div role="group" aria-label="Escolher dia">
+              <form
+                className="pn-menu-date"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (chosen) pick(chosen);
+                }}
+              >
+                <input
+                  type="date"
+                  aria-label="Dia"
+                  autoFocus
+                  value={chosen}
+                  onChange={(event) => setChosen(event.target.value)}
+                />
+                <button type="submit" className="pn-chip-button" disabled={!chosen}>
+                  OK
+                </button>
+              </form>
+            </div>
           )}
         </div>
       )}

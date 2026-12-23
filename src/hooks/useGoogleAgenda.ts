@@ -18,6 +18,12 @@ export interface AgendaRange {
 
 const REFRESH_MS = 5 * 60_000;
 
+/**
+ * O último estado visto, para o Hoje montar de novo já com os compromissos
+ * (e recarregar por trás) em vez de piscar "carregando" a cada volta.
+ */
+let lastSeen: { state: GoogleAgendaState; events: LiveEvent[] } | null = null;
+
 /** Por dia; no dia, os de dia inteiro primeiro e depois por horário. */
 const sortEvents = (events: LiveEvent[]) =>
   [...events].sort((a, b) =>
@@ -32,8 +38,11 @@ const sortEvents = (events: LiveEvent[]) =>
  * Com `range` nulo, não consulta nada.
  */
 export function useGoogleAgenda(range: AgendaRange | null) {
-  const [state, setState] = useState<GoogleAgendaState>("loading");
-  const [events, setEvents] = useState<LiveEvent[]>([]);
+  const [state, setState] = useState<GoogleAgendaState>(() => lastSeen?.state ?? "loading");
+  const [events, setEvents] = useState<LiveEvent[]>(() => lastSeen?.events ?? []);
+  useEffect(() => {
+    if (state !== "loading") lastSeen = { state, events };
+  }, [state, events]);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   // Cada carga tem um número; só a mais recente grava. Uma carga antiga que

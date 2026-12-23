@@ -16,6 +16,9 @@ import IdeasPage from "../components/painel/IdeasPage";
 import { AdminHubTab, adminHubPath, HABITS_PARAM, withoutParam } from "../lib/adminHubTabs";
 import { usePersonalWorkspace } from "../hooks/usePersonalWorkspace";
 import { useWorkspaceProjects } from "../hooks/useWorkspaceProjects";
+import { useStudyPlan } from "../hooks/useStudyPlan";
+import { useDailyTips } from "../hooks/useDailyTips";
+import { useTodayHabits } from "../hooks/useTodayHabits";
 import { isDevPreview } from "../lib/devPreview";
 import { useLocalePath } from "../lib/routes";
 import type { Project } from "../types";
@@ -79,6 +82,11 @@ function Hub({
   const requestedPortfolioId = params.get("portfolio");
   const { data, loading, error, refresh } = usePersonalWorkspace();
   const projectState = useWorkspaceProjects();
+  // O plano, as dicas e os hábitos ficam aqui, como as tarefas: voltar ao
+  // Hoje (ou ir ao Plano) mostra o que já estava carregado, sem "Carregando…".
+  const study = useStudyPlan();
+  const tips = useDailyTips();
+  const habits = useTodayHabits();
   const [captureOpen, setCaptureOpen] = useState(false);
   const [habitsOpen, setHabitsOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -199,9 +207,14 @@ function Hub({
               <TodayPage
                 tasks={data.tasks}
                 tasksLoading={loading}
+                tasksError={error}
+                onRetryTasks={() => void refresh()}
                 projects={projectState.projects}
                 path={path}
                 onOpenHabits={() => setHabitsOpen(true)}
+                study={study}
+                tips={tips}
+                habits={habits}
               />
             )}
             {tab === "ideias" && (
@@ -241,7 +254,7 @@ function Hub({
                 }}
               />
             )}
-            {tab === "estudos" && <StudyPanel />}
+            {tab === "estudos" && <StudyPanel study={study} />}
             {tab === "links" && <LinkVault requestedId={requestedId} />}
             {tab === "administracao" && (
               <Suspense

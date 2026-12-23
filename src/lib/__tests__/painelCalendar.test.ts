@@ -14,6 +14,7 @@ import {
   formatShortDay,
   monthRange,
   monthWeeks,
+  shiftRangeFrom,
   studyProgress,
   studyQueue,
   undatedTasks,
@@ -271,5 +272,32 @@ describe("clip", () => {
     expect(clip([1, 2, 3, 4], 4)).toEqual({ shown: [1, 2, 3, 4], more: 0 });
     expect(clip([1, 2, 3, 4, 5, 6], 4)).toEqual({ shown: [1, 2, 3], more: 3 });
     expect(clip([1, 2, 3, 4], 3)).toEqual({ shown: [1, 2], more: 2 });
+  });
+});
+
+describe("sem plano e com muitas em andamento", () => {
+  it("não fala em dia livre sem o plano da Sapê", () => {
+    const days = buildCalendar(input({ schedule: [] }), "2026-12-25", "2026-12-25");
+    expect(days[0].free).toBe(false);
+    expect(dayAgenda(input({ schedule: [] }), "2026-12-25").free).toBe(false);
+    expect(dayAgenda(input(), "2026-12-25").free).toBe(true);
+  });
+
+  it("mostra até 3 em andamento e conta o resto", () => {
+    const tasks = ["a", "b", "c", "d", "e"].map((id) => task(id, { status: "doing" }));
+    const agenda = dayAgenda(input({ schedule: [], tasks }), "2026-12-26");
+    expect(agenda.items.filter((entry) => entry.kind === "tarefa")).toHaveLength(3);
+    expect(agenda.moreDoing).toBe(2);
+  });
+});
+
+describe("semana e mês ao lado", () => {
+  it("vai para hoje se ele estiver na faixa, senão para o primeiro dia", () => {
+    expect(shiftRangeFrom("semana", "2026-12-23", "2026-12-23", 1)).toBe("2026-12-28");
+    expect(shiftRangeFrom("semana", "2026-12-30", "2026-12-23", -1)).toBe("2026-12-23");
+    expect(shiftRangeFrom("mes", "2026-12-23", "2026-12-23", 1)).toBe("2027-01-01");
+    expect(shiftRangeFrom("mes", "2027-01-10", "2026-12-23", -1)).toBe("2026-12-23");
+    expect(shiftRangeFrom("mes", "2027-01-10", "2027-03-02", -1)).toBe("2026-12-01");
+    expect(shiftRangeFrom("mes", "2026-12-10", "2027-03-02", 1)).toBe("2027-01-01");
   });
 });

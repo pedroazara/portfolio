@@ -39,13 +39,17 @@ function EntryLabel({ entry }: { entry: CalendarEntry }) {
   );
 }
 
-function dayName(day: CalendarDay, today: string): string {
-  const count = day.entries.length;
+/**
+ * O começo do nome do botão ("Domingo, 27 de dezembro, hoje"), lido antes do
+ * que está escrito no dia. O texto visível continua no nome, para o leitor
+ * de tela ouvir o que tem no dia e o controle por voz achar o botão.
+ */
+function dayName(day: CalendarDay, today: string, week: boolean): string {
   const parts = [formatDayTitle(day.day, today)];
   if (day.day === today) parts.push("hoje");
-  if (count) parts.push(`${count} ${count === 1 ? "item" : "itens"}`);
-  else if (day.free) parts.push("dia livre");
-  return parts.join(", ");
+  // Na semana o "Dia livre" está escrito; no mês, não.
+  if (!week && !day.entries.length && day.free) parts.push("dia livre");
+  return `${parts.join(", ")}.`;
 }
 
 /**
@@ -116,15 +120,20 @@ export default function CalendarGrid({
               <button
                 type="button"
                 className="pn-cal-day"
-                aria-label={dayName(day, today)}
                 aria-pressed={day.day === selected}
                 aria-current={day.day === today ? "date" : undefined}
                 data-outside={outside || undefined}
                 onClick={() => onSelect(day.day)}
               >
-                <span className="pn-cal-date">
+                <span className="pn-sr-only">{dayName(day, today, week)} </span>
+                <span className="pn-cal-date" aria-hidden="true">
                   {week ? formatShortDay(day.day) : <span className="pn-mono">{Number(day.day.slice(8, 10))}</span>}
                 </span>
+                {!week && day.entries.length > 0 && (
+                  <span className="pn-cal-count pn-mono" aria-hidden="true">
+                    {day.entries.length}
+                  </span>
+                )}
                 <span className="pn-cal-entries">
                   {shown.map((entry) => (
                     <EntryLabel key={entry.key} entry={entry} />

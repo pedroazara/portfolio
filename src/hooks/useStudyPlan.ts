@@ -109,7 +109,13 @@ export function useStudyPlan(plan = SAPE_PLAN_ID) {
 
   /** Apaga sessões (o Desfazer, ou o ✓ tocado de novo). */
   const undo = async (ids: number[]) => {
-    for (const id of ids) await deleteStudySession(id);
+    try {
+      for (const id of ids) await deleteStudySession(id);
+    } catch (err) {
+      // Pode ter apagado só parte: o banco diz o que ficou.
+      void reload();
+      throw err;
+    }
     settle();
     setSessions((current) => current.filter((session) => !ids.includes(session.id)));
   };
@@ -126,21 +132,30 @@ export function useStudyPlan(plan = SAPE_PLAN_ID) {
       minutes: session.minutes,
       notes: session.notes,
     });
-    await deleteStudySession(session.id);
+    try {
+      await deleteStudySession(session.id);
+    } catch (err) {
+      // A nova já existe e a velha ficou: o banco diz o que mostrar.
+      void reload();
+      throw err;
+    }
     settle();
     setSessions((current) => [created, ...current.filter((other) => other.id !== session.id)]);
     return created;
   };
 
-  /** Atualiza o tema na tela já e desfaz se a gravação falhar. */
+  /**
+   * Atualiza o tema na tela já. Se a gravação falhar, relê do banco em vez
+   * de voltar ao estado de antes (que apagaria uma marcação seguinte que
+   * deu certo).
+   */
   const patchTopic = async (id: number, patch: TopicPatch) => {
-    const before = topics.find((topic) => topic.id === id);
     settle();
     setTopics((current) => current.map((topic) => (topic.id === id ? { ...topic, ...patch } : topic)));
     try {
       await updateStudyTopic(id, patch);
     } catch (err) {
-      if (before) setTopics((current) => current.map((topic) => (topic.id === id ? before : topic)));
+      void reload();
       throw err;
     }
   };

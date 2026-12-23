@@ -111,7 +111,7 @@ test("themes are folded with their checklist, and study outside the plan is a li
   await dialog.getByRole("button", { name: "45 min", exact: true }).click();
   await dialog.getByRole("button", { name: "Registrar", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("status")).toContainText("45 min em");
+  await expect(page.getByRole("status").filter({ hasText: "45 min em" })).toBeVisible();
 });
 
 test("← Hoje goes back to Today, which reads the same plan", async ({ page }) => {

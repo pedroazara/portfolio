@@ -6,7 +6,8 @@ import type { AdminHabit } from "../../lib/adminToolsService";
 interface QuietLineProps {
   tips: DailyUpdate[];
   notices: DailyUpdate[];
-  onOpen: (update: DailyUpdate) => void;
+  /** Abre uma dica, ou todos os avisos de remarcação de uma vez. */
+  onOpen: (updates: DailyUpdate[]) => void;
   habits: AdminHabit[];
   habitsDone: Set<string>;
   habitsPending: Set<string>;
@@ -43,7 +44,7 @@ export default function QuietLine({
               type="button"
               className="pn-quiet-link"
               data-read={tip.read_at ? true : undefined}
-              onClick={() => onOpen(tip)}
+              onClick={() => onOpen([tip])}
             >
               {kindLabel(tip.kind)}: {tip.title}
             </button>
@@ -87,7 +88,7 @@ export default function QuietLine({
       )}
       {notices.length > 0 && (
         <div className="pn-quiet-group">
-          <button type="button" className="pn-quiet-link pn-quiet-strong" onClick={() => onOpen(notices[0])}>
+          <button type="button" className="pn-quiet-link pn-quiet-strong" onClick={() => onOpen(notices)}>
             Plano remarcado
           </button>
         </div>

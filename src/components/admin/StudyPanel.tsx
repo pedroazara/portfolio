@@ -4,10 +4,10 @@ import WorkspaceDialog from "./WorkspaceDialog";
 import ItemRow from "../painel/ItemRow";
 import { useToast } from "../painel/Toast";
 import { useStudyToggle } from "../painel/useStudyToggle";
-import { useStudyPlan } from "../../hooks/useStudyPlan";
-import { todayKey } from "../../lib/dailyUpdates";
+import type { StudyPlanState } from "../../hooks/useStudyPlan";
+import { useToday } from "../painel/useToday";
 import { formatDuration, formatShortDay, studyProgress } from "../../lib/painelCalendar";
-import { lateLabel, openWeekKey, planStatusParts, planWeeks, studyItemName } from "../../lib/painelToday";
+import { lateLabel, openWeekKeys, planStatusParts, planWeeks, studyItemName, weekLateCount } from "../../lib/painelToday";
 import {
   formatMinutes,
   newChecklistItemId,
@@ -33,9 +33,9 @@ const flip = <T,>(set: Set<T>, value: T) => {
  * e leituras por semana (a de hoje aberta, a Reserva no fim) e os temas com
  * o checklist, recolhidos. O ○ de cada linha é o mesmo do Hoje.
  */
-export default function StudyPanel() {
-  const [today] = useState(() => todayKey());
-  const study = useStudyPlan();
+export default function StudyPanel({ study }: { study: StudyPlanState }) {
+  // Vira à meia-noite como o Hoje: "atrasada" e o dia que o ○ grava dependem dele.
+  const today = useToday();
   const toggle = useStudyToggle(study, today);
   const notify = useToast();
   const [openWeeks, setOpenWeeks] = useState<Set<string> | null>(null);
@@ -46,9 +46,10 @@ export default function StudyPanel() {
 
   const overview = useMemo(() => scheduleOverview(schedule, sessions, today), [schedule, sessions, today]);
   const weeks = useMemo(() => planWeeks(overview.entries), [overview]);
-  const defaultWeek = useMemo(() => openWeekKey(weeks, today), [weeks, today]);
+  // Abre a semana de hoje e as que têm atrasadas (o "+N atrasadas" do Hoje traz para cá).
+  const defaultWeeks = useMemo(() => openWeekKeys(weeks, today), [weeks, today]);
   const progress = useMemo(() => studyProgress(schedule, sessions, today), [schedule, sessions, today]);
-  const isWeekOpen = (key: string) => (openWeeks ? openWeeks.has(key) : key === defaultWeek);
+  const isWeekOpen = (key: string) => (openWeeks ?? defaultWeeks).has(key);
 
   const patchChecklist = async (topic: StudyTopic, checklist: StudyChecklistItem[]) => {
     try {
@@ -170,6 +171,7 @@ export default function StudyPanel() {
           {weeks.map((week) => {
             const open = isWeekOpen(week.key);
             const id = `pn-week-${week.key}`;
+            const late = weekLateCount(week);
             return (
               <section key={week.key} className="pn-week" aria-label={week.label}>
                 <button
@@ -177,10 +179,15 @@ export default function StudyPanel() {
                   className="pn-disclosure pn-week-head"
                   aria-expanded={open}
                   aria-controls={open ? id : undefined}
-                  onClick={() => setOpenWeeks(flip(openWeeks ?? new Set(defaultWeek ? [defaultWeek] : []), week.key))}
+                  onClick={() => setOpenWeeks(flip(openWeeks ?? defaultWeeks, week.key))}
                 >
                   <ChevronDown size={16} aria-hidden="true" className="pn-disclosure-icon" />
                   <span>{week.label}</span>
+                  {late > 0 && (
+                    <span className="pn-week-late">
+                      · {late} {late === 1 ? "atrasada" : "atrasadas"}
+                    </span>
+                  )}
                   <span className="pn-mono pn-week-count">
                     {week.done}/{week.entries.length}
                   </span>

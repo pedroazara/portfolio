@@ -108,7 +108,7 @@ test("marking a late session keeps the planned day, and Foi hoje / Desfazer chan
   await notice.getByRole("button", { name: "Foi hoje", exact: true }).click();
   const today = page.getByRole("status").filter({ hasText: /^Sessão 1 feita/ });
   await expect(today).not.toContainText("em qua 23");
-  await expect(list.getByRole("button", { name: /^Desmarcar Sessão 1 · /, pressed: true })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^Desmarcar Sessão 1 · / })).toBeVisible();
 
   await today.getByRole("button", { name: "Desfazer", exact: true }).click();
   await expect(list.getByRole("button", { name: "Concluir Sessão 1 · Energia e momento do fotoelétron", exact: true })).toBeVisible();
@@ -160,7 +160,8 @@ test("a late task moves with Data, a day picked in the grid takes a new task, an
   await expect(sunday.getByRole("link", { name: "Ligar para a gráfica", exact: true })).toBeVisible();
   await expect.poll(async () => (await storedTasks(page)).find(item => item.title === "Ligar para a gráfica")?.due_date).toBe("2026-12-27");
   // Quatro compromissos de prévia em dom 27 e as duas tarefas.
-  await expect(page.getByRole("button", { name: "Domingo, 27 de dezembro, 6 itens", exact: true })).toBeVisible();
+  // O nome do dia começa pela data e segue com o que está escrito nele (3 linhas e "+3").
+  await expect(page.getByRole("button", { name: /^Domingo, 27 de dezembro\. / })).toContainText("+3");
 
   // Sem data: recolhido, com o botão Data que oferece a semana visível.
   const undated = page.getByRole("button", { name: "Sem data (1)", exact: true });
@@ -193,7 +194,9 @@ test("the day arrows, the Google events of the day and the Month view move toget
   await expect(list.getByText("Reunião do grupo de pesquisa", { exact: true })).toBeVisible();
   await expect(list.getByText("09:00", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "21–27 dez" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Sexta, 25 de dezembro, dia livre$/ })).toBeVisible();
+  // Sem o plano da Sapê carregado, 25/12 não é "Dia livre".
+  await expect(page.getByRole("button", { name: /^Sexta, 25 de dezembro\./ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Sexta, 25 de dezembro\./ })).not.toContainText("Dia livre");
 
   await page.getByRole("button", { name: "Próximo dia", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Domingo, 27 de dezembro" })).toBeVisible();
@@ -221,24 +224,33 @@ test("the day arrows, the Google events of the day and the Month view move toget
   await expect(page.getByRole("heading", { level: 1, name: "Sábado, 26 de dezembro" })).toBeVisible();
 });
 
-test("Criar no Google with no time makes a task for the chosen day", async ({ page }) => {
+test("Criar no Google always makes a Google event, all day when there is no time", async ({ page }) => {
   await page.goto("/admin/painel?dev");
   await page.getByRole("button", { name: "Próxima semana", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Segunda, 28 de dezembro" })).toBeVisible();
   await page.getByRole("button", { name: "Criar no Google", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Novo compromisso", exact: true });
   await expect(dialog.getByLabel("Dia", { exact: true })).toHaveValue("2026-12-28");
-  await dialog.getByLabel("O quê", { exact: true }).fill("Revisar slides");
-  await dialog.getByRole("button", { name: "Criar tarefa", exact: true }).click();
+  await expect(dialog.getByText("Sem hora, fica o dia inteiro.", { exact: true })).toBeVisible();
+  await dialog.getByLabel("O quê", { exact: true }).fill("Feriado da banca");
+  await dialog.getByRole("button", { name: "Salvar no Google", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(dayList(page, "Lista de Segunda, 28 de dezembro").getByRole("link", { name: "Revisar slides", exact: true })).toBeVisible();
+  const monday = dayList(page, "Lista de Segunda, 28 de dezembro");
+  await expect(monday.getByText("Feriado da banca", { exact: true })).toBeVisible();
+  await expect(monday.getByText("dia inteiro", { exact: true })).toBeVisible();
+  // Nada foi para as tarefas: tarefa é pelo "+ Tarefa".
+  expect((await storedTasks(page)).some(item => item.title === "Feriado da banca")).toBe(false);
 
   await page.getByRole("button", { name: "Criar no Google", exact: true }).click();
   await dialog.getByLabel("O quê", { exact: true }).fill("Banca do TCC");
   await dialog.getByLabel("Início", { exact: true }).fill("14:00");
+  await dialog.getByLabel("Fim", { exact: true }).fill("13:00");
+  await dialog.getByRole("button", { name: "Salvar no Google", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("O fim precisa ser depois do início.");
+  await dialog.getByLabel("Fim", { exact: true }).fill("16:00");
   await dialog.getByRole("button", { name: "Salvar no Google", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(dayList(page, "Lista de Segunda, 28 de dezembro").getByText("Banca do TCC", { exact: true })).toBeVisible();
+  await expect(monday.getByText("Banca do TCC", { exact: true })).toBeVisible();
 });
 
 test("without the Google connection the calendar offers to connect", async ({ page }) => {
@@ -279,9 +291,83 @@ for (const [width, dark] of [[390, false], [320, true]] as const) {
     await page.getByRole("button", { name: "Mês", exact: true }).click();
     expect(await fits()).toBe(true);
     await page.getByRole("button", { name: /^Quinta, 31 de dezembro/ }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Quinta, 31 de dezembro" })).toBeVisible();
+    // A grade fica embaixo: tocar num dia leva ao título dele.
+    await expect(page.getByRole("heading", { level: 1, name: "Quinta, 31 de dezembro" })).toBeInViewport();
     await page.getByRole("button", { name: "Sem data (1)", exact: true }).click();
     expect(await fits()).toBe(true);
     await page.screenshot({ path: `test-results/hoje-${width}${dark ? "-dark" : ""}-mes.png`, fullPage: true });
   });
 }
+
+test("tasks that fail to load say so instead of an empty day", async ({ page }) => {
+  // Armazenamento danificado: a leitura das tarefas falha.
+  await page.addInitScript(key => localStorage.setItem(key, '{"tasks":1}'), workspaceKey);
+  await page.goto("/admin/painel?dev");
+  const list = dayList(page);
+  await expect(list.getByText(/^Tarefas não carregaram/)).toBeVisible();
+  await expect(list.getByRole("button", { name: "Tentar de novo", exact: true })).toBeVisible();
+  await expect(list.getByText("Nada para hoje.", { exact: true })).toHaveCount(0);
+});
+
+test("a habit chip that fails to save goes back and says why", async ({ page }) => {
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+    },
+    [
+      workspaceKey,
+      JSON.stringify({
+        tasks: [],
+        habits: [{ id: "h1", name: "Ler", archived: false, created_at: "2026-12-01T12:00:00.000Z" }],
+        habitLogs: [],
+        notes: [],
+        links: [],
+        drafts: [],
+      }),
+    ] as const,
+  );
+  await page.goto("/admin/painel?dev");
+  const chip = page.getByRole("group", { name: "Hábitos de hoje" }).getByRole("button", { name: "Ler", exact: true });
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await page.evaluate((key) => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (name === key) throw new Error("Sem espaço para salvar");
+      return original.call(this, name, value);
+    };
+  }, workspaceKey);
+  await chip.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Sem espaço para salvar" })).toBeVisible();
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+});
+
+test("every task of the day has Data, the menu works from the keyboard and the focus stays in the list", async ({ page }) => {
+  await seedTasks(page, [
+    task("t-a", "Revisar a introdução", "todo", "2026-12-26"),
+    task("t-b", "Mandar o resumo", "todo", "2026-12-26"),
+  ]);
+  await page.goto("/admin/painel?dev");
+  const list = dayList(page);
+  const data = list.getByRole("button", { name: "Data de Revisar a introdução", exact: true });
+  await data.focus();
+  await page.keyboard.press("ArrowDown");
+  const menu = page.getByRole("menu", { name: "Data de Revisar a introdução", exact: true });
+  await expect(menu.getByRole("menuitemradio", { name: "Hoje", exact: true })).toBeFocused();
+  // Hoje também é sáb 26, mas só uma opção fica marcada.
+  await expect(menu.locator('[aria-checked="true"]')).toHaveCount(1);
+  await page.keyboard.press("End");
+  await expect(menu.getByRole("menuitem", { name: "Tirar data", exact: true })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(menu.getByRole("menuitemradio", { name: "Hoje", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(data).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Tarefa para dom 27" })).toBeVisible();
+  await expect(list.getByText("Revisar a introdução", { exact: true })).toHaveCount(0);
+  // A tarefa saiu da lista; o foco foi para a linha que ficou, não para o começo da página.
+  await expect(list.getByRole("button", { name: "Concluir Mandar o resumo", exact: true })).toBeFocused();
+});

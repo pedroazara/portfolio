@@ -515,6 +515,22 @@
   opacity: 1;
 }
 
+/* Estreito: a mensagem ocupa a linha toda e as ações vão para a de baixo, à direita. */
+@media (max-width: 400px) {
+  .pn-toast {
+    padding: 8px 4px 4px 12px;
+  }
+
+  .pn-toast-message {
+    flex-basis: 100%;
+    margin-right: 0;
+  }
+
+  .pn-toast-region {
+    width: calc(100vw - 24px);
+  }
+}
+
 .pn-toast-error {
   background: var(--pn-erro-solido);
   color: #fff;
@@ -747,8 +763,9 @@ button.pn-check:hover .pn-check-mark {
   font-size: 13px;
 }
 
+/* Atrasada não leva o acento (ele marca hoje e o dia escolhido): o texto diz. */
 .pn-item[data-late] .pn-item-sub {
-  color: var(--acento-tinta);
+  color: var(--tinta-suave);
 }
 
 .pn-item-meta {
@@ -764,6 +781,23 @@ button.pn-check:hover .pn-check-mark {
   align-items: center;
   gap: 4px;
   padding: 6px 0;
+}
+
+/* Com mouse, o Data só aparece na linha apontada ou com foco; no toque, sempre. */
+@media (hover: hover) and (pointer: fine) {
+  .pn-today .pn-item:not(:hover):not(:focus-within):not([data-late]) .pn-item-actions {
+    opacity: 0;
+  }
+}
+
+.pn-item-more .pn-item-body {
+  align-self: center;
+  font-size: 13px;
+}
+
+.pn-day-notice {
+  padding: 8px 0;
+  color: var(--tinta-suave);
 }
 
 .pn-item[data-done] .pn-item-title,
@@ -827,9 +861,6 @@ button.pn-check:hover .pn-check-mark {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 20px;
-  padding: 8px 0;
-  border-top: 1px solid var(--borda-suave);
-  border-bottom: 1px solid var(--borda-suave);
   color: var(--tinta-fraca);
   font-size: 13px;
 }
@@ -866,7 +897,7 @@ button.pn-check:hover .pn-check-mark {
 }
 
 .pn-quiet-strong {
-  color: var(--acento-tinta);
+  color: var(--tinta);
   font-weight: 600;
 }
 
@@ -875,20 +906,26 @@ button.pn-check:hover .pn-check-mark {
   align-items: center;
   gap: 4px;
   min-height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--borda);
+  padding: 0 8px;
   border-radius: 999px;
   color: var(--tinta-suave);
   font-size: 13px;
 }
 
 .pn-habit-chip:hover {
-  border-color: var(--borda-forte);
   color: var(--tinta);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (pointer: coarse) {
+  .pn-habit-chip,
+  .pn-quiet-link {
+    min-height: 36px;
+  }
 }
 
 .pn-habit-chip[aria-pressed="true"] {
-  border-color: transparent;
   background: var(--acento-suave);
   color: var(--acento-tinta);
   font-weight: 500;
@@ -1072,26 +1109,25 @@ button.pn-check:hover .pn-check-mark {
   opacity: 0.45;
 }
 
+/* Estreito, o mês mostra só quantos itens o dia tem; as palavras vêm a partir de 640 px. */
 .pn-cal-grid[data-view="mes"] .pn-cal-entries {
-  justify-content: center;
-  gap: 3px;
+  display: none;
 }
 
-.pn-cal-grid[data-view="mes"] .pn-cal-entry {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: currentColor;
-  font-size: 0;
+.pn-cal-count {
+  display: none;
 }
 
-.pn-cal-grid[data-view="mes"] .pn-cal-entry::before {
-  content: none;
+.pn-cal-grid[data-view="mes"] .pn-cal-count {
+  display: block;
+  color: var(--tinta-fraca);
+  font-size: 11px;
+  line-height: 16px;
 }
 
-.pn-cal-grid[data-view="mes"] .pn-cal-more {
-  font-size: 10px;
-  line-height: 6px;
+.pn-cal-grid[data-view="mes"] .pn-cal-day[aria-current="date"] .pn-cal-count,
+.pn-cal-grid[data-view="mes"] .pn-cal-day[aria-pressed="true"] .pn-cal-count {
+  color: var(--acento-tinta);
 }
 
 @container (min-width: 640px) {
@@ -1134,24 +1170,16 @@ button.pn-check:hover .pn-check-mark {
   }
 
   .pn-cal-grid[data-view="mes"] .pn-cal-entries {
+    display: flex;
     justify-content: flex-start;
   }
 
+  .pn-cal-grid[data-view="mes"] .pn-cal-count {
+    display: none;
+  }
+
   .pn-cal-grid[data-view="mes"] .pn-cal-entry {
-    width: auto;
-    height: auto;
-    border-radius: 0;
-    background: none;
     font-size: 12px;
-  }
-
-  .pn-cal-grid[data-view="mes"] .pn-cal-entry[data-done]::before {
-    content: "✓ ";
-  }
-
-  .pn-cal-grid[data-view="mes"] .pn-cal-more {
-    font-size: 12px;
-    line-height: 16px;
   }
 }
 
@@ -1197,6 +1225,11 @@ button.pn-check:hover .pn-check-mark {
   border: 1px solid var(--borda-forte);
   border-radius: 10px;
   background: var(--superficie);
+}
+
+.pn-menu-list {
+  display: flex;
+  flex-direction: column;
 }
 
 .pn-menu-item {
@@ -1285,7 +1318,13 @@ button.pn-check:hover .pn-check-mark {
 .pn-field textarea:focus,
 .pn-field select:focus {
   border-color: var(--acento);
-  outline: none;
+}
+
+.pn-field input:focus-visible,
+.pn-field textarea:focus-visible,
+.pn-field select:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 1px;
 }
 
 .pn-field-row {
@@ -1373,6 +1412,23 @@ button.pn-check:hover .pn-check-mark {
   width: 100%;
   min-height: 44px;
   text-align: left;
+}
+
+.pn-week-late {
+  color: var(--tinta-suave);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.pn-notice + .pn-notice {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--borda-suave);
+}
+
+.pn-notice-day {
+  margin-bottom: 4px;
+  font-size: 13px;
 }
 
 .pn-week-count {

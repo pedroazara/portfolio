@@ -24,7 +24,8 @@ interface ItemRowProps {
 
 /**
  * Uma linha da lista do dia e do plano. O ○ à esquerda é o único controle
- * de concluir; feito, vira ✓ e o texto fica cinza.
+ * de concluir; feito, vira ✓ e o texto fica cinza. O nome do botão diz o
+ * que ele faz ("Concluir …"/"Desmarcar …"), sem aria-pressed por cima.
  */
 export default function ItemRow({
   done = false,
@@ -46,10 +47,12 @@ export default function ItemRow({
           type="button"
           className="pn-check"
           aria-label={toggleLabel}
-          aria-pressed={done}
           aria-busy={busy || undefined}
-          disabled={busy}
-          onClick={onToggle}
+          // aria-disabled em vez de disabled: o foco fica no botão enquanto grava.
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (!busy) onToggle();
+          }}
         >
           <span className="pn-check-mark" aria-hidden="true">
             {done && <Check size={12} strokeWidth={3} />}

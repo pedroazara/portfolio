@@ -9,19 +9,19 @@ interface NewDayItemDialogProps {
   day: string;
   /** Com o Google conectado, grava direto na agenda; sem ele, abre o Google preenchido. */
   onCreateEvent?: (input: NewLiveEvent) => Promise<void>;
-  /** Sem hora vira tarefa do dia, se as tarefas aceitam data. */
-  onCreateTask?: (title: string, day: string) => Promise<void>;
+  /** O estado do Google ainda está carregando: o botão espera, em vez de abrir uma aba à toa. */
+  waiting?: boolean;
   onClose: () => void;
   /** Depois de abrir o Google numa aba nova. */
   onOpenedGoogle: () => void;
 }
 
 /**
- * "Criar no Google": com hora, é um compromisso no Google Agenda; sem hora,
- * uma tarefa com data (quando o banco tem a coluna) ou um evento de dia
- * inteiro.
+ * "Criar no Google": sempre um compromisso no Google Agenda. Com hora, das
+ * tantas às tantas; sem hora, o dia inteiro. Tarefa se cria pelo
+ * "+ Tarefa" do Hoje, não por aqui.
  */
-export default function NewDayItemDialog({ day, onCreateEvent, onCreateTask, onClose, onOpenedGoogle }: NewDayItemDialogProps) {
+export default function NewDayItemDialog({ day, onCreateEvent, waiting = false, onClose, onOpenedGoogle }: NewDayItemDialogProps) {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(day);
   const [start, setStart] = useState("");
@@ -31,13 +31,17 @@ export default function NewDayItemDialog({ day, onCreateEvent, onCreateTask, onC
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const savingRef = useRef(false);
-  const asTask = !start && Boolean(onCreateTask);
+  const badEnd = Boolean(start && end && end <= start);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const name = title.trim();
-    if (!name || !date || savingRef.current) return;
-    if (!asTask && !onCreateEvent) {
+    if (!name || !date || savingRef.current || waiting) return;
+    if (badEnd) {
+      setError("O fim precisa ser depois do início.");
+      return;
+    }
+    if (!onCreateEvent) {
       window.open(
         googleEventUrl({ title: name, date, start, end: start ? end : "", location: place, details }),
         "_blank",
@@ -50,8 +54,7 @@ export default function NewDayItemDialog({ day, onCreateEvent, onCreateTask, onC
     setSaving(true);
     setError("");
     try {
-      if (asTask) await onCreateTask!(name, date);
-      else await onCreateEvent!({ title: name, date, start, end: start ? end : "", location: place.trim(), details: details.trim() });
+      await onCreateEvent({ title: name, date, start, end: start ? end : "", location: place.trim(), details: details.trim() });
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não deu para salvar. Tente de novo.");
@@ -61,7 +64,7 @@ export default function NewDayItemDialog({ day, onCreateEvent, onCreateTask, onC
     }
   };
 
-  const submitLabel = asTask ? "Criar tarefa" : onCreateEvent ? "Salvar no Google" : "Abrir no Google Agenda";
+  const submitLabel = waiting ? "Carregando…" : onCreateEvent ? "Salvar no Google" : "Abrir no Google Agenda";
   return (
     <WorkspaceDialog
       title="Novo compromisso"
@@ -88,21 +91,15 @@ export default function NewDayItemDialog({ day, onCreateEvent, onCreateTask, onC
             <input type="time" value={end} disabled={!start} onChange={(event) => setEnd(event.target.value)} />
           </label>
         </div>
-        <p className="pn-quiet pn-field-hint">
-          {onCreateTask ? "Sem hora, vira uma tarefa do dia." : "Sem hora, fica o dia inteiro."}
-        </p>
-        {!asTask && (
-          <>
-            <label className="pn-field">
-              <span>Onde</span>
-              <input value={place} onChange={(event) => setPlace(event.target.value)} />
-            </label>
-            <label className="pn-field">
-              <span>Detalhes</span>
-              <textarea rows={3} value={details} onChange={(event) => setDetails(event.target.value)} />
-            </label>
-          </>
-        )}
+        <p className="pn-quiet pn-field-hint">Sem hora, fica o dia inteiro.</p>
+        <label className="pn-field">
+          <span>Onde</span>
+          <input value={place} onChange={(event) => setPlace(event.target.value)} />
+        </label>
+        <label className="pn-field">
+          <span>Detalhes</span>
+          <textarea rows={3} value={details} onChange={(event) => setDetails(event.target.value)} />
+        </label>
         {error && (
           <p role="alert" className="pn-error">
             {error}
@@ -112,10 +109,10 @@ export default function NewDayItemDialog({ day, onCreateEvent, onCreateTask, onC
           <button type="button" className="pn-button" onClick={onClose} disabled={saving}>
             Cancelar
           </button>
-          <button type="submit" className="pn-button pn-button-primary" disabled={!title.trim() || !date || saving}>
+          <button type="submit" className="pn-button pn-button-primary" disabled={!title.trim() || !date || saving || waiting}>
             {saving && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
             {submitLabel}
-            {!asTask && !onCreateEvent && <ArrowUpRight size={16} aria-hidden="true" />}
+            {!waiting && !onCreateEvent && <ArrowUpRight size={16} aria-hidden="true" />}
           </button>
         </div>
       </form>
