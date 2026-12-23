@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowUp, ChevronDown } from "lucide-react";
 import { TocEntry } from "../utils/toc";
 import { Language } from "../lib/translations";
@@ -113,6 +113,18 @@ export default function TableOfContents({ entries, language = "pt" }: TableOfCon
     };
   }, [entries]);
 
+  // Com títulos demais a lista rola por dentro; o da seção em leitura fica à vista.
+  const listaRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const lista = listaRef.current;
+    const link = lista?.querySelector<HTMLElement>("[aria-current]");
+    if (!lista || !link || lista.scrollHeight <= lista.clientHeight) return;
+    const topo = link.getBoundingClientRect().top - lista.getBoundingClientRect().top;
+    if (topo < 0 || topo + link.offsetHeight > lista.clientHeight) {
+      lista.scrollTop += topo - lista.clientHeight / 2;
+    }
+  }, [activeId]);
+
   if (entries.length === 0) return null;
 
   // Volta ao início do artigo — e, com ele, o hash da URL some sozinho: sem
@@ -139,7 +151,6 @@ export default function TableOfContents({ entries, language = "pt" }: TableOfCon
     <nav
       aria-label={t("Sumário", "Table of contents")}
       className={`sumario sticky ${STICKY_UNDER_HEADER_CLASS} max-h-[calc(100vh-9rem)] overflow-y-auto no-print`}
-      style={{ "--linhas": entries.length } as React.CSSProperties}
     >
       <button
         type="button"
@@ -162,7 +173,7 @@ export default function TableOfContents({ entries, language = "pt" }: TableOfCon
           {t("Sumário", "Contents")}
         </p>
 
-        <ul className="sumario-lista space-y-0.5 border-l border-borda-suave">
+        <ul ref={listaRef} className="sumario-lista space-y-0.5 border-l border-borda-suave">
           {entries.map((entry, indice) => {
             const isActive = indice === ativo;
             // A seção principal de uma subseção em leitura: marcada mais de leve.

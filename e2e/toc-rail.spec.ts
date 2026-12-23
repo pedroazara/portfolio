@@ -13,7 +13,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("the contents rail shows ticks and reveals the titles on hover", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  // A largura mínima do trilho é o caso mais apertado.
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/blog/sinal");
   const toc = page.getByRole("navigation", { name: "Sumário" });
   const label = toc.getByText("Amostragem", { exact: true });
@@ -31,6 +32,11 @@ test("the contents rail shows ticks and reveals the titles on hover", async ({ p
   await page.mouse.move(tick.x + 8, tick.y + tick.height / 2);
   await expect(label).toHaveCSS("opacity", "1");
   expect((await ticks.nth(1).boundingBox())!.y).toBeCloseTo(tick.y, 0);
+
+  // Aberto, o painel não invade o artigo.
+  const panel = (await toc.locator(".sumario-painel").boundingBox())!;
+  const article = (await page.locator("article.blog-article").boundingBox())!;
+  expect(panel.x + panel.width).toBeLessThan(article.x);
 
   await page.mouse.click(tick.x + 60, tick.y + tick.height / 2);
   await expect(page).toHaveURL(/#amostragem$/);
