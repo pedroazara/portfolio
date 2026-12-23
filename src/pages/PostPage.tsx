@@ -154,7 +154,7 @@ export default function PostPage({
     <div className="grid grid-cols-1 gap-x-12 gap-y-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,42rem)_minmax(0,1fr)]">
       {/* Sumário na margem esquerda, só quando há títulos e largura para ele;
           a coluna de leitura fica centrada, alinhada com o cabeçalho do blog. */}
-      <aside className="min-w-0 xl:col-start-1 xl:row-start-1 xl:w-44 xl:justify-self-end xl:pt-40">
+      <aside className="min-w-0 xl:col-start-1 xl:row-start-1 xl:w-full xl:max-w-60 xl:justify-self-end xl:pt-40">
         {toc.length > 0 && <TableOfContents entries={toc} language={language} />}
       </aside>
 

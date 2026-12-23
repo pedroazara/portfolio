@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowUp, ChevronDown } from "lucide-react";
 import { TocEntry } from "../utils/toc";
 import { Language } from "../lib/translations";
 import { STICKY_UNDER_HEADER_CLASS } from "../lib/cardStyle";
+import "./tableOfContents.css";
 
 interface TableOfContentsProps {
   entries: TocEntry[];
@@ -12,14 +13,13 @@ interface TableOfContentsProps {
 /**
  * Sumário lateral com destaque da seção em leitura.
  *
- * Mostra só as seções principais (`##`); as subseções (`###`) aparecem
- * embaixo da seção que está sendo lida, e somem quando a leitura passa para a
- * próxima. Com todos os títulos de uma vez, um projeto de 17 títulos virava
- * uma parede de texto do tamanho da tela numa coluna de 10rem.
+ * Com mouse e tela larga é um trilho de tracinhos, um por título (mais curto
+ * nas subseções): o da seção em leitura fica aceso e os já lidos, tingidos.
+ * Passar o mouse ou focar pelo teclado abre os textos num painel. As linhas têm
+ * altura fixa, então nada muda de lugar sob o ponteiro ao abrir.
  *
- * Fica preso logo abaixo do cabeçalho, e não centrado na altura da tela: como
- * a lista muda de tamanho ao abrir e fechar subseções, centrada ela pularia a
- * cada troca de seção.
+ * No celular e em telas de toque, sem hover, continua a lista escrita: só as
+ * seções principais, com as subseções da que está sendo lida.
  */
 export default function TableOfContents({ entries, language = "pt" }: TableOfContentsProps) {
   const t = (pt: string, en: string) => (language === "en" ? en : pt);
@@ -113,6 +113,18 @@ export default function TableOfContents({ entries, language = "pt" }: TableOfCon
     };
   }, [entries]);
 
+  // Com títulos demais a lista rola por dentro; o da seção em leitura fica à vista.
+  const listaRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const lista = listaRef.current;
+    const link = lista?.querySelector<HTMLElement>("[aria-current]");
+    if (!lista || !link || lista.scrollHeight <= lista.clientHeight) return;
+    const topo = link.getBoundingClientRect().top - lista.getBoundingClientRect().top;
+    if (topo < 0 || topo + link.offsetHeight > lista.clientHeight) {
+      lista.scrollTop += topo - lista.clientHeight / 2;
+    }
+  }, [activeId]);
+
   if (entries.length === 0) return null;
 
   // Volta ao início do artigo — e, com ele, o hash da URL some sozinho: sem
@@ -131,15 +143,14 @@ export default function TableOfContents({ entries, language = "pt" }: TableOfCon
   });
   const ativo = entries.findIndex((entry) => entry.id === activeId);
   const secaoAtiva = ativo >= 0 ? secaoDe[ativo] : -1;
-  const visiveis = entries
-    .map((entry, indice) => ({ entry, indice }))
-    .filter(({ entry, indice }) => entry.level !== 3 || secaoDe[indice] === -1 || secaoDe[indice] === secaoAtiva);
+  const recolhida = (entry: TocEntry, indice: number) =>
+    entry.level === 3 && secaoDe[indice] !== -1 && secaoDe[indice] !== secaoAtiva;
   const totalSecoes = entries.filter((entry) => entry.level !== 3).length || entries.length;
 
   return (
     <nav
       aria-label={t("Sumário", "Table of contents")}
-      className={`sticky ${STICKY_UNDER_HEADER_CLASS} max-h-[calc(100vh-9rem)] overflow-y-auto no-print`}
+      className={`sumario sticky ${STICKY_UNDER_HEADER_CLASS} max-h-[calc(100vh-9rem)] overflow-y-auto no-print`}
     >
       <button
         type="button"
@@ -156,22 +167,30 @@ export default function TableOfContents({ entries, language = "pt" }: TableOfCon
           className={`h-4 w-4 text-tinta-fraca transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`}
         />
       </button>
+      <div className="sumario-painel" aria-hidden="true" />
       <div className={expanded ? "block" : "hidden xl:block"}>
-        <p className="mb-3 hidden font-mono text-[11px] font-bold uppercase tracking-wider text-tinta-fraca xl:block">
+        <p className="sumario-rotulo mb-3 hidden font-mono text-[11px] font-bold uppercase tracking-wider text-tinta-fraca xl:block">
           {t("Sumário", "Contents")}
         </p>
 
-        <ul className="space-y-0.5 border-l border-borda-suave">
-          {visiveis.map(({ entry, indice }) => {
+        <ul ref={listaRef} className="sumario-lista space-y-0.5 border-l border-borda-suave">
+          {entries.map((entry, indice) => {
             const isActive = indice === ativo;
             // A seção principal de uma subseção em leitura: marcada mais de leve.
             const contemAtivo = !isActive && indice === secaoAtiva;
             return (
-              <li key={entry.id}>
+              <li
+                key={entry.id}
+                className={recolhida(entry, indice) ? "sumario-recolhida" : undefined}
+                data-sub={entry.level === 3 || undefined}
+                data-lida={indice < ativo || undefined}
+                style={{ "--i": indice } as React.CSSProperties}
+              >
                 <a
                   href={`#${entry.id}`}
                   aria-current={isActive ? "location" : undefined}
-                  className={`-ml-px block min-w-0 border-l-2 py-1.5 pr-2 text-xs leading-snug transition-colors ${
+                  title={entry.text}
+                  className={`sumario-link -ml-px block min-w-0 border-l-2 py-1.5 pr-2 text-xs leading-snug transition-colors ${
                     entry.level === 3 ? "pl-6" : "pl-3 font-medium"
                   } ${
                     isActive
@@ -183,7 +202,8 @@ export default function TableOfContents({ entries, language = "pt" }: TableOfCon
                           : "border-transparent text-tinta-suave hover:text-tinta"
                   }`}
                 >
-                  {entry.text}
+                  <span className="sumario-traco" aria-hidden="true" />
+                  <span className="sumario-texto">{entry.text}</span>
                 </a>
               </li>
             );
@@ -194,10 +214,11 @@ export default function TableOfContents({ entries, language = "pt" }: TableOfCon
         <button
           type="button"
           onClick={voltarAoTopo}
-          className="group mt-5 hidden items-center gap-1.5 text-xs font-semibold text-tinta-suave transition-colors hover:text-acento xl:flex"
+          style={{ "--i": entries.length } as React.CSSProperties}
+          className="sumario-topo group mt-5 hidden items-center gap-1.5 text-xs font-semibold text-tinta-suave transition-colors hover:text-acento xl:flex"
         >
           <ArrowUp className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5" />
-          {t("Voltar ao início", "Back to top")}
+          <span className="sumario-texto">{t("Voltar ao início", "Back to top")}</span>
         </button>
       </div>
     </nav>

@@ -5,6 +5,7 @@ import { Project, ProjectCategory, BlogPost } from "../types";
 import { FolderKanban, Plus, Edit2, Trash2, Settings, Info, Search, ArrowLeft, ArrowUpRight } from "lucide-react";
 import EditModal from "./EditModal";
 import ConfirmModal from "./ConfirmModal";
+import ProjectPreviewCard from "./ProjectPreviewCard";
 import { ReorderableList, mergeReorderedSubset } from "./Reorderable";
 import ProjectCover from "./ProjectCover";
 import MarkdownRenderer from "./MarkdownRenderer";
@@ -493,12 +494,10 @@ export default function ProjectSection({
             const inProgress = proj.emAndamento || ["Em andamento", "em_andamento", "In Progress"].includes(proj.status || "");
             const planned = proj.emPlanejamento || ["Em planejamento", "em_planejamento", "Planning"].includes(proj.status || "");
             return (
-              <article
-                tabIndex={0}
-                role="link"
-                aria-label={title}
-                onKeyDown={e => { if (e.target === e.currentTarget && e.key === "Enter") { e.preventDefault(); e.currentTarget.click(); } }}
-                onClick={() => {
+              <ProjectPreviewCard
+                title={title}
+                description={(language === "en" && proj.descriptionEn) ? proj.descriptionEn : proj.description}
+                onOpen={() => {
                   if (isStandalonePage) {
                     navigate(lp(`/projetos/${encodeURIComponent(slugOf(proj))}`), { state: { projectListSearch: location.search } });
                   } else if (onSelectProject) {
@@ -507,8 +506,8 @@ export default function ProjectSection({
                     navigate(lp(`/projetos/${encodeURIComponent(slugOf(proj))}`));
                   }
                 }}
-                className="project-preview group relative flex h-full min-w-0 flex-col rounded-2xl border border-borda bg-superficie cursor-pointer print-border print-shadow-none print-translate-none print-break-inside-avoid"
               >
+                {(description) => (<>
                 {/* Alça de arrastar — só existe quando a lista está reordenável
                     (aba "Todos", sem busca ativa). */}
                 {dragHandle && (
@@ -559,13 +558,11 @@ export default function ProjectSection({
                     {title}
                   </h3>
 
-                  <div className="mt-3 mb-6 text-sm leading-relaxed text-tinta-suave line-clamp-3 font-sans print:line-clamp-none overflow-hidden">
-                    <MarkdownRenderer content={(language === "en" && proj.descriptionEn) ? proj.descriptionEn : proj.description} className="text-sm leading-relaxed text-tinta-suave font-sans space-y-1" />
-                  </div>
+                  {description}
 
                   {/* Actions / Links */}
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-borda-suave pt-4 no-print print:hidden">
-                    <span className="inline-flex items-center gap-2 text-xs font-semibold text-acento">
+                    <span className="projeto-convite inline-flex items-center gap-2 text-xs font-semibold text-acento">
                       {language === "en" ? "View project" : "Ver projeto"}<ArrowUpRight className="project-preview-arrow h-4 w-4" aria-hidden="true" />
                     </span>
                     {(inProgress || planned) && <span className="inline-flex items-center gap-1.5 text-[11px] text-tinta-suave">
@@ -601,7 +598,8 @@ export default function ProjectSection({
                     {proj.githubUrl && <div><span className="font-semibold">Código:</span> {proj.githubUrl}</div>}
                   </div>
                 </div>
-              </article>
+                </>)}
+              </ProjectPreviewCard>
             );
           }}
         </ReorderableList>

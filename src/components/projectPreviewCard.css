@@ -1,0 +1,53 @@
+/**
+ * Expansão do cartão de projeto no hover (ProjectPreviewCard + useExpansao).
+ * Mesma curva e mesmas cores da entrada do blog, sem os efeitos de luz.
+ */
+.projeto-cartao { --curva: cubic-bezier(0.22, 1, 0.36, 1); }
+.projeto-cartao[data-montado] { z-index: 10; }
+.projeto-cartao[data-aberto] { z-index: 20; }
+
+/* O anel de foco contorna o cartão que cresce, não o lugar dele na grade. */
+.projeto-cartao:focus-visible { outline: none; }
+.projeto-cartao:focus-visible .project-preview {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+.projeto-cartao .project-preview {
+  transition: border-color 300ms ease, box-shadow 420ms ease, transform 520ms var(--curva);
+}
+.projeto-cartao[data-aberto] .project-preview {
+  border-color: color-mix(in srgb, var(--acento) 55%, var(--borda));
+  box-shadow:
+    0 28px 60px -28px color-mix(in srgb, var(--acento) 45%, transparent),
+    0 10px 28px -18px color-mix(in srgb, var(--tinta) 30%, transparent);
+}
+
+/* Antes de passar por cima do vizinho de baixo, o texto usa o espaço do próprio
+   cartão: sobe sobre a parte de baixo da capa. */
+.projeto-cartao .project-preview-body {
+  position: relative;
+  border-radius: 0 0 1rem 1rem;
+  background: var(--superficie);
+  transition: margin-top 520ms var(--curva), box-shadow 300ms ease;
+}
+.projeto-cartao[data-aberto] .project-preview-body {
+  margin-top: calc(min(var(--cresce, 0px), 5rem) * -1);
+  box-shadow: 0 -1px 0 var(--borda);
+}
+
+.projeto-descricao { transition: height 520ms var(--curva); }
+
+/* Convite: "Ver projeto" ganha um sublinhado que se estende. */
+.projeto-convite {
+  padding-bottom: 2px;
+  background: linear-gradient(var(--acento), var(--acento)) 0 100% / 0 1.5px no-repeat;
+  transition: background-size 500ms var(--curva);
+}
+.projeto-cartao[data-aberto] .projeto-convite { background-size: 100% 1.5px; }
+
+/* A moldura da seção (SECTION_CARD_CLASS) corta o que passa dela, e um cartão
+   aberto na última linha passa. Aqui só o halo do canto continua recortado,
+   na mesma borda: ele fica 7rem acima e 6rem à direita da moldura. */
+#projetos { overflow: visible; overflow-x: clip; }
+#projetos::after { clip-path: inset(7rem 6rem -10rem -10rem round 0 1.5rem 0 0); }
