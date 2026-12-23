@@ -1,4 +1,7 @@
-import type { AdminTask, TaskStatus } from "./adminToolsService";
+import type { AdminNote, AdminTask, TaskStatus } from "./adminToolsService";
+import type { AdminWorkspaceProject, WorkspaceProjectFields } from "./workspaceProjectsService";
+import { shiftDay } from "./dailyUpdates";
+import { daysBetween, formatDayMonth, formatShortDay, instantDay } from "./painelCalendar";
 
 /**
  * Regras puras do quadro de tarefas (Ideias) e das tarefas de projeto.
@@ -91,4 +94,165 @@ export function applyMoves(tasks: AdminTask[], moves: TaskMove[]): AdminTask[] {
     const move = byId.get(task.id);
     return move ? { ...task, status: move.status, position: move.position } : task;
   });
+}
+
+// ------------------------------------------------------------------ ideias
+
+
+/** Título (a primeira linha não vazia) e o resto do texto de uma ideia. */
+export function splitIdea(note: Pick<AdminNote, "title" | "content">): { title: string; rest: string } {
+  const lines = note.content.split("\n");
+  const first = lines.findIndex((line) => line.trim());
+  if (note.title?.trim()) return { title: note.title.trim(), rest: note.content.trim() };
+  if (first < 0) return { title: "Ideia sem texto", rest: "" };
+  return { title: lines[first].trim(), rest: lines.slice(first + 1).join("\n").trim() };
+}
+
+/** Mais novas em cima; as de mais de `days` dias vão para "Mais antigas". */
+export function ideaGroups(
+  notes: AdminNote[],
+  today: string,
+  days = 14,
+): { recent: AdminNote[]; older: AdminNote[] } {
+  const limit = shiftDay(today, -days);
+  const sorted = [...notes].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const day = (note: AdminNote) => instantDay(note.created_at) || today;
+  return {
+    recent: sorted.filter((note) => day(note) >= limit),
+    older: sorted.filter((note) => day(note) < limit),
+  };
+}
+
+/** Busca sem acento e sem caixa no título e no texto. */
+export function searchIdeas(notes: AdminNote[], query: string): AdminNote[] {
+  const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return notes;
+  return notes.filter((note) => {
+    const text = fold(`${note.title ?? ""} ${note.content}`);
+    return words.every((word) => text.includes(word));
+  });
+}
+
+// --------------------------------------------------------------- projetos
+
+/** As tarefas do projeto que ainda existem (ids órfãos somem). */
+export function projectTasks(project: Pick<AdminWorkspaceProject, "task_ids">, tasks: AdminTask[]): AdminTask[] {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  return project.task_ids.flatMap((id) => {
+    const task = byId.get(id);
+    return task ? [task] : [];
+  });
+}
+
+/** Pendentes por data (sem data no fim), depois as feitas, mais novas primeiro. */
+export function sortProjectTasks(tasks: AdminTask[]): AdminTask[] {
+  const rank = (task: AdminTask) => (task.status === "done" ? 2 : task.due_date ? 0 : 1);
+  return [...tasks].sort((a, b) => {
+    const byRank = rank(a) - rank(b);
+    if (byRank) return byRank;
+    if (a.status === "done") return b.updated_at.localeCompare(a.updated_at);
+    if (a.due_date && b.due_date && a.due_date !== b.due_date) return a.due_date.localeCompare(b.due_date);
+    if (a.status !== b.status) return a.status === "doing" ? -1 : 1;
+    return a.position - b.position || a.created_at.localeCompare(b.created_at);
+  });
+}
+
+/**
+ * A próxima tarefa do projeto: a escolhida (`next_task_id`) se ainda existe
+ * e não está feita; senão a primeira pendente na ordem por data.
+ */
+export function nextProjectTask(
+  project: Pick<AdminWorkspaceProject, "task_ids" | "next_task_id">,
+  tasks: AdminTask[],
+): AdminTask | undefined {
+  const own = projectTasks(project, tasks);
+  const chosen = own.find((task) => task.id === project.next_task_id && task.status !== "done");
+  return chosen ?? sortProjectTasks(own).find((task) => task.status !== "done");
+}
+
+/** O projeto (não concluído primeiro) em que a tarefa está. */
+export function projectOfTask(projects: AdminWorkspaceProject[], taskId: string): AdminWorkspaceProject | undefined {
+  return projects.find((project) => project.task_ids.includes(taskId));
+}
+
+/** Liga a tarefa ao projeto. */
+export function linkTaskPatch(
+  project: Pick<AdminWorkspaceProject, "task_ids">,
+  taskId: string,
+): Pick<WorkspaceProjectFields, "task_ids"> {
+  return { task_ids: Array.from(new Set([...project.task_ids, taskId])) };
+}
+
+/** Desliga a tarefa; se era a próxima, zera a próxima no mesmo patch. */
+export function unlinkTaskPatch(
+  project: Pick<AdminWorkspaceProject, "task_ids" | "next_task_id">,
+  taskId: string,
+): Partial<Pick<WorkspaceProjectFields, "task_ids" | "next_task_id">> {
+  return {
+    task_ids: project.task_ids.filter((id) => id !== taskId),
+    ...(project.next_task_id === taskId ? { next_task_id: null } : {}),
+  };
+}
+
+/**
+ * O prazo numa linha: "venceu dia 20" (ou "venceu 20 nov" de outro mês),
+ * "vence hoje", "sex 25" nesta semana e na próxima, "15 jan" depois.
+ */
+export function dueLabel(due: string, today: string): string {
+  if (due === today) return "vence hoje";
+  if (due < today) {
+    return due.slice(0, 7) === today.slice(0, 7) ? `venceu dia ${Number(due.slice(8))}` : `venceu ${formatDayMonth(due, today)}`;
+  }
+  return daysBetween(today, due).length <= 8 ? formatShortDay(due) : formatDayMonth(due, today);
+}
+
+export interface LegacyTaskDraft {
+  /** Id do item no checklist ou na etapa, para tirar de lá depois. */
+  sourceId: string;
+  source: "checklist" | "milestone";
+  title: string;
+  due_date: string | null;
+  status: TaskStatus;
+}
+
+/** Itens do checklist e etapas antigos como tarefas (feitos continuam feitos). */
+export function legacyAsTasks(project: Pick<AdminWorkspaceProject, "checklist_items" | "milestones">): LegacyTaskDraft[] {
+  return [
+    ...(project.milestones ?? []).map((item) => ({
+      sourceId: item.id,
+      source: "milestone" as const,
+      title: item.title,
+      due_date: item.due_date,
+      status: (item.completed ? "done" : "todo") as TaskStatus,
+    })),
+    ...(project.checklist_items ?? []).map((item) => ({
+      sourceId: item.id,
+      source: "checklist" as const,
+      title: item.title,
+      due_date: item.due_date,
+      status: (item.completed ? "done" : "todo") as TaskStatus,
+    })),
+  ];
+}
+
+/**
+ * O patch que tira do projeto os itens já convertidos e liga as tarefas
+ * criadas. Itens que surgiram depois (outra aba) ficam onde estão.
+ */
+export function legacyMovedPatch(
+  project: Pick<AdminWorkspaceProject, "task_ids" | "checklist_items" | "milestones">,
+  moved: { sourceId: string; source: "checklist" | "milestone"; taskId: string }[],
+): Pick<WorkspaceProjectFields, "task_ids" | "checklist_items" | "milestones"> {
+  const checklist = new Set(moved.filter((item) => item.source === "checklist").map((item) => item.sourceId));
+  const milestones = new Set(moved.filter((item) => item.source === "milestone").map((item) => item.sourceId));
+  const keptMilestones = (project.milestones ?? []).filter((item) => !milestones.has(item.id));
+  const keptIds = new Set(keptMilestones.map((item) => item.id));
+  return {
+    task_ids: Array.from(new Set([...project.task_ids, ...moved.map((item) => item.taskId)])),
+    milestones: keptMilestones,
+    checklist_items: (project.checklist_items ?? [])
+      .filter((item) => !checklist.has(item.id))
+      .map((item) => (item.milestone_id && !keptIds.has(item.milestone_id) ? { ...item, milestone_id: null } : item)),
+  };
 }

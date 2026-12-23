@@ -20,7 +20,11 @@ function relativeTime(iso: string): string {
 
 function wordCount(text: string): number { return text.trim() ? text.trim().split(/\s+/).length : 0; }
 
-export default function DraftsPanel({ requestedId }: { requestedId?: string | null }) {
+/**
+ * Com `requestedEdit`, o rascunho pedido abre no modo escrever (o que veio
+ * de "Escrever sobre isso").
+ */
+export default function DraftsPanel({ requestedId, requestedEdit = false }: { requestedId?: string | null; requestedEdit?: boolean }) {
   const [drafts, setDrafts] = useState<AdminDraft[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,9 +80,33 @@ export default function DraftsPanel({ requestedId }: { requestedId?: string | nu
     appliedRequestedId.current = requestedId;
     setSelectedId(requestedId);
     setTagsText(requested.tags.join(", "));
-    setView("preview");
+    setView(requestedEdit ? "edit" : "preview");
     setQuery("");
-  }, [requestedId, drafts]);
+  }, [requestedId, requestedEdit, drafts]);
+
+  // Rascunhos criados fora daqui (Ideias → "Escrever sobre isso") entram na
+  // lista sem recarregar, para o "Abrir" achar o rascunho.
+  useEffect(() => {
+    const onCreated = (event: Event) => {
+      const detail = (event as CustomEvent<{ type?: string; item?: AdminDraft }>).detail;
+      if (detail?.type !== "draft" || !detail.item?.id) return;
+      const item = detail.item;
+      setDrafts((prev) => (prev.some((draft) => draft.id === item.id) ? prev : [item, ...prev]));
+    };
+    const onRemoved = (event: Event) => {
+      const detail = (event as CustomEvent<{ type?: string; id?: string }>).detail;
+      if (detail?.type !== "draft" || !detail.id) return;
+      const id = detail.id;
+      setDrafts((prev) => prev.filter((draft) => draft.id !== id));
+      setSelectedId((current) => (current === id ? null : current));
+    };
+    window.addEventListener("admin-workspace-entry-created", onCreated);
+    window.addEventListener("admin-workspace-entry-removed", onRemoved);
+    return () => {
+      window.removeEventListener("admin-workspace-entry-created", onCreated);
+      window.removeEventListener("admin-workspace-entry-removed", onRemoved);
+    };
+  }, []);
 
   useEffect(() => {
     listDrafts().then((list) => {

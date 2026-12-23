@@ -99,6 +99,13 @@ export function formatShortDay(day: string): string {
   return `${WEEKDAYS_SHORT[weekday(day)]} ${parts(day)[2]}`;
 }
 
+/** "20 dez"; com o ano quando não é o de `today` ("3 jan 2028"). */
+export function formatDayMonth(day: string, today?: string): string {
+  const [year, month, date] = parts(day);
+  const base = `${date} ${MONTHS_SHORT[month - 1]}`;
+  return today && today.slice(0, 4) !== day.slice(0, 4) ? `${base} ${year}` : base;
+}
+
 /** "21–27 dez", "28 dez – 3 jan". */
 export function formatRange(from: string, to: string): string {
   const [, fromMonth, fromDate] = parts(from);

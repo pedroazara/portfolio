@@ -1485,6 +1485,253 @@ button.pn-check:hover .pn-check-mark {
 
 /* ------------------------------------------------------------ desktop */
 
+/* ------------------------------------------------------------ Ideias e quadro */
+
+.pn-ideas {
+  container-type: inline-size;
+}
+
+.pn-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@container (min-width: 720px) {
+  .pn-board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+.pn-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px;
+  border-radius: 12px;
+}
+
+.pn-column[data-over] {
+  background: var(--acento-suave);
+}
+
+.pn-column-title {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--tinta-suave);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.pn-column-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pn-column-empty {
+  padding: 12px 4px;
+  color: var(--tinta-fraca);
+  font-size: 13px;
+}
+
+.pn-search,
+.dark .pn-search {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--borda) !important;
+  border-radius: 8px;
+  background: var(--superficie) !important;
+  color: var(--tinta) !important;
+  font: inherit;
+}
+
+.pn-search:focus,
+.dark .pn-search:focus {
+  border-color: var(--acento) !important;
+  outline: none;
+}
+
+.pn-idea,
+.pn-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie);
+}
+
+.pn-idea {
+  padding: 4px 4px 4px 12px;
+}
+
+.pn-idea[aria-busy] {
+  opacity: 0.6;
+}
+
+.pn-idea-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 0;
+  text-align: left;
+}
+
+.pn-idea-title {
+  overflow-wrap: anywhere;
+  color: var(--tinta);
+}
+
+.pn-idea-rest {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--tinta-fraca);
+  font-size: 13px;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.pn-idea-actions,
+.pn-task-side {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0;
+  padding-top: 2px;
+}
+
+.pn-idea-actions .pn-icon-button,
+.pn-task-side .pn-icon-button {
+  width: 36px;
+  height: 36px;
+}
+
+.pn-task {
+  padding: 0 4px 0 0;
+}
+
+.pn-task[data-dragging] {
+  opacity: 0.4;
+}
+
+.pn-task-body {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+}
+
+.pn-task-title {
+  display: block;
+  max-width: 100%;
+  color: var(--tinta);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.pn-task-title:hover,
+.pn-idea-text:hover .pn-idea-title {
+  color: var(--acento-tinta);
+}
+
+.pn-item[data-done] .pn-task-title {
+  color: var(--tinta-fraca);
+}
+
+.pn-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 4px;
+}
+
+.pn-meta-button {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 28px;
+  overflow: hidden;
+  color: var(--tinta-fraca);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pn-meta-button:hover {
+  color: var(--tinta);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pn-meta-button[data-late] {
+  color: var(--acento-tinta);
+}
+
+.pn-task-grip {
+  cursor: grab;
+  touch-action: none;
+}
+
+.pn-task-overlay {
+  padding: 12px 16px;
+  border: 1px solid var(--acento);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--tinta);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+.pn-board-add {
+  flex: none;
+  padding: 0;
+}
+
+.pn-older {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.pn-done .pn-list {
+  max-width: 640px;
+}
+
+.pn-menu-start {
+  right: auto;
+  left: 0;
+}
+
+.pn-button-danger {
+  color: var(--pn-erro);
+}
+
+.pn-dialog-footer-split {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.pn-dialog-footer-end {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
 @media (min-width: 768px) {
   .pn-root {
     display: grid;

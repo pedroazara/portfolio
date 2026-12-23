@@ -1,7 +1,6 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Loader2, X } from "lucide-react";
-import TasksBoard from "../components/TasksBoard";
 import LinkVault from "../components/LinkVault";
 import DraftsPanel from "../components/DraftsPanel";
 import ProjectsPanel from "../components/admin/ProjectsPanel";
@@ -13,6 +12,7 @@ import { IdeaCaptureDialog } from "../components/painel/IdeaCapture";
 import { ToastProvider, useToast } from "../components/painel/Toast";
 import HabitsDialog from "../components/painel/HabitsDialog";
 import TodayPage from "../components/painel/TodayPage";
+import IdeasPage from "../components/painel/IdeasPage";
 import { AdminHubTab, adminHubPath, HABITS_PARAM, withoutParam } from "../lib/adminHubTabs";
 import { usePersonalWorkspace } from "../hooks/usePersonalWorkspace";
 import { useWorkspaceProjects } from "../hooks/useWorkspaceProjects";
@@ -30,7 +30,6 @@ export type { AdminHubTab } from "../lib/adminHubTabs";
 
 /** Título das telas que ainda não desenham o próprio. */
 const PAGE_TITLE: Partial<Record<AdminHubTab, string>> = {
-  ideias: "Ideias",
   estudos: "Plano da Sapê",
   rascunhos: "Rascunhos",
   links: "Links",
@@ -205,7 +204,18 @@ function Hub({
                 onOpenHabits={() => setHabitsOpen(true)}
               />
             )}
-            {tab === "ideias" && <TasksBoard requestedId={requestedId} />}
+            {tab === "ideias" && (
+              <IdeasPage
+                notes={data.notes}
+                tasks={data.tasks}
+                loading={loading}
+                error={error}
+                onRetry={() => void refresh()}
+                projects={projectState.projects}
+                path={path}
+                requestedId={requestedId}
+              />
+            )}
             {tab === "projetos" && (
               <ProjectsPanel
                 projects={projectState.projects}
@@ -254,7 +264,10 @@ function Hub({
           {/* Fica montado depois da primeira visita: é ele que grava o texto pendente ao sair. */}
           {(visitedEditors.has("rascunhos") || tab === "rascunhos") && (
             <div hidden={tab !== "rascunhos"}>
-              <DraftsPanel requestedId={tab === "rascunhos" ? requestedId : null} />
+              <DraftsPanel
+                requestedId={tab === "rascunhos" ? requestedId : null}
+                requestedEdit={tab === "rascunhos" && params.get("editar") === "1"}
+              />
             </div>
           )}
         </div>

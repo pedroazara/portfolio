@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { AdminTask } from "../adminToolsService";
-import { applyMoves, columnTasks, moveTo, nextPosition, planDrop, recentDone } from "../painelTasks";
+import {
+  applyMoves,
+  columnTasks,
+  ideaGroups,
+  moveTo,
+  nextPosition,
+  planDrop,
+  recentDone,
+  searchIdeas,
+  splitIdea,
+} from "../painelTasks";
 
 const task = (id: string, patch: Partial<AdminTask> = {}): AdminTask => ({
   id, title: id, notes: null, status: "todo", position: 0, due_date: null,
@@ -79,5 +89,41 @@ describe("colunas", () => {
   it("lista as feitas mais recentes primeiro, com limite", () => {
     expect(recentDone(board).map((item) => item.id)).toEqual(["d2", "d1", "d3"]);
     expect(recentDone(board, 2)).toHaveLength(2);
+  });
+});
+
+describe("ideias", () => {
+  const note = (id: string, created: string, content: string, title: string | null = null) => ({
+    id, title, content, created_at: created, updated_at: created,
+  });
+
+  it("separa a primeira linha do resto", () => {
+    expect(splitIdea(note("a", "", "\n  Medir vibração \nna colhedora\ncom o ESP32"))).toEqual({
+      title: "Medir vibração",
+      rest: "na colhedora\ncom o ESP32",
+    });
+    expect(splitIdea(note("b", "", "Só uma linha"))).toEqual({ title: "Só uma linha", rest: "" });
+    expect(splitIdea(note("c", "", "   "))).toEqual({ title: "Ideia sem texto", rest: "" });
+    expect(splitIdea(note("d", "", "corpo", "Título antigo"))).toEqual({ title: "Título antigo", rest: "corpo" });
+  });
+
+  it("deixa as de mais de 14 dias em Mais antigas, as novas em cima", () => {
+    const notes = [
+      note("velha", "2026-12-01T12:00:00.000Z", "x"),
+      note("nova", "2026-12-23T12:00:00.000Z", "x"),
+      note("limite", "2026-12-09T12:00:00.000Z", "x"),
+      note("ontem", "2026-12-22T12:00:00.000Z", "x"),
+    ];
+    const groups = ideaGroups(notes, "2026-12-23");
+    expect(groups.recent.map((item) => item.id)).toEqual(["nova", "ontem", "limite"]);
+    expect(groups.older.map((item) => item.id)).toEqual(["velha"]);
+  });
+
+  it("busca sem acento e com todas as palavras", () => {
+    const notes = [note("a", "", "Calibração do sensor"), note("b", "", "Sensor de café"), note("c", "", "Outra coisa")];
+    expect(searchIdeas(notes, "calibracao").map((item) => item.id)).toEqual(["a"]);
+    expect(searchIdeas(notes, "SENSOR").map((item) => item.id)).toEqual(["a", "b"]);
+    expect(searchIdeas(notes, "sensor café").map((item) => item.id)).toEqual(["b"]);
+    expect(searchIdeas(notes, "  ")).toHaveLength(3);
   });
 });

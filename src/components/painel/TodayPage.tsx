@@ -11,6 +11,7 @@ import QuietLine from "./QuietLine";
 import { IdeaField } from "./IdeaCapture";
 import { useToast } from "./Toast";
 import { useStudyToggle } from "./useStudyToggle";
+import { useToday } from "./useToday";
 import { useGoogleAgenda } from "../../hooks/useGoogleAgenda";
 import { useStudyPlan } from "../../hooks/useStudyPlan";
 import { useDailyTips } from "../../hooks/useDailyTips";
@@ -22,7 +23,7 @@ import {
   updateTask,
   type AdminTask,
 } from "../../lib/adminToolsService";
-import { kindLabel, shiftDay, todayKey, type DailyUpdate } from "../../lib/dailyUpdates";
+import { kindLabel, shiftDay, type DailyUpdate } from "../../lib/dailyUpdates";
 import {
   buildCalendar,
   dayAgenda,
@@ -54,16 +55,6 @@ interface TodayPageProps {
   projects: AdminWorkspaceProject[];
   path: (tab: AdminHubTab) => string;
   onOpenHabits: () => void;
-}
-
-/** O dia de hoje em São Paulo, que vira sozinho à meia-noite. */
-function useToday(): string {
-  const [today, setToday] = useState(() => todayKey());
-  useEffect(() => {
-    const timer = window.setInterval(() => setToday(todayKey()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return today;
 }
 
 const parts = (day: string) => day.split("-").map(Number) as [number, number, number];

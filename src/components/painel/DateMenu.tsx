@@ -12,6 +12,14 @@ interface DateMenuProps {
   itemLabel: string;
   onPick: (day: string | null) => void;
   disabled?: boolean;
+  /** Mostra isto no botão ("sex 25") em vez de "Data"; o nome passa a incluir o texto. */
+  display?: string;
+  /** Marca o botão como atrasado (cor do acento). */
+  late?: boolean;
+  /** Abre para a direita do botão. */
+  alignStart?: boolean;
+  /** Botão discreto, sem borda (cartões de tarefa). */
+  quiet?: boolean;
 }
 
 /**
@@ -19,7 +27,18 @@ interface DateMenuProps {
  * visível · Escolher dia · Tirar data. Fecha com Esc, com um clique fora ou
  * ao escolher.
  */
-export default function DateMenu({ today, weekFrom, value, itemLabel, onPick, disabled }: DateMenuProps) {
+export default function DateMenu({
+  today,
+  weekFrom,
+  value,
+  itemLabel,
+  onPick,
+  disabled,
+  display,
+  late = false,
+  alignStart = false,
+  quiet = false,
+}: DateMenuProps) {
   const [open, setOpen] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [chosen, setChosen] = useState("");
@@ -79,18 +98,19 @@ export default function DateMenu({ today, weekFrom, value, itemLabel, onPick, di
       <button
         ref={button}
         type="button"
-        className="pn-chip-button"
+        className={quiet ? `pn-meta-button${display ? " pn-mono" : ""}` : "pn-chip-button"}
+        data-late={late || undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={`Data de ${itemLabel}`}
+        aria-label={display ? `Data de ${itemLabel}: ${display}` : `Data de ${itemLabel}`}
         disabled={disabled}
         onClick={() => (open ? close(false) : setOpen(true))}
       >
-        Data
+        {display ?? "Data"}
       </button>
       {open && (
-        <div className="pn-menu" id={menuId} role="menu" aria-label={`Data de ${itemLabel}`}>
+        <div className={`pn-menu${alignStart ? " pn-menu-start" : ""}`} id={menuId} role="menu" aria-label={`Data de ${itemLabel}`}>
           {options.map((option, index) => (
             <React.Fragment key={`${option.label}-${option.day}`}>
               {index === 2 && <div className="pn-menu-rule" role="separator" />}
