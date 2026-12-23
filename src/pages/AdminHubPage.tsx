@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Loader2, X } from "lucide-react";
 import LinkVault from "../components/LinkVault";
 import DraftsPanel from "../components/DraftsPanel";
-import ProjectsPanel from "../components/admin/ProjectsPanel";
+import ProjectsPage from "../components/painel/ProjectsPage";
 import StudyPanel from "../components/admin/StudyPanel";
 import EditLogPanel from "../components/admin/EditLogPanel";
 import type { PortfolioAdminPanelProps } from "../components/admin/PortfolioAdminPanel";
@@ -217,7 +217,7 @@ function Hub({
               />
             )}
             {tab === "projetos" && (
-              <ProjectsPanel
+              <ProjectsPage
                 projects={projectState.projects}
                 portfolioProjects={portfolioProjects}
                 portfolioLoading={portfolioLoading}

@@ -1,15 +1,26 @@
 import { describe, expect, it } from "vitest";
 import type { AdminTask } from "../adminToolsService";
+import type { AdminWorkspaceProject } from "../workspaceProjectsService";
 import {
   applyMoves,
   columnTasks,
+  dueLabel,
   ideaGroups,
+  legacyAsTasks,
+  legacyMovedPatch,
+  linkTaskPatch,
   moveTo,
   nextPosition,
+  nextProjectTask,
   planDrop,
+  projectOfTask,
+  projectTasks,
   recentDone,
   searchIdeas,
+  sortProjectTasks,
   splitIdea,
+  splitProjects,
+  unlinkTaskPatch,
 } from "../painelTasks";
 
 const task = (id: string, patch: Partial<AdminTask> = {}): AdminTask => ({
@@ -125,5 +136,94 @@ describe("ideias", () => {
     expect(searchIdeas(notes, "SENSOR").map((item) => item.id)).toEqual(["a", "b"]);
     expect(searchIdeas(notes, "sensor café").map((item) => item.id)).toEqual(["b"]);
     expect(searchIdeas(notes, "  ")).toHaveLength(3);
+  });
+});
+
+describe("projetos", () => {
+  const project = (patch: Partial<AdminWorkspaceProject> = {}): AdminWorkspaceProject => ({
+    id: "p", title: "TCC", goal: "", due_date: null, status: "active", task_ids: [], note_ids: [], link_ids: [],
+    next_task_id: null, checklist_items: [], milestones: [], updates: [], created_at: "", updated_at: "", ...patch,
+  });
+  const tasks = [
+    task("sem-data", { position: 1 }),
+    task("fazendo", { status: "doing", position: 0 }),
+    task("sexta", { due_date: "2026-12-25" }),
+    task("vencida", { due_date: "2026-12-20" }),
+    task("feita", { status: "done", due_date: "2026-12-01", updated_at: "2026-12-22T12:00:00.000Z" }),
+  ];
+
+  it("ordena por data, sem data depois (fazendo antes), feitas no fim, e ignora ids órfãos", () => {
+    const own = projectTasks(project({ task_ids: ["feita", "sumiu", "sem-data", "sexta", "fazendo", "vencida"] }), tasks);
+    expect(own.map((item) => item.id)).toEqual(["feita", "sem-data", "sexta", "fazendo", "vencida"]);
+    expect(sortProjectTasks(own).map((item) => item.id)).toEqual(["vencida", "sexta", "fazendo", "sem-data", "feita"]);
+  });
+
+  it("a próxima tarefa é a pendente de data mais próxima, mesmo com next_task_id antigo", () => {
+    const all = ["feita", "sem-data", "sexta", "fazendo", "vencida"];
+    expect(nextProjectTask(project({ task_ids: all, next_task_id: "sem-data" }), tasks)?.id).toBe("vencida");
+    expect(nextProjectTask(project({ task_ids: ["feita", "sumiu"] }), tasks)).toBeUndefined();
+    expect(nextProjectTask(project({ task_ids: ["sem-data", "fazendo"] }), tasks)?.id).toBe("fazendo");
+  });
+
+  it("liga e desliga tarefa, zerando a próxima quando era ela", () => {
+    expect(linkTaskPatch(project({ task_ids: ["a"] }), "a")).toEqual({ task_ids: ["a"] });
+    expect(linkTaskPatch(project({ task_ids: ["a"] }), "b")).toEqual({ task_ids: ["a", "b"] });
+    expect(unlinkTaskPatch(project({ task_ids: ["a", "b"], next_task_id: "b" }), "b")).toEqual({ task_ids: ["a"], next_task_id: null });
+    expect(unlinkTaskPatch(project({ task_ids: ["a", "b"], next_task_id: "a" }), "b")).toEqual({ task_ids: ["a"] });
+    expect(projectOfTask([project({ id: "x", task_ids: ["a"] })], "a")?.id).toBe("x");
+  });
+
+  it("escreve o prazo como na lista", () => {
+    expect(dueLabel("2026-12-20", "2026-12-23")).toBe("venceu dia 20");
+    expect(dueLabel("2026-11-28", "2026-12-23")).toBe("venceu 28 nov");
+    expect(dueLabel("2026-12-23", "2026-12-23")).toBe("vence hoje");
+    expect(dueLabel("2026-12-25", "2026-12-23")).toBe("sex 25");
+    expect(dueLabel("2027-01-15", "2026-12-23")).toBe("15 jan 2027");
+    expect(dueLabel("2026-12-31", "2026-12-23")).toBe("31 dez");
+  });
+
+  it("separa abertos por situação e prazo dos concluídos", () => {
+    const list = [
+      project({ id: "pausa", status: "paused" }),
+      project({ id: "sem-prazo" }),
+      project({ id: "logo", due_date: "2026-12-24" }),
+      project({ id: "feito", status: "completed", updated_at: "2026-12-01T00:00:00Z" }),
+      project({ id: "antes", due_date: "2026-12-10" }),
+      project({ id: "plano", status: "planned", due_date: "2026-12-01" }),
+    ];
+    const { open, completed } = splitProjects(list);
+    expect(open.map((item) => item.id)).toEqual(["antes", "logo", "sem-prazo", "plano", "pausa"]);
+    expect(completed.map((item) => item.id)).toEqual(["feito"]);
+  });
+
+  it("converte o checklist antigo em tarefas e tira só o que foi movido", () => {
+    const old = project({
+      task_ids: ["t0"],
+      milestones: [{ id: "m1", title: "Protótipo", due_date: "2026-12-30", completed: false }],
+      checklist_items: [
+        { id: "c1", title: "Soldar", completed: true, due_date: null, priority: "high", milestone_id: "m1" },
+        { id: "c2", title: "Testar", completed: false, due_date: "2026-12-28", priority: "medium", milestone_id: null },
+      ],
+    });
+    expect(legacyAsTasks(old)).toEqual([
+      { sourceId: "m1", source: "milestone", title: "Protótipo", due_date: "2026-12-30", status: "todo" },
+      { sourceId: "c1", source: "checklist", title: "Soldar", due_date: null, status: "done" },
+      { sourceId: "c2", source: "checklist", title: "Testar", due_date: "2026-12-28", status: "todo" },
+    ]);
+    // Outra aba acrescentou c3 no meio: ele fica; m1 saiu, então c3 perde a etapa.
+    const latest = {
+      ...old,
+      checklist_items: [...old.checklist_items!, { id: "c3", title: "Novo", completed: false, due_date: null, priority: "low" as const, milestone_id: "m1" }],
+    };
+    const patch = legacyMovedPatch(latest, [
+      { sourceId: "m1", source: "milestone", taskId: "t1" },
+      { sourceId: "c1", source: "checklist", taskId: "t2" },
+      { sourceId: "c2", source: "checklist", taskId: "t3" },
+    ]);
+    expect(patch.task_ids).toEqual(["t0", "t1", "t2", "t3"]);
+    expect(patch.milestones).toEqual([]);
+    expect(patch.checklist_items).toEqual([
+      { id: "c3", title: "Novo", completed: false, due_date: null, priority: "low", milestone_id: null },
+    ]);
   });
 });

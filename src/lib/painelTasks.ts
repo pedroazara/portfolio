@@ -159,19 +159,18 @@ export function sortProjectTasks(tasks: AdminTask[]): AdminTask[] {
 }
 
 /**
- * A próxima tarefa do projeto: a escolhida (`next_task_id`) se ainda existe
- * e não está feita; senão a primeira pendente na ordem por data.
+ * A próxima tarefa do projeto: a primeira pendente na ordem por data. O
+ * `next_task_id` antigo é ignorado (não há mais onde escolhê-lo, e uma
+ * escolha velha passaria na frente do prazo).
  */
 export function nextProjectTask(
-  project: Pick<AdminWorkspaceProject, "task_ids" | "next_task_id">,
+  project: Pick<AdminWorkspaceProject, "task_ids">,
   tasks: AdminTask[],
 ): AdminTask | undefined {
-  const own = projectTasks(project, tasks);
-  const chosen = own.find((task) => task.id === project.next_task_id && task.status !== "done");
-  return chosen ?? sortProjectTasks(own).find((task) => task.status !== "done");
+  return sortProjectTasks(projectTasks(project, tasks)).find((task) => task.status !== "done");
 }
 
-/** O projeto (não concluído primeiro) em que a tarefa está. */
+/** O projeto em que a tarefa está. */
 export function projectOfTask(projects: AdminWorkspaceProject[], taskId: string): AdminWorkspaceProject | undefined {
   return projects.find((project) => project.task_ids.includes(taskId));
 }
@@ -254,5 +253,24 @@ export function legacyMovedPatch(
     checklist_items: (project.checklist_items ?? [])
       .filter((item) => !checklist.has(item.id))
       .map((item) => (item.milestone_id && !keptIds.has(item.milestone_id) ? { ...item, milestone_id: null } : item)),
+  };
+}
+
+const STATUS_RANK: Record<AdminWorkspaceProject["status"], number> = { active: 0, planned: 1, paused: 2, completed: 3 };
+
+/** A lista de projetos: abertos (em andamento, planejados, em pausa; por prazo) e concluídos. */
+export function splitProjects(projects: AdminWorkspaceProject[]): {
+  open: AdminWorkspaceProject[];
+  completed: AdminWorkspaceProject[];
+} {
+  const byDue = (a: AdminWorkspaceProject, b: AdminWorkspaceProject) =>
+    STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
+    (a.due_date && b.due_date ? a.due_date.localeCompare(b.due_date) : a.due_date ? -1 : b.due_date ? 1 : 0) ||
+    a.title.localeCompare(b.title, "pt-BR");
+  return {
+    open: projects.filter((project) => project.status !== "completed").sort(byDue),
+    completed: projects
+      .filter((project) => project.status === "completed")
+      .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
   };
 }

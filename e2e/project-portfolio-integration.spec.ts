@@ -172,60 +172,37 @@ test("a portfolio project starts private tracking once and keeps the public cont
   page,
 }) => {
   await seed(page);
-  await page.goto("/admin/painel/projetos?dev");
-  await page.getByRole("button", { name: /^Do portfólio/ }).click();
-  const publicCard = page.getByRole("button", {
-    name: /Publicado Sensor óptico/,
-  });
-  await expect(publicCard).toContainText("Iniciar acompanhamento");
-  await publicCard.click();
-  const editor = page.getByRole("dialog", {
-    name: "Novo projeto",
-    exact: true,
-  });
-  await expect(
-    editor.getByLabel("Nome do projeto", { exact: true }),
-  ).toHaveValue(published.title);
-  await expect(editor.getByLabel(/^Objetivo/)).toHaveValue(
-    published.description,
-  );
-  await expect(editor.getByLabel(/^Projeto do portfólio/)).toHaveValue(
-    published.id,
-  );
+  // O caminho do site: "Acompanhar projeto" em /projetos/:slug e no editor.
+  await page.goto(`/admin/painel/projetos?dev&portfolio=${published.id}`);
+  const editor = page.getByRole("dialog", { name: "Novo projeto", exact: true });
+  await expect(editor.getByLabel("Nome do projeto", { exact: true })).toHaveValue(published.title);
+  await expect(editor.getByLabel(/^Objetivo/)).toHaveValue(published.description);
+  await expect(editor.getByLabel(/^Projeto do portfólio/)).toHaveValue(published.id);
   expect(await records(page)).toEqual([]);
-  await editor
-    .getByRole("button", { name: "Criar projeto", exact: true })
-    .click();
+  await editor.getByRole("button", { name: "Criar projeto", exact: true }).click();
   await expect(editor).not.toBeVisible();
   const [saved] = await records(page);
   expect(saved.portfolio_project_id).toBe(published.id);
   expect(saved.checklist_items).toEqual([]);
-  const connection = page.getByRole("region", {
-    name: "Vínculo com o portfólio",
-    exact: true,
-  });
-  await expect(
-    connection.getByRole("link", { name: "Ver no site", exact: true }),
-  ).toHaveAttribute("href", "/projetos/sensor-optico");
-  await page
-    .getByRole("button", { name: "Todos os projetos", exact: true })
-    .click();
-  await page.getByRole("button", { name: /^Do portfólio/ }).click();
-  await expect(publicCard).toContainText("Abrir acompanhamento");
-  await publicCard.click();
+  const connection = page.getByRole("region", { name: "Vínculo com o portfólio", exact: true });
+  await expect(connection.getByRole("link", { name: "Ver no site", exact: true })).toHaveAttribute(
+    "href",
+    "/projetos/sensor-optico",
+  );
+  await page.getByRole("button", { name: "← Projetos", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Projetos", exact: true })).toBeVisible();
+  // Não há mais catálogo "Do portfólio" na lista.
+  await expect(page.getByRole("button", { name: /^Do portfólio/ })).toHaveCount(0);
+  await page.goto(`/admin/painel/projetos?dev&portfolio=${published.id}`);
   await expect(page).toHaveURL(new RegExp(`item=${saved.id}`));
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.reload();
-  await expect(
-    page.getByRole("heading", { name: published.title, level: 1, exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: published.title, level: 1, exact: true })).toBeVisible();
   expect(await records(page)).toHaveLength(1);
-  expect(
-    await page.evaluate(
-      (key) => JSON.parse(localStorage.getItem(key)!).projects,
-      portfolioKey,
-    ),
-  ).toEqual([published, draft]);
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).projects, portfolioKey)).toEqual([
+    published,
+    draft,
+  ]);
 });
 
 test("the portfolio shortcut opens existing tracking and a canceled new shortcut stays closed", async ({
@@ -253,7 +230,7 @@ test("the portfolio shortcut opens existing tracking and a canceled new shortcut
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: "Projetos pessoais",
+      name: "Projetos",
       exact: true,
     }),
   ).toBeVisible();
@@ -322,9 +299,10 @@ test("linking and unlinking preserve the custom objective, checklist, milestones
     .getByRole("button", { name: "Salvar alterações", exact: true })
     .click();
   await expect(editor).not.toBeVisible();
-  await expect(connection).toContainText(
-    "Conecte este acompanhamento ao seu site",
-  );
+  await expect(
+    connection.getByRole("button", { name: "Vincular ao site", exact: true }),
+  ).toBeVisible();
+  await expect(connection.getByRole("link")).toHaveCount(0);
   expect((await records(page))[0]).toMatchObject({
     ...tracked,
     portfolio_project_id: null,
@@ -387,70 +365,16 @@ test("a public rename changes the link target and removing public content preser
   expect((await records(page))[0].portfolio_project_id).toBeNull();
 });
 
-test("portfolio selection and its editor fit a narrow mobile screen", async ({
-  page,
-}) => {
+test("the portfolio editor and the linked detail fit a narrow mobile screen", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
-  await seed(page);
-  await page.goto("/admin/painel/projetos?dev");
-  await page.getByRole("button", { name: /^Do portfólio/ }).click();
-  await expect(
-    page.getByRole("button", { name: /Publicado Sensor óptico/ }),
-  ).toBeVisible();
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
-  await page.getByRole("button", { name: /Publicado Sensor óptico/ }).click();
-  const editor = page.getByRole("dialog", {
-    name: "Novo projeto",
-    exact: true,
-  });
+  await seed(page, [tracked]);
+  await page.goto(`/admin/painel/projetos?dev&item=${tracked.id}`);
+  await expect(page.getByRole("region", { name: "Vínculo com o portfólio", exact: true })).toContainText(published.title);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goto(`/admin/painel/projetos?dev&portfolio=${draft.id}`);
+  const editor = page.getByRole("dialog", { name: "Novo projeto", exact: true });
   await expect(editor).toBeVisible();
   const box = await editor.boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(320);
-});
-
-test("stored project covers load in the portfolio catalog and tracking detail", async ({
-  page,
-}) => {
-  const coverPath = "projects/sensor-optico/cover.webp";
-  await page.route("**/api/image?**", (route) => {
-    expect(new URL(route.request().url()).searchParams.get("path")).toBe(
-      coverPath,
-    );
-    return route.fulfill({
-      contentType: "image/svg+xml",
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="24"><rect width="32" height="24" fill="#8b5cf6"/></svg>',
-    });
-  });
-  await seed(page, [tracked]);
-  await page.goto("/admin/painel/projetos?dev");
-  await changePortfolio(page, [
-    { ...published, imageUrl: `db:${coverPath}` },
-    draft,
-  ]);
-  await page.getByRole("button", { name: /^Do portfólio/ }).click();
-  const publicCard = page.getByRole("button", {
-    name: /Publicado Sensor óptico/,
-  });
-  const catalogCover = publicCard.locator("img");
-  await expect(catalogCover).toBeVisible();
-  await expect
-    .poll(() =>
-      catalogCover.evaluate((image: HTMLImageElement) => image.naturalWidth),
-    )
-    .toBeGreaterThan(0);
-  await publicCard.click();
-  const detailCover = page
-    .getByRole("region", { name: "Vínculo com o portfólio", exact: true })
-    .locator("img");
-  await expect(detailCover).toBeVisible();
-  await expect
-    .poll(() =>
-      detailCover.evaluate((image: HTMLImageElement) => image.naturalWidth),
-    )
-    .toBeGreaterThan(0);
 });
