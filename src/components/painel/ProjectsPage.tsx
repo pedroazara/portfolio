@@ -318,6 +318,10 @@ export default function ProjectsPage({
     const row = (project: AdminWorkspaceProject) => {
       const next = nextProjectTask(project, allTasks);
       const late = Boolean(project.due_date && project.due_date < today && project.status !== "completed");
+      const own = project.task_ids
+        .map((id) => allTasks.find((task) => task.id === id))
+        .filter((task): task is NonNullable<typeof task> => Boolean(task));
+      const doneCount = own.filter((task) => task.status === "done").length;
       return (
         <li key={project.id}>
           <button
@@ -329,13 +333,25 @@ export default function ProjectsPage({
             }}
             onClick={() => openProject(project.id)}
           >
-            <span className="pn-project-name">
-              {project.title}
-              {project.status === "planned" || project.status === "paused" ? (
-                <span className="pn-project-state"> · {statusLabel(project.status).toLowerCase()}</span>
-              ) : null}
+            <span className="pn-project-name">{project.title}</span>
+            <span className="pn-project-state" data-status={project.status}>
+              <span className="pn-sr-only">, </span>
+              {statusLabel(project.status).toLowerCase()}
             </span>
-            <span className="pn-project-next">{workspaceLoading ? "" : next?.title ?? "Sem próxima tarefa"}</span>
+            <span className="pn-project-next">
+              <span className="pn-project-next-label" aria-hidden="true">
+                Próxima
+              </span>
+              <span className="pn-project-next-title">{workspaceLoading ? "" : next?.title ?? "Sem próxima tarefa"}</span>
+            </span>
+            {own.length > 0 && (
+              <span className="pn-project-progress" aria-label={`${doneCount} de ${own.length} tarefas feitas`}>
+                <span className="pn-meter" style={{ "--pn-fill": `${(doneCount / own.length) * 100}%` } as React.CSSProperties} />
+                <span className="pn-mono" aria-hidden="true">
+                  {doneCount}/{own.length}
+                </span>
+              </span>
+            )}
             {project.due_date && (
               <span className="pn-project-due pn-mono" data-late={late || undefined}>
                 {project.status === "completed" ? formatDayMonth(project.due_date, today) : dueLabel(project.due_date, today)}
@@ -379,10 +395,10 @@ export default function ProjectsPage({
                 {open.map(row)}
               </ul>
             ) : (
-              !error && <p className="pn-quiet">Nenhum projeto.</p>
+              !error && <p className="pn-quiet pn-empty-box">Nenhum projeto.</p>
             )}
             {completed.length > 0 && (
-              <section className="pn-section" aria-labelledby="pn-projects-done">
+              <section className="pn-section pn-projects-completed" aria-labelledby="pn-projects-done">
                 <h2 id="pn-projects-done" className="pn-section-title">
                   <button
                     type="button"
@@ -456,7 +472,9 @@ export default function ProjectsPage({
           {selected.title}
         </h1>
         <p className="pn-project-meta">
-          <span>{statusLabel(selected.status)}</span>
+          <span className="pn-project-state" data-status={selected.status}>
+            {statusLabel(selected.status)}
+          </span>
           {selected.due_date && (
             <span className="pn-mono" data-late={late || undefined}>
               {late ? dueLabel(selected.due_date, today) : `prazo ${formatDayMonth(selected.due_date, today)}`}

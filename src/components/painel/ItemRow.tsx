@@ -20,6 +20,8 @@ interface ItemRowProps {
   /** Texto extra embaixo do título (os detalhes de uma leitura). */
   children?: React.ReactNode;
   late?: boolean;
+  /** Estudo, compromisso, tarefa ou prazo: o marcador da linha sem ○. */
+  kind?: string;
 }
 
 /**
@@ -39,9 +41,10 @@ export default function ItemRow({
   actions,
   children,
   late = false,
+  kind,
 }: ItemRowProps) {
   return (
-    <li className="pn-item" data-done={done || undefined} data-late={late || undefined}>
+    <li className="pn-item" data-done={done || undefined} data-late={late || undefined} data-kind={kind}>
       {onToggle ? (
         <button
           type="button"

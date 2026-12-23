@@ -145,7 +145,7 @@ export default function LinkVault({ requestedId }: { requestedId?: string | null
       )}
       {error && <p role="alert" className="pn-error">{error}</p>}
       {links.length === 0 ? (
-        <p className="pn-quiet pn-empty">Nenhum link.</p>
+        <p className="pn-quiet pn-empty-box">Nenhum link.</p>
       ) : visible.length === 0 ? (
         <p className="pn-quiet pn-empty">
           Nada encontrado.{" "}

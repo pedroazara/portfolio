@@ -1,7 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { LogOut, Moon, Plus, Sun } from "lucide-react";
-import PortfolioBrand from "../PortfolioBrand";
 import WorkspaceDialog from "../admin/WorkspaceDialog";
 import type { AdminHubTab } from "../../lib/adminHubTabs";
 
@@ -35,6 +34,8 @@ function NavLink({ tab, current, path, onClick }: { tab: keyof typeof NAV_LABEL;
     <Link
       to={path(tab)}
       aria-current={current === tab ? "page" : undefined}
+      // O Plano da Sapê mora dentro do Hoje: a aba fica marcada, sem ser a página.
+      data-parent={current === "estudos" && tab === "hoje" ? true : undefined}
       className="pn-nav-link"
       onClick={onClick}
     >
@@ -66,44 +67,96 @@ function LogoutButton({ onLogout }: { onLogout: () => void }) {
   );
 }
 
-/** Barra lateral do desktop. */
-export function PainelSidebar(props: NavProps) {
-  const { tab, path, darkMode, onToggleTheme, onLogout, onLeave, homePath, leaving, preview } = props;
+/** Hora em mono no canto do cabeçalho; anda de minuto em minuto. */
+function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let timer = 0;
+    const tick = () => {
+      setNow(new Date());
+      timer = window.setTimeout(tick, 60_000 - (Date.now() % 60_000) + 50);
+    };
+    timer = window.setTimeout(tick, 60_000 - (Date.now() % 60_000) + 50);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const time = now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   return (
-    <aside className="pn-sidebar" aria-label="Painel pessoal">
-      <Link
-        className="pn-brand"
-        to={homePath}
-        aria-label="Pedro Ázara — ir para o portfólio"
-        aria-busy={leaving}
-        title="Ir para o portfólio"
-        onClick={onLeave}
-      >
-        <PortfolioBrand compact />
-      </Link>
-      <nav className="pn-nav" aria-label="Navegação do painel">
-        <ul>
-          {MAIN.map((key) => (
-            <li key={key}>
-              <NavLink tab={key} current={tab} path={path} />
-            </li>
-          ))}
-        </ul>
-        <hr className="pn-nav-rule" />
-        <ul>
-          {SECONDARY.map((key) => (
-            <li key={key}>
-              <NavLink tab={key} current={tab} path={path} />
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div className="pn-sidebar-foot">
-        {preview && <p className="pn-preview">Prévia local</p>}
-        <ThemeButton darkMode={darkMode} onToggleTheme={onToggleTheme} />
-        {onLogout && <LogoutButton onLogout={onLogout} />}
+    <time className="pn-clock" dateTime={now.toISOString()} aria-hidden="true">
+      {time}
+    </time>
+  );
+}
+
+/**
+ * Cabeçalho do painel, irmão do "Pedro Ázara / blog": a assinatura em texto,
+ * a hora e o tema em cima; embaixo, as telas como abas sublinhadas. No
+ * celular fica só a assinatura (a navegação vai para a barra de baixo).
+ */
+export function PainelHeader(props: NavProps) {
+  const { tab, path, darkMode, onToggleTheme, onLogout, onLeave, homePath, leaving, preview } = props;
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return (
+    <header className="pn-header" data-scrolled={scrolled || undefined}>
+      <div className="pn-header-inner">
+        <div className="pn-header-top">
+          <Link
+            className="pn-brand"
+            to={homePath}
+            aria-label="Pedro Ázara — ir para o portfólio"
+            aria-busy={leaving}
+            title="Ir para o portfólio"
+            onClick={onLeave}
+          >
+            <span className="pn-brand-name">Pedro Ázara</span>
+            <span className="pn-brand-slash"> / painel</span>
+          </Link>
+          <div className="pn-header-tools">
+            {preview && (
+              <span className="pn-preview" title="Prévia local: nada vai para a nuvem">
+                prévia
+              </span>
+            )}
+            <Clock />
+            <button
+              type="button"
+              className="pn-header-icon"
+              onClick={onToggleTheme}
+              aria-label={darkMode ? "Ativar tema claro" : "Ativar tema escuro"}
+              title={darkMode ? "Tema claro" : "Tema escuro"}
+            >
+              {darkMode ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+            </button>
+            {onLogout && (
+              <button type="button" className="pn-header-text" onClick={onLogout}>
+                <LogOut size={14} aria-hidden="true" />
+                Sair
+              </button>
+            )}
+          </div>
+        </div>
+        <nav className="pn-nav" aria-label="Navegação do painel">
+          <ul>
+            {MAIN.map((key) => (
+              <li key={key}>
+                <NavLink tab={key} current={tab} path={path} />
+              </li>
+            ))}
+            <li className="pn-nav-gap" aria-hidden="true" />
+            {SECONDARY.map((key) => (
+              <li key={key}>
+                <NavLink tab={key} current={tab} path={path} />
+              </li>
+            ))}
+          </ul>
+        </nav>
       </div>
-    </aside>
+    </header>
   );
 }
 

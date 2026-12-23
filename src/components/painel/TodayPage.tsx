@@ -72,6 +72,30 @@ interface TodayPageProps {
 
 const parts = (day: string) => day.split("-").map(Number) as [number, number, number];
 
+const dayNumber = (day: string) => {
+  const [y, m, d] = parts(day);
+  return Date.UTC(y, m - 1, d) / 86_400_000;
+};
+
+/** "hoje", "amanhã", "ontem", "em 5 dias", "há 3 dias": o sobretítulo do dia. */
+function relativeDay(day: string, today: string): string {
+  const diff = dayNumber(day) - dayNumber(today);
+  if (diff === 0) return "hoje";
+  if (diff === 1) return "amanhã";
+  if (diff === -1) return "ontem";
+  return diff > 0 ? `em ${diff} dias` : `há ${-diff} dias`;
+}
+
+/** Semana ISO (a de segunda a domingo), como nos calendários de laboratório. */
+function isoWeek(day: string): number {
+  const [y, m, d] = parts(day);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  const weekday = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - weekday + 3);
+  const yearStart = Date.UTC(date.getUTCFullYear(), 0, 1);
+  return Math.ceil(((date.getTime() - yearStart) / 86_400_000 + 1) / 7);
+}
+
 /**
  * Hoje: a captura, a lista do dia escolhido, o campo de tarefa, a linha
  * discreta, o calendário e as tarefas sem data. Um dia escolhido só: as
@@ -149,6 +173,9 @@ export default function TodayPage({
   const notices = useMemo(() => planNotices(tips.updates), [tips.updates]);
 
   const isToday = selected === today;
+  // O que se marca no dia (estudo e tarefas), para o "2/5 feitos" da barra da lista.
+  const checkable =
+    agenda.items.filter((entry) => entry.ref.type === "schedule" || entry.ref.type === "task").length + agenda.done.length;
   const isPast = selected < today;
   const phrase = dayPhrase(selected, today);
 
@@ -341,6 +368,7 @@ export default function TodayPage({
       return (
         <ItemRow
           key={entry.key}
+          kind={entry.kind}
           done={entry.done}
           late={Boolean(late)}
           onToggle={() => void studyToggle.toggle(ref.item, ref.sessions)}
@@ -371,6 +399,7 @@ export default function TodayPage({
       return (
         <ItemRow
           key={entry.key}
+          kind={entry.kind}
           lead={entry.time}
           title={
             event.link ? (
@@ -392,6 +421,7 @@ export default function TodayPage({
       return (
         <ItemRow
           key={entry.key}
+          kind={entry.kind}
           done={entry.done}
           late={Boolean(late)}
           onToggle={() => void toggleTask(task)}
@@ -399,7 +429,7 @@ export default function TodayPage({
           busy={busyTasks.has(task.id)}
           title={taskTitle(task)}
           meta={entry.meta}
-          sub={late ? lateLabel(entry.lateFrom!, selected, "tarefa") : !entry.done && task.status === "doing" ? "fazendo" : undefined}
+          sub={late ? lateLabel(entry.lateFrom!, selected, "tarefa") : !entry.done && task.status === "doing" ? <span className="pn-status">fazendo</span> : undefined}
           actions={
             !entry.done && datesSupported ? (
               <DateMenu
@@ -418,6 +448,7 @@ export default function TodayPage({
     return (
       <ItemRow
         key={entry.key}
+        kind={entry.kind}
         title={
           <Link className="pn-item-link" to={projectHref(ref.project.id)}>
             {entry.title}
@@ -460,10 +491,15 @@ export default function TodayPage({
 
   return (
     <div className="pn-page pn-today" ref={rootRef}>
-      <IdeaField shortcutHint />
-
       <div className="pn-day-head" ref={headRef}>
-        <h1 className="pn-title">{formatDayTitle(selected, today)}</h1>
+        <div className="pn-day-heading">
+          <p className="pn-eyebrow">
+            <span data-accent={isToday || undefined}>{relativeDay(selected, today)}</span>
+            <span aria-hidden="true">·</span>
+            <span>semana {isoWeek(selected)}</span>
+          </p>
+          <h1 className="pn-title">{formatDayTitle(selected, today)}</h1>
+        </div>
         <div className="pn-day-nav">
           <button type="button" className="pn-icon-button" aria-label="Dia anterior" onClick={() => select(shiftDay(selected, -1))}>
             <ChevronLeft size={18} aria-hidden="true" />
@@ -479,7 +515,22 @@ export default function TodayPage({
         </div>
       </div>
 
+      <IdeaField shortcutHint />
+
+      <div className="pn-today-grid">
       <section className="pn-day" aria-label={isToday ? "Lista de hoje" : `Lista de ${formatDayTitle(selected, today)}`}>
+        <div className="pn-day-bar" aria-hidden="true">
+          <span>Agenda</span>
+          {checkable > 0 && (
+            <span className="pn-day-progress">
+              <span className="pn-mono-digits">
+                {agenda.done.length}/{checkable}
+              </span>{" "}
+              feitos
+              <span className="pn-meter" style={{ "--pn-fill": `${(agenda.done.length / checkable) * 100}%` } as React.CSSProperties} />
+            </span>
+          )}
+        </div>
         {firstLoad ? (
           <p className="pn-quiet pn-empty">Carregando…</p>
         ) : (
@@ -570,9 +621,12 @@ export default function TodayPage({
         habitsPending={habits.pending}
         onToggleHabit={(id) => void toggleHabit(id)}
         onOpenHabits={onOpenHabits}
+        showHabits={isToday || !habits.habits.some((habit) => !habit.archived)}
         sape={progress && today < SAPE_DEFAULT_START ? sapeLine(progress) : null}
+        sapeCount={progress ? { done: progress.sessionsDone, total: progress.sessionsTotal } : null}
         sapeHref={path("estudos")}
       />
+      </div>
 
       <CalendarGrid
         view={view}

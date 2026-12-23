@@ -259,7 +259,7 @@ export default function DraftsPanel({ requestedId }: { requestedId?: string | nu
           </button>
         </p>
       ) : drafts.length === 0 ? (
-        <p className="pn-quiet pn-empty">Nenhum rascunho.</p>
+        <p className="pn-quiet pn-empty-box">Nenhum rascunho.</p>
       ) : (
         <div className="pn-drafts-layout">
           <ul className="pn-draft-list" aria-label="Rascunhos">

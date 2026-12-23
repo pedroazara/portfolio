@@ -1,6 +1,8 @@
-import React from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { clip, formatDayTitle, formatShortDay, type CalendarDay, type CalendarEntry } from "../../lib/painelCalendar";
+import { marcasDoEixo, tracarPulso } from "../../lib/pulso";
+import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 
 export type CalendarView = "semana" | "mes";
 
@@ -36,6 +38,83 @@ function EntryLabel({ entry }: { entry: CalendarEntry }) {
         entry.label
       )}
     </span>
+  );
+}
+
+const PULSE_HEIGHT = 40;
+/** Mesmo vão da grade da semana (CSS: .pn-cal-grid[data-view="semana"] gap). */
+const GRID_GAP = 8;
+
+/**
+ * O traço da home, em miniatura, sobre a semana: um eixo graduado e o
+ * pacote de onda em cima do dia escolhido. Quando o dia muda, o pacote
+ * desliza até ele. É decoração: fora da leitura de tela.
+ */
+function WeekPulse({ column }: { column: number }) {
+  const reduced = usePrefersReducedMotion();
+  const boxRef = useRef<HTMLDivElement>(null);
+  const carrierRef = useRef<SVGPathElement>(null);
+  const upperRef = useRef<SVGPathElement>(null);
+  const lowerRef = useRef<SVGPathElement>(null);
+  const [width, setWidth] = useState(0);
+  const at = useRef<number | null>(null);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!width) return;
+    const cell = (width - 6 * GRID_GAP) / 7;
+    const target = column * (cell + GRID_GAP) + cell / 2;
+    const draw = (center: number) => {
+      at.current = center;
+      const { portadora, superior, inferior } = tracarPulso(width, PULSE_HEIGHT, center);
+      carrierRef.current?.setAttribute("d", portadora);
+      upperRef.current?.setAttribute("d", superior);
+      lowerRef.current?.setAttribute("d", inferior);
+    };
+    const from = at.current;
+    if (reduced || from === null || Math.abs(from - target) < 1) {
+      draw(target);
+      return;
+    }
+    let frame = 0;
+    const start = performance.now();
+    const duration = 420;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - (1 - t) ** 3;
+      draw(from + (target - from) * eased);
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [width, column, reduced]);
+
+  const mid = PULSE_HEIGHT / 2;
+  return (
+    <div ref={boxRef} className="pn-cal-pulse" aria-hidden="true">
+      {width > 0 && (
+        <svg width={width} height={PULSE_HEIGHT} viewBox={`0 0 ${width} ${PULSE_HEIGHT}`}>
+          <line className="pn-cal-pulse-axis" x1={0} x2={width} y1={mid + 0.5} y2={mid + 0.5} />
+          <g className="pn-cal-pulse-ticks">
+            {marcasDoEixo(width).map(({ x, meia }) => (
+              <line key={x} x1={x} x2={x} y1={mid - meia} y2={mid + meia} />
+            ))}
+          </g>
+          <g className="pn-cal-pulse-envelope">
+            <path ref={upperRef} />
+            <path ref={lowerRef} />
+          </g>
+          <path ref={carrierRef} className="pn-cal-pulse-carrier" />
+        </svg>
+      )}
+    </div>
   );
 }
 
@@ -104,6 +183,7 @@ export default function CalendarGrid({
         </div>
       </div>
       {notice}
+      {week && <WeekPulse column={Math.max(0, days.findIndex((day) => day.day === selected))} />}
       {!week && (
         <div className="pn-cal-head" aria-hidden="true">
           {WEEKDAY_HEADERS.map((name) => (
@@ -127,7 +207,9 @@ export default function CalendarGrid({
               >
                 <span className="pn-sr-only">{dayName(day, today, week)} </span>
                 <span className="pn-cal-date" aria-hidden="true">
-                  {week ? formatShortDay(day.day) : <span className="pn-mono">{Number(day.day.slice(8, 10))}</span>}
+                  {week && <span className="pn-cal-weekday">{formatShortDay(day.day).split(" ")[0]}</span>}
+                  <span className="pn-cal-num">{Number(day.day.slice(8, 10))}</span>
+                  {day.day === today && <span className="pn-cal-today">hoje</span>}
                 </span>
                 {!week && day.entries.length > 0 && (
                   // Só aparece (e só é lida) no mês estreito, onde as palavras ficam

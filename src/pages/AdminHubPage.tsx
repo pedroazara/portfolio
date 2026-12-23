@@ -7,7 +7,7 @@ import ProjectsPage from "../components/painel/ProjectsPage";
 import StudyPanel from "../components/admin/StudyPanel";
 import EditLogPanel from "../components/admin/EditLogPanel";
 import type { PortfolioAdminPanelProps } from "../components/admin/PortfolioAdminPanel";
-import { PainelSidebar, PainelTabBar } from "../components/painel/PainelNav";
+import { PainelHeader, PainelTabBar } from "../components/painel/PainelNav";
 import { IdeaCaptureDialog } from "../components/painel/IdeaCapture";
 import { ToastProvider, useToast } from "../components/painel/Toast";
 import HabitsDialog from "../components/painel/HabitsDialog";
@@ -268,7 +268,7 @@ function Hub({
 
   return (
     <div className="pn-root">
-      <PainelSidebar {...navProps} />
+      <PainelHeader {...navProps} />
       <div className="pn-main">
         <div className="pn-content">
           {tab === "estudos" && (

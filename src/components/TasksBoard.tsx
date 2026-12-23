@@ -434,9 +434,14 @@ function Column({
       data-column={status}
       data-over={isOver || undefined}
     >
-      <h2 id={titleId} className="pn-column-title">
-        {label}
-      </h2>
+      <div className="pn-column-head">
+        <h2 id={titleId} className="pn-column-title">
+          {label}
+        </h2>
+        <span className="pn-column-count" aria-hidden="true">
+          {tasks.length}
+        </span>
+      </div>
       <SortableContext items={tasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
         <ul ref={setNodeRef} className="pn-column-list">
           {tasks.map((task) => (

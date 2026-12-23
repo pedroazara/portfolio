@@ -28,6 +28,7 @@ import {
 import { ideaGroups, nextPosition, searchIdeas, splitIdea } from "../../lib/painelTasks";
 import { dateMenuOptions, dayPhrase, nextDaysFrom } from "../../lib/painelToday";
 import { withoutParam, type AdminHubTab } from "../../lib/adminHubTabs";
+import { formatDayMonth, instantDay } from "../../lib/painelCalendar";
 
 /** A busca aparece quando a coluna de ideias passa disto. */
 const SEARCH_FROM = 15;
@@ -273,7 +274,7 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
 
   // "Virar tarefa para…": Sem data · Hoje · Amanhã · os 7 dias depois de amanhã.
   const taskDays = datesSupported ? dateMenuOptions(today, nextDaysFrom(today)) : null;
-  const actions = { toTask, toProject, toDraft, remove, edit: setEditing, busy, taskDays };
+  const actions = { toTask, toProject, toDraft, remove, edit: setEditing, busy, taskDays, today };
   const list = (items: AdminNote[]) => (
     <ul className="pn-column-list">
       {items.map((note) => (
@@ -284,9 +285,14 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
 
   const ideasColumn = (
     <section className="pn-column pn-column-ideas" aria-labelledby="pn-col-ideias">
-      <h2 id="pn-col-ideias" className="pn-column-title">
-        Ideias
-      </h2>
+      <div className="pn-column-head">
+        <h2 id="pn-col-ideias" className="pn-column-title">
+          Ideias
+        </h2>
+        <span className="pn-column-count" aria-hidden="true">
+          {visible.length}
+        </span>
+      </div>
       {visible.length > SEARCH_FROM && (
         <input
           type="search"
@@ -365,11 +371,13 @@ interface IdeaCardProps {
   toDraft: (note: AdminNote) => void;
   remove: (note: AdminNote) => void;
   edit: (note: AdminNote) => void;
+  today: string;
 }
 
-function IdeaCard({ note, busy, taskDays, toTask, toProject, toDraft, remove, edit }: IdeaCardProps) {
+function IdeaCard({ note, busy, taskDays, toTask, toProject, toDraft, remove, edit, today }: IdeaCardProps) {
   const { title, rest } = splitIdea(note);
   const working = busy.has(note.id);
+  const created = instantDay(note.created_at);
   return (
     <li className="pn-idea" aria-busy={working || undefined}>
       <button type="button" className="pn-idea-text" onClick={() => edit(note)}>
@@ -377,6 +385,11 @@ function IdeaCard({ note, busy, taskDays, toTask, toProject, toDraft, remove, ed
         {rest && <span className="pn-idea-rest">{rest}</span>}
       </button>
       <div className="pn-idea-actions">
+        {created && (
+          <time className="pn-idea-date" dateTime={created} aria-hidden="true">
+            {created === today ? "hoje" : formatDayMonth(created, today)}
+          </time>
+        )}
         {taskDays ? (
           <Menu
             label={`Virar tarefa: ${title}`}

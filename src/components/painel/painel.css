@@ -54,23 +54,187 @@
   outline: none;
 }
 
-/* ------------------------------------------------------------ barra lateral */
+/* ------------------------------------------------------------ cabeçalho */
 
-.pn-sidebar {
-  display: none;
+/* Mesma largura da coluna de conteúdo: a assinatura alinha com o título. */
+.pn-root {
+  --pn-col: 960px;
+  --pn-gutter: 16px;
+}
+
+.pn-header {
+  position: relative;
+  z-index: 40;
+  border-bottom: 1px solid transparent;
+  background: var(--papel);
+}
+
+.pn-header-inner {
+  max-width: calc(var(--pn-col) + 2 * var(--pn-gutter));
+  margin: 0 auto;
+  padding: 0 var(--pn-gutter);
+}
+
+.pn-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 56px;
 }
 
 .pn-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  padding: 4px;
-  margin-bottom: 24px;
-  border-radius: 8px;
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 0;
+  border-radius: 6px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
-.pn-nav ul,
+.pn-brand-name {
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+.pn-brand-slash {
+  color: var(--tinta-fraca);
+  font-weight: 500;
+  white-space: pre;
+}
+
+.pn-brand:hover .pn-brand-slash {
+  color: var(--tinta-suave);
+}
+
+.pn-brand[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.pn-header-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pn-clock {
+  padding: 0 8px;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.pn-preview {
+  padding: 0 6px;
+  border: 1px dashed var(--borda-forte);
+  border-radius: 4px;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pn-header-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--tinta-fraca);
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.pn-header-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--tinta-fraca);
+  font-size: 13px;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.pn-header-icon:hover,
+.pn-header-text:hover {
+  background: var(--superficie-alta);
+  color: var(--tinta);
+}
+
+/* As abas: texto, e um traço violeta na linha de base para a atual. */
+.pn-nav {
+  display: none;
+}
+
+.pn-nav ul {
+  display: flex;
+  align-items: stretch;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pn-nav .pn-nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  color: var(--tinta-fraca);
+  font-size: 14px;
+  font-weight: 500;
+  transition: color 0.12s;
+}
+
+.pn-nav .pn-nav-link:hover {
+  color: var(--tinta);
+}
+
+.pn-nav .pn-nav-link[aria-current="page"],
+.pn-nav .pn-nav-link[data-parent] {
+  color: var(--tinta);
+  font-weight: 600;
+}
+
+.pn-nav .pn-nav-link[aria-current="page"]::after,
+.pn-nav .pn-nav-link[data-parent]::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--acento);
+  content: "";
+}
+
+.pn-nav .pn-nav-link[data-parent]::after {
+  opacity: 0.45;
+}
+
+/* Entre as telas do dia a dia e as de guardar: um respiro com um ponto. */
+.pn-nav-gap {
+  display: flex;
+  align-items: center;
+}
+
+.pn-nav-gap::before {
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--borda-forte);
+  content: "";
+}
+
+/* Links e ações da folha "Mais" no celular. */
 .pn-more ul {
   display: flex;
   flex-direction: column;
@@ -80,13 +244,13 @@
   list-style: none;
 }
 
-.pn-nav-link,
+.pn-more .pn-nav-link,
 .pn-nav-action {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 12px;
   border-radius: 8px;
   color: var(--tinta-suave);
@@ -99,35 +263,16 @@
   color: var(--tinta-fraca);
 }
 
-.pn-nav-link:hover,
+.pn-more .pn-nav-link:hover,
 .pn-nav-action:hover {
   background: var(--superficie-alta);
   color: var(--tinta);
 }
 
-.pn-nav-link[aria-current="page"] {
+.pn-more .pn-nav-link[aria-current="page"] {
   background: var(--acento-suave);
   color: var(--acento-tinta);
   font-weight: 600;
-}
-
-.pn-nav-rule {
-  margin: 12px;
-  border: 0;
-  border-top: 1px solid var(--borda);
-}
-
-.pn-sidebar-foot {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: auto;
-}
-
-.pn-preview {
-  padding: 0 12px 8px;
-  color: var(--tinta-fraca);
-  font-size: 12px;
 }
 
 /* ------------------------------------------------------------ conteúdo */
@@ -137,9 +282,9 @@
 }
 
 .pn-content {
-  max-width: 960px;
+  max-width: calc(var(--pn-col) + 2 * var(--pn-gutter));
   margin: 0 auto;
-  padding: 16px 16px calc(96px + env(safe-area-inset-bottom));
+  padding: 16px var(--pn-gutter) calc(104px + env(safe-area-inset-bottom));
 }
 
 .pn-page {
@@ -149,13 +294,63 @@
 }
 
 .pn-title {
-  margin: 0 0 16px;
+  margin: 0 0 24px;
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 28px;
   font-weight: 700;
-  line-height: 28px;
-  letter-spacing: -0.01em;
+  line-height: 34px;
+  letter-spacing: -0.025em;
   color: var(--tinta);
+  overflow-wrap: anywhere;
+}
+
+/* Sobretítulo em mono: só quando diz algo (o dia relativo, a semana, o estado). */
+.pn-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 6px;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pn-eyebrow [data-accent] {
+  color: var(--acento-tinta);
+}
+
+/* Rótulo de seção: mono pequeno em caixa alta, com uma régua até a borda. */
+.pn-kicker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pn-kicker::after {
+  flex: 1;
+  height: 1px;
+  background: var(--borda);
+  content: "";
+}
+
+.pn-kicker-aside {
+  order: 2;
+  color: var(--tinta-fraca);
+  letter-spacing: 0.04em;
+  text-transform: none;
 }
 
 .pn-page > .pn-title {
@@ -163,26 +358,31 @@
 }
 
 .pn-back {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
   margin-bottom: 8px;
-  color: var(--tinta-fraca);
+  color: var(--acento-tinta);
   font-size: 13px;
+  font-weight: 500;
 }
 
 .pn-back:hover {
-  color: var(--tinta);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .pn-section {
-  margin-top: 32px;
+  margin-top: 40px;
 }
 
 .pn-section-title {
   margin: 0 0 12px;
   font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
   line-height: 24px;
+  letter-spacing: -0.01em;
 }
 
 .pn-quiet {
@@ -573,34 +773,40 @@
   height: calc(60px + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   border-top: 1px solid var(--borda);
-  background: var(--superficie);
+  background: color-mix(in srgb, var(--superficie) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .pn-tabbar > .pn-nav-link {
   position: relative;
+  display: flex;
+  align-items: center;
   justify-content: center;
   height: 100%;
-  min-height: 0;
   padding: 0 4px;
-  border-radius: 0;
+  color: var(--tinta-fraca);
   font-size: 13px;
+  font-weight: 500;
 }
 
 .pn-tabbar > .pn-nav-link[aria-current="page"],
-.pn-tabbar > .pn-nav-link[data-current] {
-  background: none;
-  color: var(--acento-tinta);
+.pn-tabbar > .pn-nav-link[data-current],
+.pn-tabbar > .pn-nav-link[data-parent] {
+  color: var(--tinta);
   font-weight: 600;
 }
 
+/* O mesmo traço das abas do desktop, na borda de cima. */
 .pn-tabbar > .pn-nav-link[aria-current="page"]::before,
-.pn-tabbar > .pn-nav-link[data-current]::before {
+.pn-tabbar > .pn-nav-link[data-current]::before,
+.pn-tabbar > .pn-nav-link[data-parent]::before {
   position: absolute;
   top: -1px;
-  left: 25%;
-  right: 25%;
+  left: 28%;
+  right: 28%;
   height: 2px;
-  border-radius: 2px;
+  border-radius: 0 0 2px 2px;
   background: var(--acento);
   content: "";
 }
@@ -611,21 +817,85 @@
   justify-content: center;
   justify-self: center;
   align-self: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
+  margin-top: -18px;
+  border: 4px solid var(--papel);
   border-radius: 999px;
   background: var(--acento-solido);
   color: #fff;
+  box-sizing: content-box;
+  transition: background-color 0.12s, transform 0.12s;
 }
 
 .pn-tabbar-add:hover {
   background: var(--acento-solido-hover);
 }
 
+.pn-tabbar-add:active {
+  transform: scale(0.96);
+}
+
 /* ------------------------------------------------------------ Hoje */
 
 .pn-today {
   gap: 24px;
+}
+
+.pn-today {
+  container-type: inline-size;
+}
+
+.pn-today > .pn-idea-field {
+  margin-top: -4px;
+}
+
+.pn-today-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+/* Largo: a lista do dia e, ao lado, as leituras (dicas, hábitos, Sapê). */
+@container (min-width: 840px) {
+  .pn-today-grid {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 20px;
+  }
+
+  .pn-today-grid > .pn-quiet-line {
+    position: sticky;
+    top: 128px;
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .pn-today-grid > .pn-quiet-line > .pn-quiet-group {
+    flex: none;
+  }
+}
+
+/* Estado de uma tarefa ("fazendo"): ponto violeta e mono, como um LED de bancada. */
+.pn-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--acento-tinta);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pn-status::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--acento);
+  box-shadow: 0 0 0 3px var(--acento-suave);
+  content: "";
 }
 
 .pn-sr-only {
@@ -644,9 +914,26 @@
 .pn-day-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 4px 8px;
+  gap: 8px 16px;
+}
+
+.pn-day-heading {
+  min-width: 0;
+}
+
+@media (max-width: 767.98px) {
+  .pn-day-head {
+    position: relative;
+  }
+
+  .pn-day-nav {
+    position: absolute;
+    top: -8px;
+    right: 0;
+    padding: 0;
+  }
 }
 
 .pn-day-head .pn-title {
@@ -658,6 +945,16 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  padding-bottom: 4px;
+}
+
+.pn-day-nav .pn-icon-button {
+  border: 1px solid var(--borda);
+  background: var(--superficie);
+}
+
+.pn-day-nav .pn-icon-button:hover {
+  border-color: var(--borda-forte);
 }
 
 .pn-chip-button {
@@ -676,14 +973,92 @@
 }
 
 .pn-chip-button:hover {
-  background: var(--superficie-alta);
+  border-color: var(--borda-forte);
   color: var(--tinta);
 }
 
+/* A lista do dia é um cartão, com o acabamento dos cartões de projeto. */
 .pn-day {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--superficie);
+}
+
+.pn-day-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--borda-suave);
+  border-radius: 13px 13px 0 0;
+  background: var(--superficie-alta);
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pn-day-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.pn-day-progress .pn-mono-digits {
+  color: var(--tinta-suave);
+}
+
+/* Barrinha de progresso: trilho em borda, preenchido em violeta. */
+.pn-meter {
+  position: relative;
+  width: 56px;
+  height: 4px;
+  margin-left: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--borda);
+}
+
+.pn-meter::after {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--pn-fill, 0%);
+  border-radius: inherit;
+  background: var(--acento);
+  content: "";
+}
+
+.pn-day > .pn-list {
+  padding: 0 12px 0 4px;
+}
+
+/* No cartão, a régua entre linhas começa depois do ○, como numa lista de ajuste. */
+.pn-day .pn-item {
+  position: relative;
+  border-bottom: 0;
+}
+
+.pn-day .pn-item + .pn-item::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 44px;
+  height: 1px;
+  background: var(--borda-suave);
+  content: "";
+}
+
+.pn-day > .pn-day-notice,
+.pn-day > .pn-empty {
+  padding-right: 16px;
 }
 
 .pn-list {
@@ -694,9 +1069,10 @@
 
 .pn-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 4px;
-  min-height: 44px;
+  gap: 0 4px;
+  min-height: 46px;
   border-bottom: 1px solid var(--borda-suave);
 }
 
@@ -710,7 +1086,7 @@
   align-items: center;
   justify-content: center;
   width: 40px;
-  height: 44px;
+  height: 46px;
   border-radius: 8px;
 }
 
@@ -734,23 +1110,42 @@
 
 button.pn-check:hover .pn-check-mark {
   border-color: var(--acento);
+  background: var(--acento-suave);
 }
 
-.pn-item[data-done] .pn-check-mark {
+.pn-item[data-done] .pn-check-mark,
+.pn-item[data-done] button.pn-check:hover .pn-check-mark {
   border-color: transparent;
   background: var(--acento-solido);
+}
+
+/* Linhas sem ○: um marcador pequeno diz o que é (compromisso, prazo). */
+.pn-check-none::after {
+  width: 7px;
+  height: 7px;
+  content: "";
+}
+
+.pn-item[data-kind="compromisso"] .pn-check-none::after {
+  border: 1.5px solid var(--tinta-fraca);
+  border-radius: 2px;
+}
+
+.pn-item[data-kind="prazo"] .pn-check-none::after {
+  background: var(--tinta);
+  transform: rotate(45deg) scale(0.9);
 }
 
 .pn-item-body {
   flex: 1;
   min-width: 0;
-  padding: 12px 0;
+  padding: 13px 0;
 }
 
 .pn-item-line {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -758,7 +1153,8 @@ button.pn-check:hover .pn-check-mark {
   flex-shrink: 0;
   min-width: 40px;
   color: var(--tinta-suave);
-  font-size: 13px;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 
 .pn-item-title {
@@ -779,7 +1175,7 @@ button.pn-check:hover .pn-check-mark {
 .pn-item-sub {
   margin-top: 2px;
   color: var(--tinta-fraca);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 /* Atrasada não leva o acento (ele marca hoje e o dia escolhido): o texto diz. */
@@ -787,11 +1183,59 @@ button.pn-check:hover .pn-check-mark {
   color: var(--tinta-suave);
 }
 
+.pn-item[data-late] .pn-item-sub::before {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 999px;
+  background: var(--tinta-suave);
+  vertical-align: 1px;
+  content: "";
+}
+
 .pn-item-meta {
-  flex-shrink: 0;
-  padding: 12px 0;
+  flex-shrink: 1;
+  max-width: 40%;
+  min-width: 0;
+  overflow: hidden;
+  padding: 14px 0 0;
   color: var(--tinta-fraca);
-  font-size: 13px;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Nome de projeto à direita: uma etiqueta, não mais uma coluna de texto. */
+.pn-item-meta:not(.pn-mono) {
+  margin-top: 12px;
+  padding: 1px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--superficie-alta);
+  color: var(--tinta-suave);
+  font-size: 11.5px;
+  line-height: 18px;
+}
+
+.pn-item-meta.pn-mono {
+  font-size: 11.5px;
+}
+
+/* Estreito: a etiqueta desce para baixo do título, para ele não virar coluna fina. */
+@container (max-width: 560px) {
+  .pn-item:has(> .pn-item-meta:not(.pn-mono))::after {
+    order: 2;
+    flex-basis: 100%;
+    height: 0;
+    content: "";
+  }
+
+  .pn-item-meta:not(.pn-mono) {
+    order: 3;
+    max-width: calc(100% - 44px);
+    margin: -8px 0 12px 44px;
+  }
 }
 
 .pn-item-actions {
@@ -799,7 +1243,7 @@ button.pn-check:hover .pn-check-mark {
   flex-shrink: 0;
   align-items: center;
   gap: 4px;
-  padding: 6px 0;
+  padding: 7px 0;
 }
 
 /* Com mouse, o Data só aparece na linha apontada ou com foco; no toque, sempre. */
@@ -815,7 +1259,7 @@ button.pn-check:hover .pn-check-mark {
 }
 
 .pn-day-notice {
-  padding: 8px 0;
+  padding: 12px 0 12px 44px;
   color: var(--tinta-suave);
 }
 
@@ -824,20 +1268,28 @@ button.pn-check:hover .pn-check-mark {
   color: var(--tinta-fraca);
 }
 
+.pn-item[data-done] .pn-item-title {
+  text-decoration: line-through;
+  text-decoration-color: var(--borda-forte);
+  text-decoration-thickness: 1px;
+}
+
 .pn-item-free .pn-item-body {
-  padding: 12px 0;
+  padding: 14px 0;
 }
 
 .pn-empty {
-  padding: 8px 0 8px 44px;
+  padding: 16px 0 16px 44px;
 }
 
+/* Campo de tarefa e "Criar no Google": o rodapé do cartão. */
 .pn-add-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  padding-left: 44px;
+  padding: 8px 16px 8px 8px;
+  border-top: 1px solid var(--borda-suave);
 }
 
 .pn-add {
@@ -857,12 +1309,25 @@ button.pn-check:hover .pn-check-mark {
   font: inherit;
 }
 
+/* Dentro do cartão do dia o campo não tem caixa: é a última linha da lista. */
+.pn-day .pn-add input,
+.dark .pn-day .pn-add input {
+  border-color: transparent !important;
+}
+
+.pn-day .pn-add input:hover,
+.dark .pn-day .pn-add input:hover {
+  border-color: var(--borda) !important;
+}
+
 .pn-add input::placeholder {
   color: var(--tinta-fraca);
 }
 
 .pn-add input:focus,
-.dark .pn-add input:focus {
+.dark .pn-add input:focus,
+.pn-day .pn-add input:focus,
+.dark .pn-day .pn-add input:focus {
   border-style: solid !important;
   border-color: var(--acento) !important;
   outline: none;
@@ -881,56 +1346,147 @@ button.pn-check:hover .pn-check-mark {
 
 /* ------------------------------------------------------------ linha discreta */
 
+/* Leituras do dia, lado a lado como mostradores: rótulo em mono, valor embaixo.
+   As réguas entre as células são sombras de 1 px, cortadas pela borda da caixa. */
 .pn-quiet-line {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 20px;
+  overflow: hidden;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--superficie);
   color: var(--tinta-fraca);
   font-size: 13px;
 }
 
 .pn-quiet-group {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 6px;
   min-width: 0;
+  padding: 12px 16px 12px;
+  box-shadow: -1px 0 0 var(--borda-suave), 0 -1px 0 var(--borda-suave);
 }
 
 .pn-quiet-label {
   color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pn-quiet-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.pn-quiet-tips {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 
 .pn-quiet-link {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
+  min-height: 28px;
   max-width: 100%;
-  color: var(--tinta-suave);
+  color: var(--tinta);
   text-align: left;
   text-underline-offset: 3px;
 }
 
 .pn-quiet-link:hover {
-  color: var(--tinta);
   text-decoration: underline;
 }
 
-.pn-quiet-link[data-read] {
+.pn-tip {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 26px;
+  width: 100%;
+}
+
+.pn-tip-kind {
+  flex-shrink: 0;
+  min-width: 52px;
+  color: var(--acento-tinta);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.pn-tip-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pn-quiet-link[data-read] .pn-tip-title {
+  color: var(--tinta-suave);
+}
+
+.pn-quiet-edit {
   color: var(--tinta-fraca);
+  font-size: 12.5px;
+}
+
+.pn-quiet-edit:hover {
+  color: var(--tinta);
 }
 
 .pn-quiet-strong {
-  color: var(--tinta);
+  color: var(--acento-tinta);
   font-weight: 600;
+}
+
+.pn-quiet-notice .pn-quiet-label {
+  color: var(--acento-tinta);
+}
+
+.pn-quiet-sape {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* Régua de sessões: uma marca por sessão, a cada cinco uma mais alta. */
+.pn-ticks {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 12px;
+}
+
+.pn-ticks > span {
+  width: 2px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--borda-forte);
+}
+
+.pn-ticks > span[data-major] {
+  height: 12px;
+}
+
+.pn-ticks > span[data-done] {
+  background: var(--acento);
 }
 
 /* Desmarcado: com borda, para parecer botão. Marcado: sem borda, com o fundo do acento. */
 .pn-habit-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   min-height: 28px;
   padding: 0 10px;
   border: 1px solid var(--borda);
@@ -938,6 +1494,15 @@ button.pn-check:hover .pn-check-mark {
   background: var(--superficie);
   color: var(--tinta-suave);
   font-size: 13px;
+  transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+}
+
+.pn-habit-chip::before {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--borda-forte);
+  border-radius: 999px;
+  content: "" / "";
 }
 
 .pn-habit-chip:hover {
@@ -960,8 +1525,9 @@ button.pn-check:hover .pn-check-mark {
 }
 
 .pn-habit-chip[aria-pressed="true"]::before {
-  /* O texto alternativo vazio tira o ✓ do nome acessível (o estado já vem em aria-pressed). */
-  content: "✓" / "";
+  border-color: var(--acento);
+  background: var(--acento);
+  box-shadow: inset 0 0 0 1.5px var(--acento-suave);
 }
 
 /* ------------------------------------------------------------ hábitos (diálogo) */
@@ -1089,7 +1655,8 @@ button.pn-check:hover .pn-check-mark {
   container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
+  margin-top: 16px;
 }
 
 .pn-cal-bar {
@@ -1103,44 +1670,100 @@ button.pn-check:hover .pn-check-mark {
 .pn-cal-nav {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
+}
+
+.pn-cal-nav .pn-icon-button {
+  border: 1px solid var(--borda);
+  background: var(--superficie);
+}
+
+.pn-cal-nav .pn-icon-button:hover {
+  border-color: var(--borda-forte);
 }
 
 .pn-cal-range {
-  min-width: 112px;
+  min-width: 120px;
   margin: 0;
   font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 24px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+  letter-spacing: -0.015em;
   text-align: center;
 }
 
 .pn-segmented {
   display: inline-flex;
-  padding: 2px;
+  padding: 3px;
   border: 1px solid var(--borda);
-  border-radius: 8px;
+  border-radius: 10px;
+  background: var(--superficie);
 }
 
 .pn-segmented button {
   min-height: 28px;
   padding: 0 12px;
-  border-radius: 6px;
-  color: var(--tinta-suave);
+  border-radius: 7px;
+  color: var(--tinta-fraca);
   font-size: 13px;
   font-weight: 500;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.pn-segmented button:hover {
+  color: var(--tinta);
 }
 
 .pn-segmented button[aria-pressed="true"] {
   background: var(--acento-suave);
   color: var(--acento-tinta);
+  font-weight: 600;
 }
 
 .pn-cal-notice {
   margin: 0;
   color: var(--tinta-fraca);
   font-size: 13px;
+}
+
+/* O eixo com o pacote de onda: só na semana larga. */
+.pn-cal-pulse {
+  display: none;
+  height: 40px;
+  margin: -4px 0 -6px;
+}
+
+.pn-cal-pulse svg {
+  display: block;
+  overflow: visible;
+}
+
+.pn-cal-pulse-axis {
+  stroke: var(--borda);
+  stroke-width: 1;
+}
+
+.pn-cal-pulse-ticks {
+  stroke: var(--borda-forte);
+  stroke-width: 1;
+  opacity: 0.8;
+}
+
+.pn-cal-pulse-envelope {
+  fill: none;
+  stroke: var(--acento);
+  stroke-dasharray: 2 4;
+  stroke-opacity: 0.4;
+  stroke-width: 1;
+}
+
+.pn-cal-pulse-carrier {
+  fill: none;
+  stroke: var(--acento);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
 }
 
 .pn-cal-head,
@@ -1152,8 +1775,12 @@ button.pn-check:hover .pn-check-mark {
 
 .pn-cal-head span {
   color: var(--tinta-fraca);
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-align: center;
+  text-transform: uppercase;
 }
 
 .pn-cal-grid {
@@ -1162,19 +1789,30 @@ button.pn-check:hover .pn-check-mark {
   list-style: none;
 }
 
+/* Estreito (semana): uma linha por dia, a data numa coluna. */
+.pn-cal-grid[data-view="semana"] {
+  overflow: hidden;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--superficie);
+}
+
+.pn-cal-grid[data-view="semana"] > li + li {
+  border-top: 1px solid var(--borda-suave);
+}
+
 .pn-cal-day {
+  position: relative;
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  align-items: baseline;
-  gap: 8px;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
   width: 100%;
-  min-height: 44px;
-  padding: 8px;
-  border: 1px solid transparent;
-  border-bottom-color: var(--borda-suave);
-  border-radius: 8px;
+  min-height: 52px;
+  padding: 10px 12px;
   color: var(--tinta);
   text-align: left;
+  transition: background-color 0.12s, border-color 0.12s;
 }
 
 .pn-cal-day:hover {
@@ -1182,40 +1820,105 @@ button.pn-check:hover .pn-check-mark {
 }
 
 .pn-cal-day[aria-pressed="true"] {
-  border-color: var(--acento);
-  background: var(--acento-suave);
+  background: color-mix(in srgb, var(--acento-suave) 70%, var(--superficie));
+}
+
+/* Estreito, o escolhido ganha um traço violeta à esquerda. */
+.pn-cal-grid[data-view="semana"] .pn-cal-day[aria-pressed="true"]::before {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--acento);
+  content: "";
 }
 
 .pn-cal-date {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   color: var(--tinta-suave);
-  font-size: 13px;
-  font-weight: 500;
 }
 
-.pn-cal-day[aria-current="date"] .pn-cal-date {
-  color: var(--acento-tinta);
+.pn-cal-weekday {
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pn-cal-num {
+  color: var(--tinta);
+  font-family: var(--font-display);
+  font-size: 17px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+}
+
+.pn-cal-today {
+  display: none;
+}
+
+.pn-cal-day[aria-current="date"] .pn-cal-num,
+.pn-cal-day[aria-current="date"] .pn-cal-weekday {
+  color: var(--acento-tinta);
 }
 
 .pn-cal-entries {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
+  flex-direction: column;
+  gap: 3px;
   min-width: 0;
+  padding-top: 2px;
 }
 
+/* Cada entrada com um traço à esquerda: violeta para estudo, cheio para
+   prazo, contorno para compromisso, cinza para tarefa. */
 .pn-cal-entry {
+  position: relative;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
+  padding-left: 9px;
   color: var(--tinta-suave);
-  font-size: 13px;
+  font-size: 12.5px;
+  line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.pn-cal-entry::after {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--borda-forte);
+  content: "";
+}
+
+.pn-cal-entry .pn-mono {
+  color: var(--tinta-fraca);
+  font-size: 11.5px;
+}
+
 .pn-cal-entry[data-kind="estudo"] {
   color: var(--acento-tinta);
+}
+
+.pn-cal-entry[data-kind="estudo"]::after {
+  background: var(--acento);
+}
+
+.pn-cal-entry[data-kind="compromisso"]::after {
+  background: var(--tinta-fraca);
 }
 
 .pn-cal-entry[data-kind="prazo"] {
@@ -1223,19 +1926,36 @@ button.pn-check:hover .pn-check-mark {
   font-weight: 600;
 }
 
+.pn-cal-entry[data-kind="prazo"]::after {
+  background: var(--tinta);
+}
+
 .pn-cal-entry[data-done] {
   color: var(--tinta-fraca);
   font-weight: 400;
+  text-decoration: line-through;
+  text-decoration-color: var(--borda-forte);
+}
+
+.pn-cal-entry[data-done]::after {
+  background: var(--borda);
 }
 
 .pn-cal-entry[data-done]::before {
-  content: "✓ " / "feito: ";
+  content: "" / "feito: ";
 }
 
 .pn-cal-more,
 .pn-cal-free {
+  padding-left: 9px;
   color: var(--tinta-fraca);
-  font-size: 12px;
+  font-size: 11.5px;
+}
+
+.pn-cal-free {
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
 }
 
 /* Mês estreito: número do dia e um ponto quando há algo no dia. */
@@ -1244,9 +1964,10 @@ button.pn-check:hover .pn-check-mark {
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  min-height: 48px;
+  min-height: 52px;
   padding: 6px 2px;
   border: 1px solid transparent;
+  border-radius: 10px;
 }
 
 .pn-cal-grid[data-view="mes"] .pn-cal-day[aria-pressed="true"] {
@@ -1254,7 +1975,24 @@ button.pn-check:hover .pn-check-mark {
 }
 
 .pn-cal-grid[data-view="mes"] .pn-cal-day[data-outside] {
-  opacity: 0.45;
+  opacity: 0.4;
+}
+
+.pn-cal-grid[data-view="mes"] .pn-cal-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pn-cal-grid[data-view="mes"] .pn-cal-day[aria-current="date"] .pn-cal-num {
+  background: var(--acento-solido);
+  color: #fff;
 }
 
 /* Estreito, o mês mostra só se o dia tem algo; as palavras vêm a partir de 640 px. */
@@ -1269,7 +2007,7 @@ button.pn-check:hover .pn-check-mark {
 .pn-cal-grid[data-view="mes"] .pn-cal-count {
   display: flex;
   justify-content: center;
-  height: 16px;
+  height: 12px;
   align-items: center;
 }
 
@@ -1286,47 +2024,130 @@ button.pn-check:hover .pn-check-mark {
 }
 
 @container (min-width: 640px) {
+  .pn-cal-pulse {
+    display: block;
+  }
+
+  /* Semana larga: sete colunas, cada dia um cartão. */
   .pn-cal-grid[data-view="semana"] {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 4px;
+    gap: 8px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .pn-cal-grid[data-view="semana"] > li + li {
+    border-top: 0;
   }
 
   .pn-cal-grid[data-view="semana"] .pn-cal-day {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
+    gap: 10px;
     height: 100%;
-    min-height: 132px;
-    padding: 8px;
-    border-color: var(--borda-suave);
+    min-height: 168px;
+    padding: 0 0 10px;
+    overflow: hidden;
+    border: 1px solid var(--borda);
+    border-radius: 12px;
+    background: var(--superficie);
+  }
+
+  .pn-cal-grid[data-view="semana"] .pn-cal-day:hover {
+    border-color: var(--borda-forte);
   }
 
   .pn-cal-grid[data-view="semana"] .pn-cal-day[aria-pressed="true"] {
     border-color: var(--acento);
+    background: var(--superficie);
+    box-shadow: inset 0 0 0 1px var(--acento);
   }
 
-  .pn-cal-grid .pn-cal-entries {
+  .pn-cal-grid[data-view="semana"] .pn-cal-day[aria-pressed="true"]::before {
+    display: none;
+  }
+
+  /* O topo do cartão: dia da semana em mono e o número grande. */
+  .pn-cal-grid[data-view="semana"] .pn-cal-date {
     flex-direction: column;
-    flex-wrap: nowrap;
-    gap: 2px;
+    align-items: flex-start;
+    gap: 0;
+    padding: 10px 12px 8px;
+    border-bottom: 1px solid var(--borda-suave);
+  }
+
+  .pn-cal-grid[data-view="semana"] .pn-cal-num {
+    font-size: 24px;
+    line-height: 30px;
+  }
+
+  .pn-cal-grid[data-view="semana"] .pn-cal-day[aria-current="date"] .pn-cal-date {
+    background: var(--acento-suave);
+  }
+
+  .pn-cal-grid[data-view="semana"] .pn-cal-today {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: block;
+    color: var(--acento-tinta);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .pn-cal-grid[data-view="semana"] .pn-cal-entries {
+    gap: 6px;
+    padding: 0 10px;
+  }
+
+  .pn-cal-grid[data-view="semana"] .pn-cal-entry {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .pn-cal-grid[data-view="mes"] {
+    gap: 6px;
   }
 
   .pn-cal-grid[data-view="mes"] .pn-cal-day {
     align-items: stretch;
-    min-height: 96px;
-    padding: 6px;
-    border-color: var(--borda-suave);
+    gap: 4px;
+    min-height: 104px;
+    padding: 6px 6px 8px;
+    border-color: var(--borda);
+    background: var(--superficie);
+  }
+
+  .pn-cal-grid[data-view="mes"] .pn-cal-day:hover {
+    border-color: var(--borda-forte);
+  }
+
+  .pn-cal-grid[data-view="mes"] .pn-cal-day[aria-pressed="true"] {
+    border-color: var(--acento);
+    box-shadow: inset 0 0 0 1px var(--acento);
+  }
+
+  .pn-cal-grid[data-view="mes"] .pn-cal-day[data-outside] {
+    background: transparent;
+    opacity: 0.5;
   }
 
   .pn-cal-grid[data-view="mes"] .pn-cal-date {
-    text-align: right;
+    justify-content: flex-start;
   }
 
   .pn-cal-grid[data-view="mes"] .pn-cal-entries {
     display: flex;
-    justify-content: flex-start;
+    gap: 2px;
   }
 
   .pn-cal-grid[data-view="mes"] .pn-cal-count {
@@ -1334,12 +2155,24 @@ button.pn-check:hover .pn-check-mark {
   }
 
   .pn-cal-grid[data-view="mes"] .pn-cal-entry {
-    font-size: 12px;
+    padding-left: 7px;
+    font-size: 11.5px;
+    line-height: 16px;
+  }
+
+  .pn-cal-grid[data-view="mes"] .pn-cal-entry .pn-mono {
+    font-size: 10.5px;
+  }
+
+  .pn-cal-grid[data-view="mes"] .pn-cal-more {
+    padding-left: 7px;
+    font-size: 11px;
   }
 }
 
 /* ------------------------------------------------------------ sem data */
 
+/* "Sem data (2)", "Feitas", "Concluídos (3)": rótulo em mono, como as seções. */
 .pn-disclosure {
   display: inline-flex;
   align-items: center;
@@ -1347,6 +2180,27 @@ button.pn-check:hover .pn-check-mark {
   min-height: 36px;
   color: var(--tinta-suave);
   font-weight: 500;
+}
+
+.pn-undated > .pn-disclosure,
+.pn-done .pn-disclosure,
+.pn-older > .pn-disclosure,
+.pn-projects-completed .pn-disclosure,
+.pn-topics > .pn-disclosure {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Títulos que abrem e fecham (semanas do plano, tópicos, seções de Ajustes) seguem em texto. */
+.pn-disclosure.pn-week-head,
+.pn-disclosure.pn-topic-head,
+.pn-disclosure.pn-disclosure-title {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .pn-disclosure:hover {
@@ -1548,13 +2402,30 @@ button.pn-check:hover .pn-check-mark {
   border-radius: 10px;
 }
 
+/* A situação do plano como mostradores: cada parte numa célula. */
 .pn-plan-status {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 0;
+  align-self: flex-start;
+  overflow: hidden;
+  margin: -8px 0 0;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--superficie);
   color: var(--tinta-suave);
+  font-family: var(--font-mono);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+.pn-plan-status > span {
+  padding: 7px 12px;
+  box-shadow: -1px 0 0 var(--borda-suave), 0 -1px 0 var(--borda-suave);
+}
+
+.pn-plan-status > span:first-child {
+  color: var(--acento-tinta);
+  font-weight: 600;
 }
 
 /* Atrasado, em todo o painel: tinta-suave e o texto que diz. O acento fica para hoje e o escolhido. */
@@ -1573,17 +2444,53 @@ button.pn-check:hover .pn-check-mark {
 .pn-weeks {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--superficie);
 }
 
-.pn-week {
-  border-bottom: 1px solid var(--borda-suave);
+.pn-week + .pn-week {
+  border-top: 1px solid var(--borda-suave);
 }
 
 .pn-week-head,
 .pn-topic-head {
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   text-align: left;
+}
+
+.pn-disclosure.pn-week-head {
+  padding: 0 16px 0 14px;
+  color: var(--tinta);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pn-week-head[aria-expanded="true"] {
+  border-bottom: 1px solid var(--borda-suave);
+  background: var(--superficie-alta);
+}
+
+.pn-week > .pn-list {
+  padding: 0 16px 4px 4px;
+}
+
+.pn-week .pn-item {
+  position: relative;
+  border-bottom: 0;
+}
+
+.pn-week .pn-item + .pn-item::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 44px;
+  height: 1px;
+  background: var(--borda-suave);
+  content: "";
 }
 
 .pn-week-late {
@@ -1606,13 +2513,12 @@ button.pn-check:hover .pn-check-mark {
 .pn-week-count {
   margin-left: auto;
   color: var(--tinta-fraca);
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: 12px;
   font-weight: 400;
 }
 
-.pn-week .pn-list {
-  padding-bottom: 8px;
-}
+
 
 .pn-plan .pn-item-lead {
   min-width: 48px;
@@ -1736,6 +2642,12 @@ button.pn-check:hover .pn-check-mark {
 }
 
 @container (max-width: 719.98px) {
+  .pn-board > .pn-column {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
   .pn-board[data-view="ideas"] > .pn-column-task,
   .pn-board[data-view="tasks"] > .pn-column-ideas,
   .pn-done[data-view="ideas"] {
@@ -1743,7 +2655,7 @@ button.pn-check:hover .pn-check-mark {
   }
 
   /* O par "Ideias | Tarefas" já diz a metade: o título da coluna fica só para o leitor de tela. */
-  .pn-column-ideas > .pn-column-title {
+  .pn-column-ideas > .pn-column-head {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1804,28 +2716,87 @@ button.pn-check:hover .pn-check-mark {
   .pn-project-task:not(:hover):not(:focus-within) .pn-meta-button:not([data-set]):not([aria-expanded="true"]) {
     opacity: 0;
   }
+
+  .pn-task:not(:hover):not(:focus-within) .pn-task-grip {
+    opacity: 0;
+  }
 }
 
+/* Cada coluna é um trilho: cabeçalho em mono com a contagem, e os cartões. */
 .pn-column {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
-  padding: 4px;
-  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid var(--borda-suave);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--superficie-alta) 60%, transparent);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+
+.dark .pn-column {
+  background: color-mix(in srgb, var(--superficie) 45%, transparent);
 }
 
 .pn-column[data-over] {
+  border-color: var(--acento);
   background: var(--acento-suave);
 }
 
-.pn-column-title {
-  margin: 0;
+.pn-column-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
   padding: 0 4px;
+}
+
+.pn-column-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
   color: var(--tinta-suave);
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* O marcador da coluna: contorno para ideia, vazio para a fazer, cheio para fazendo. */
+.pn-column-title::before {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--tinta-fraca);
+  border-radius: 999px;
+  content: "";
+}
+
+.pn-column-ideas .pn-column-title::before {
+  border-style: dashed;
+}
+
+.pn-column[data-column="doing"] .pn-column-title::before {
+  border-color: var(--acento);
+  background: var(--acento);
+  box-shadow: 0 0 0 3px var(--acento-suave);
+}
+
+.pn-column-count {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--superficie);
+  box-shadow: inset 0 0 0 1px var(--borda);
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
 }
 
 .pn-column-list {
@@ -1838,10 +2809,25 @@ button.pn-check:hover .pn-check-mark {
   list-style: none;
 }
 
+/* Vazio: uma área tracejada com grade de pontos, e a frase seca. */
 .pn-column-empty {
-  padding: 12px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  padding: 12px;
+  border: 1px dashed var(--borda-forte);
+  border-radius: 12px;
+  background-image: radial-gradient(var(--borda-forte) 0.8px, transparent 0.8px);
+  background-size: 12px 12px;
+  background-position: 6px 6px;
   color: var(--tinta-fraca);
-  font-size: 13px;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.pn-column-empty::before {
+  display: none;
 }
 
 .pn-search,
@@ -1873,12 +2859,22 @@ button.pn-check:hover .pn-check-mark {
   gap: 4px;
   min-width: 0;
   border: 1px solid var(--borda);
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--superficie);
+  transition: border-color 0.12s;
 }
 
+.pn-idea:hover,
+.pn-task:hover {
+  border-color: var(--borda-forte);
+}
+
+/* A ideia: o texto em cima, e um rodapé com a data e o que ela pode virar. */
 .pn-idea {
-  padding: 4px 4px 4px 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
 }
 
 .pn-idea[aria-busy] {
@@ -1889,15 +2885,17 @@ button.pn-check:hover .pn-check-mark {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
-  padding: 8px 0;
+  padding: 12px 14px 10px;
+  border-radius: 12px 12px 0 0;
   text-align: left;
 }
 
 .pn-idea-title {
   overflow-wrap: anywhere;
   color: var(--tinta);
+  line-height: 20px;
 }
 
 .pn-idea-rest {
@@ -1910,37 +2908,59 @@ button.pn-check:hover .pn-check-mark {
   -webkit-line-clamp: 2;
 }
 
-.pn-idea-actions,
 .pn-task-side {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   gap: 0;
-  padding-top: 2px;
+  padding-top: 6px;
+}
+
+.pn-idea-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 4px 4px 14px;
+  border-top: 1px solid var(--borda-suave);
+}
+
+.pn-idea-date {
+  margin-right: auto;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
 }
 
 .pn-idea-actions .pn-icon-button,
 .pn-task-side .pn-icon-button {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
 }
 
 /* "Tarefa": o que a ideia vira, escrito, em vez de uma seta sem nome. */
 .pn-idea-task {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
+  gap: 4px;
+  min-height: 28px;
   padding: 0 8px;
-  border-radius: 6px;
+  border: 1px solid var(--borda);
+  border-radius: 7px;
   color: var(--tinta-suave);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
+}
+
+.pn-idea-task::before {
+  content: "→" / "";
+  color: var(--tinta-fraca);
 }
 
 .pn-idea-task:hover,
 .pn-idea-task[aria-expanded="true"] {
-  background: var(--superficie-alta);
-  color: var(--tinta);
+  border-color: var(--acento);
+  color: var(--acento-tinta);
 }
 
 .pn-task {
@@ -1954,7 +2974,7 @@ button.pn-check:hover .pn-check-mark {
 .pn-task-body {
   flex: 1;
   min-width: 0;
-  padding: 8px 0;
+  padding: 12px 0 12px;
 }
 
 .pn-task-title {
@@ -1974,24 +2994,39 @@ button.pn-check:hover .pn-check-mark {
   color: var(--tinta-fraca);
 }
 
+.pn-task-meta > .pn-menu-anchor:has(> .pn-meta-button:not([data-set])) {
+  order: 2;
+}
+
 .pn-task-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  margin-top: 4px;
+  gap: 6px 10px;
+  margin-top: 6px;
 }
 
 .pn-meta-button {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  min-height: 28px;
+  min-height: 24px;
   overflow: hidden;
   color: var(--tinta-fraca);
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* O projeto da tarefa: etiqueta, como no Hoje. */
+.pn-meta-project[data-set] {
+  padding: 0 7px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--superficie-alta);
+  color: var(--tinta-suave);
+  font-family: var(--font-sans);
 }
 
 .pn-meta-button:hover {
@@ -2096,16 +3131,23 @@ button.pn-check:hover .pn-check-mark {
   margin: 0;
   padding: 0;
   overflow-y: auto;
-  border-top: 1px solid var(--borda-suave);
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--superficie);
   list-style: none;
 }
 
+.pn-draft-list > li:last-child .pn-draft-row {
+  border-bottom: 0;
+}
+
 .pn-draft-row {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
   width: 100%;
-  padding: 8px 8px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--borda-suave);
   color: var(--tinta);
   text-align: left;
@@ -2117,6 +3159,17 @@ button.pn-check:hover .pn-check-mark {
 
 .pn-draft-row[aria-pressed="true"] {
   background: var(--acento-suave);
+}
+
+.pn-draft-row[aria-pressed="true"]::before {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--acento);
+  content: "";
 }
 
 .pn-draft-title {
@@ -2272,8 +3325,11 @@ button.pn-check:hover .pn-check-mark {
 
 .pn-link-list {
   margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--borda-suave);
+  padding: 0 8px 0 16px;
+  overflow: hidden;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--superficie);
   list-style: none;
 }
 
@@ -2281,9 +3337,13 @@ button.pn-check:hover .pn-check-mark {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 48px;
-  padding: 4px 0;
+  min-height: 56px;
+  padding: 8px 0;
   border-bottom: 1px solid var(--borda-suave);
+}
+
+.pn-link-list > .pn-link-row:last-child {
+  border-bottom: 0;
 }
 
 .pn-link-main {
@@ -2312,7 +3372,8 @@ button.pn-check:hover .pn-check-mark {
 
 .pn-link-domain {
   color: var(--tinta-fraca);
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
 }
 
 /* A nota ("por que guardei isso"): uma linha de apoio, cortada com reticências. */
@@ -2329,15 +3390,23 @@ button.pn-check:hover .pn-check-mark {
 
 .pn-tag {
   padding: 0 6px;
-  border-radius: 999px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
   background: var(--superficie-alta);
   color: var(--tinta-suave);
-  font-size: 12px;
-  line-height: 20px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.pn-tag::before {
+  color: var(--tinta-fraca);
+  content: "#" / "";
 }
 
 .pn-tag:hover,
 .pn-tag[aria-pressed="true"] {
+  border-color: var(--acento);
   color: var(--acento-tinta);
 }
 
@@ -2358,7 +3427,7 @@ button.pn-check:hover .pn-check-mark {
 .pn-settings {
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 20px;
 }
 
 .pn-settings-section {
@@ -2369,10 +3438,33 @@ button.pn-check:hover .pn-check-mark {
   scroll-margin-top: 16px;
 }
 
+/* Cada grupo de Ajustes é um cartão, com a barra de título em mono. */
+.pn-settings-section {
+  padding: 0 16px 16px;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--superficie);
+}
+
 .pn-settings-section > .pn-section-title {
-  margin: 0;
-  padding-bottom: 8px;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 0 -16px 4px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--borda-suave);
+  border-radius: 14px 14px 0 0;
+  background: var(--superficie-alta);
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pn-settings-section .pn-empty {
+  padding-left: 0;
 }
 
 .pn-confirm-list {
@@ -2619,25 +3711,43 @@ button.pn-check:hover .pn-check-mark {
   gap: 4px;
 }
 
+/* Lista de projetos: cartões com o acabamento dos cartões do portfólio. */
 .pn-project-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--borda-suave);
   list-style: none;
+}
+
+.pn-project-list > li {
+  display: flex;
+  min-width: 0;
 }
 
 .pn-project-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
-    "name due"
-    "next next";
+    "state due"
+    "name name"
+    "next next"
+    "progress progress";
+  align-content: start;
   gap: 0 12px;
   width: 100%;
-  min-height: 56px;
-  padding: 8px 4px;
-  border-bottom: 1px solid var(--borda-suave);
+  min-height: 160px;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 16px;
+  background: var(--superficie);
   text-align: left;
+  transition: border-color 0.12s;
+}
+
+.pn-project-row:hover {
+  border-color: var(--borda-forte);
 }
 
 .pn-project-row:hover .pn-project-name {
@@ -2647,43 +3757,119 @@ button.pn-check:hover .pn-check-mark {
 .pn-project-name {
   grid-area: name;
   min-width: 0;
+  margin: 6px 0 14px;
   overflow-wrap: anywhere;
   color: var(--tinta);
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: -0.015em;
+  transition: color 0.12s;
 }
 
 .pn-project-state {
+  display: inline-flex;
+  grid-area: state;
+  align-items: center;
+  gap: 6px;
   color: var(--tinta-fraca);
-  font-weight: 400;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pn-project-state::before {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--tinta-fraca);
+  border-radius: 999px;
+  content: "";
+}
+
+.pn-project-state[data-status="active"] {
+  color: var(--acento-tinta);
+}
+
+.pn-project-state[data-status="active"]::before {
+  border-color: var(--acento);
+  background: var(--acento);
+  box-shadow: 0 0 0 3px var(--acento-suave);
+}
+
+.pn-project-state[data-status="paused"]::before {
+  border-style: dashed;
+}
+
+.pn-project-state[data-status="completed"]::before {
+  border-color: var(--tinta-fraca);
+  background: var(--tinta-fraca);
 }
 
 .pn-project-next {
+  display: flex;
   grid-area: next;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--borda-suave);
+}
+
+.pn-project-next-label {
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pn-project-next-title {
   min-width: 0;
   overflow: hidden;
-  color: var(--tinta-fraca);
-  font-size: 13px;
+  color: var(--tinta-suave);
+  font-size: 13.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .pn-project-due {
   grid-area: due;
-  color: var(--tinta-suave);
-  font-size: 13px;
+  color: var(--tinta-fraca);
+  font-size: 11.5px;
+  line-height: 18px;
   white-space: nowrap;
 }
 
 .pn-project-due[data-late],
 .pn-project-meta [data-late] {
-  color: var(--tinta-suave);
+  color: var(--tinta);
+  font-weight: 600;
+}
+
+.pn-project-progress {
+  display: flex;
+  grid-area: progress;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--tinta-fraca);
+  font-size: 11px;
+}
+
+.pn-project-progress .pn-meter {
+  flex: 1;
+  width: auto;
+  margin: 0;
 }
 
 @container (min-width: 640px) {
-  .pn-project-row {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
-    grid-template-areas: "name next due";
-    align-items: center;
+  .pn-project-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
   }
 }
 
@@ -2695,6 +3881,68 @@ button.pn-check:hover .pn-check-mark {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* Estado e prazo sobem para o sobretítulo (a ordem de leitura continua a do código). */
+.pn-project-head > .pn-project-meta {
+  order: -1;
+  align-items: center;
+  gap: 4px 16px;
+  margin-bottom: 4px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+}
+
+.pn-project-head > .pn-project-meta .pn-project-state {
+  font-size: 11.5px;
+}
+
+/* Os blocos do projeto (tarefas, registro, links) são cartões com barra de título em mono. */
+.pn-projects > .pn-section:not(.pn-projects-completed) {
+  margin-top: 20px;
+  padding: 0 16px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--superficie);
+}
+
+.pn-projects > .pn-section:not(.pn-projects-completed) > .pn-section-title,
+.pn-projects > .pn-section:not(.pn-projects-completed) > .pn-section-head {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 0 -16px 4px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--borda-suave);
+  border-radius: 14px 14px 0 0;
+  background: var(--superficie-alta);
+}
+
+.pn-projects > .pn-section:not(.pn-projects-completed) .pn-section-title {
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pn-projects > .pn-section:not(.pn-projects-completed) > .pn-section-head .pn-link {
+  font-size: 13px;
+}
+
+.pn-projects > .pn-section > .pn-quiet {
+  padding: 10px 0 4px;
+}
+
+.pn-projects .pn-project-add {
+  margin: 4px -16px -12px;
+  padding: 8px 16px;
+}
+
+.pn-projects .pn-log-form {
+  padding-top: 8px;
 }
 
 .pn-project-head .pn-title {
@@ -2710,10 +3958,14 @@ button.pn-check:hover .pn-check-mark {
   font-size: 13px;
 }
 
+/* O objetivo em serifa, como o subtítulo do blog. */
 .pn-project-goal {
   max-width: 640px;
-  margin: 4px 0 0;
+  margin: 8px 0 0;
   color: var(--tinta-suave);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 28px;
   white-space: pre-line;
 }
 
@@ -2733,6 +3985,10 @@ button.pn-check:hover .pn-check-mark {
 
 .pn-projects .pn-section {
   margin-top: 24px;
+}
+
+.pn-page-head {
+  margin-bottom: 8px;
 }
 
 .pn-project-add {
@@ -2902,19 +4158,33 @@ button.pn-check:hover .pn-check-mark {
 
 @media (min-width: 768px) {
   .pn-root {
-    display: grid;
-    grid-template-columns: 200px minmax(0, 1fr);
+    --pn-gutter: 32px;
   }
 
-  .pn-sidebar {
+  .pn-header {
     position: sticky;
     top: 0;
-    display: flex;
-    flex-direction: column;
-    height: 100dvh;
-    padding: 24px 12px 16px;
-    border-right: 1px solid var(--borda);
-    background: var(--superficie);
+    transition: border-color 0.2s, background-color 0.2s;
+  }
+
+  .pn-header[data-scrolled] {
+    border-bottom-color: var(--borda);
+    background: color-mix(in srgb, var(--papel) 88%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .pn-header-top {
+    height: 64px;
+  }
+
+  .pn-brand {
+    font-size: 17px;
+  }
+
+  .pn-nav {
+    display: block;
+    border-bottom: 1px solid var(--borda);
   }
 
   .pn-tabbar {
@@ -2922,7 +4192,12 @@ button.pn-check:hover .pn-check-mark {
   }
 
   .pn-content {
-    padding: 32px 32px 64px;
+    padding: 48px var(--pn-gutter) 96px;
+  }
+
+  .pn-title {
+    font-size: 38px;
+    line-height: 44px;
   }
 
   .pn-kbd {
@@ -2942,4 +4217,86 @@ button.pn-check:hover .pn-check-mark {
     transition: none !important;
     animation: none !important;
   }
+}
+
+.pn-page-head .pn-title {
+  margin: 0;
+}
+
+/* Vazio de tela inteira: área tracejada com grade de pontos, a frase no meio. */
+.pn-empty-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  padding: 24px;
+  border: 1px dashed var(--borda-forte);
+  border-radius: 16px;
+  background-image: radial-gradient(var(--borda-forte) 0.8px, transparent 0.8px);
+  background-size: 14px 14px;
+  background-position: 7px 7px;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.pn-column-empty {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+}
+
+.pn-habits > .pn-add {
+  flex: none;
+}
+
+.workspace-dialog {
+  border-radius: 16px;
+}
+
+.workspace-dialog > header {
+  padding: 14px 12px 14px 20px;
+}
+
+.workspace-dialog h2 {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.workspace-dialog > header {
+  border-radius: 16px 16px 0 0;
+}
+
+@container (max-width: 420px) {
+  .pn-cal-range {
+    min-width: 0;
+    font-size: 16px;
+  }
+
+  .pn-segmented button {
+    padding: 0 10px;
+  }
+}
+
+/* "Avançado": a barra de título é o próprio botão; fechado, o cartão é só a barra. */
+.pn-settings-section > .pn-section-title > .pn-disclosure.pn-disclosure-title {
+  width: 100%;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pn-settings-section:has(> .pn-section-title > .pn-disclosure[aria-expanded="false"]) {
+  padding-bottom: 0;
+}
+
+.pn-settings-section > .pn-section-title:has(> .pn-disclosure[aria-expanded="false"]) {
+  margin-bottom: 0;
+  border-bottom: 0;
+  border-radius: 14px;
 }
