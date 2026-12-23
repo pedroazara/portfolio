@@ -41,6 +41,8 @@ import {
   StudyTopic,
   StudyTopicStatus,
   topicProgress,
+  topicScheduleSpan,
+  topicSpanLabel,
   updateStudyTopic,
 } from "../../lib/studyPlanService";
 
@@ -385,8 +387,12 @@ export default function StudyPanel() {
             {topics.map((topic) => {
               const progress = topicProgress(topic, sessions);
               const expanded = open.has(topic.id);
-              const phase =
-                topic.hours_before && topic.hours_after
+              // Com o calendário carregado, o tema diz quando acontece; sem ele, só a fase.
+              const span = topicScheduleSpan(topic.position, schedule);
+              const after = topic.hours_after ? `${formatHours(topic.hours_after)} h depois de entrar` : "";
+              const phase = span
+                ? [topicSpanLabel(span), after].filter(Boolean).join(" · ")
+                : topic.hours_before && topic.hours_after
                   ? `${formatHours(topic.hours_before)} h antes · ${formatHours(topic.hours_after)} h depois`
                   : topic.hours_before
                     ? "Antes do início"

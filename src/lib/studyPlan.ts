@@ -610,6 +610,46 @@ export function scheduleOverview(
   };
 }
 
+/** Onde um tema cai no calendário: o intervalo de sessões e de dias. */
+export interface TopicScheduleSpan {
+  firstNumber: number;
+  lastNumber: number;
+  /** `AAAA-MM-DD`, ou nulo se as sessões do tema ainda não têm dia. */
+  from: string | null;
+  to: string | null;
+}
+
+export function topicScheduleSpan(position: number, items: StudyScheduleItem[]): TopicScheduleSpan | null {
+  const own = items.filter((item) => item.kind === "sessao" && item.topic_position === position);
+  if (!own.length) return null;
+  const numbers = own.map((item) => item.number);
+  const days = own.map((item) => item.day).filter((day): day is string => day !== null).sort();
+  return {
+    firstNumber: Math.min(...numbers),
+    lastNumber: Math.max(...numbers),
+    from: days[0] ?? null,
+    to: days[days.length - 1] ?? null,
+  };
+}
+
+/** "23/12" a partir de `AAAA-MM-DD`. */
+function shortDay(day: string): string {
+  return `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+}
+
+/** "Sessões 1 a 4 · 23 a 27/12", "Sessões 5 a 13 · 28/12 a 06/01", "Sessão 30 · 23/01". */
+export function topicSpanLabel(span: TopicScheduleSpan): string {
+  const sessions =
+    span.firstNumber === span.lastNumber
+      ? `Sessão ${span.firstNumber}`
+      : `Sessões ${span.firstNumber} a ${span.lastNumber}`;
+  if (!span.from || !span.to) return sessions;
+  if (span.from === span.to) return `${sessions} · ${shortDay(span.from)}`;
+  const sameMonth = span.from.slice(0, 7) === span.to.slice(0, 7);
+  const from = sameMonth ? span.from.slice(8, 10) : shortDay(span.from);
+  return `${sessions} · ${from} a ${shortDay(span.to)}`;
+}
+
 /*
  * Remarcação (para a ferramenta reschedule_study_sessions — parte do Pedro).
  *
