@@ -8,7 +8,7 @@
  */
 import type { AdminTask } from "./adminToolsService";
 import { DAILY_UPDATE_KINDS, shiftDay, type DailyUpdate } from "./dailyUpdates";
-import { daysBetween, formatRange, formatShortDay, weekRange, type StudyProgress } from "./painelCalendar";
+import { daysBetween, formatDayMonth, formatRange, formatShortDay, weekRange, type StudyProgress } from "./painelCalendar";
 import type { ScheduleEntry, StudyScheduleItem } from "./studyPlan";
 
 // ------------------------------------------------------------- menu Data
@@ -18,18 +18,41 @@ export interface DateOption {
   day: string;
 }
 
-/** "Hoje · Amanhã · seg 21 … dom 27": os 7 dias são os da semana visível. */
-export function dateMenuOptions(today: string, weekFrom: string): DateOption[] {
+/**
+ * "Hoje · Amanhã · seg 21 … dom 27": os 7 dias a partir de `weekFrom` (no
+ * Hoje, a semana da grade; fora dele, os 7 dias depois de amanhã). Dias que
+ * já passaram não entram, salvo o valor atual da tarefa (para aparecer
+ * marcado): ninguém marca uma tarefa para ontem com um toque.
+ */
+export function dateMenuOptions(today: string, weekFrom: string, value: string | null = null): DateOption[] {
   return [
     { label: "Hoje", day: today },
     { label: "Amanhã", day: shiftDay(today, 1) },
-    ...daysBetween(weekFrom, shiftDay(weekFrom, 6)).map((day) => ({ label: formatShortDay(day), day })),
+    ...daysBetween(weekFrom, shiftDay(weekFrom, 6))
+      .filter((day) => day >= today || day === value)
+      .map((day) => ({ label: formatShortDay(day), day })),
   ];
 }
 
-/** "hoje" ou "sex 25", para "+ Tarefa para …" e "Tarefa para …". */
+/** Onde começam os 7 dias do menu Data fora do Hoje: depois de amanhã. */
+export function nextDaysFrom(today: string): string {
+  return shiftDay(today, 2);
+}
+
+/** Até 8 dias de distância, "sex 25"; mais longe, com o mês ("15 jan", "5 nov"). */
+export function nearDay(day: string, today: string): string {
+  const distance = Math.abs(daysBetween(day < today ? day : today, day < today ? today : day).length - 1);
+  return distance <= 8 ? formatShortDay(day) : formatDayMonth(day, today);
+}
+
+/** "hoje", "sex 25" ou "15 jan", para "+ Tarefa para …" e "Tarefa para …". */
 export function dayPhrase(day: string, today: string): string {
-  return day === today ? "hoje" : formatShortDay(day);
+  return day === today ? "hoje" : nearDay(day, today);
+}
+
+/** "era de seg 21", "era de 5 nov": a data de uma tarefa vencida. */
+export function wasDay(day: string, today: string): string {
+  return `era de ${nearDay(day, today)}`;
 }
 
 // ------------------------------------------------------------------ estudo
@@ -63,7 +86,7 @@ export function studyDoneMessage(
  */
 export function lateLabel(lateFrom: string, viewedDay: string, kind: "estudo" | "tarefa"): string {
   if (lateFrom === viewedDay) return "atrasada";
-  const was = `era de ${formatShortDay(lateFrom)}`;
+  const was = wasDay(lateFrom, viewedDay);
   return kind === "estudo" ? `atrasada · ${was}` : was;
 }
 

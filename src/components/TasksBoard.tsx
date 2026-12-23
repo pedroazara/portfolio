@@ -19,21 +19,11 @@ import Menu from "./painel/Menu";
 import TaskDialog from "./painel/TaskDialog";
 import { useToast } from "./painel/Toast";
 import type { useTaskOverrides } from "./painel/useTaskOverrides";
+import { moveTaskToProject } from "./painel/taskProject";
 import { createTask, updateTask, type AdminTask, type TaskStatus } from "../lib/adminToolsService";
-import { updateWorkspaceProject, type AdminWorkspaceProject } from "../lib/workspaceProjectsService";
-import {
-  columnTasks,
-  linkTaskPatch,
-  moveTo,
-  nextPosition,
-  planDrop,
-  projectOfTask,
-  recentDone,
-  unlinkTaskPatch,
-  type TaskMove,
-} from "../lib/painelTasks";
-import { formatShortDay, weekRange } from "../lib/painelCalendar";
-import { dayPhrase } from "../lib/painelToday";
+import type { AdminWorkspaceProject } from "../lib/workspaceProjectsService";
+import { columnTasks, moveTo, nextPosition, planDrop, projectOfTask, recentDone, type TaskMove } from "../lib/painelTasks";
+import { dayPhrase, nearDay, nextDaysFrom, wasDay } from "../lib/painelToday";
 
 export type TaskStore = ReturnType<typeof useTaskOverrides>;
 
@@ -55,7 +45,12 @@ interface TasksBoardProps {
   onRequestedClosed?: () => void;
   /** A coluna Ideias, desenhada antes das colunas de tarefa. */
   ideasColumn?: React.ReactNode;
+  /** Abaixo de 720 px só uma metade aparece: as ideias ou as tarefas. */
+  view?: "ideas" | "tasks";
 }
+
+/** Para onde o foco vai depois de uma escrita que remonta o cartão. */
+type FocusTarget = { id: string; control: "check" | "arrow" } | { id: null; control: "add" };
 
 /**
  * Quadro A fazer · Fazendo, com Feitas recolhida embaixo. Mudar de coluna:
@@ -73,17 +68,24 @@ export default function TasksBoard({
   requestedId,
   onRequestedClosed,
   ideasColumn,
+  view = "ideas",
 }: TasksBoardProps) {
   const notify = useToast();
   const { tasks, keep, preview, drop } = store;
-  const [busy, setBusy] = useState(false);
+  // Só o cartão que grava fica apagado (aria-disabled, focável); a trava
+  // `writing` continua valendo para o quadro todo (posições).
+  const [busyId, setBusyId] = useState<string | null>(null);
   const writing = useRef(false);
+  const lastWrite = useRef<Promise<unknown>>(Promise.resolve());
+  const focusTarget = useRef<FocusTarget | null>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<AdminTask | null>(null);
   const [doneOpen, setDoneOpen] = useState(false);
   const [dragging, setDragging] = useState<AdminTask | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const appliedRequest = useRef<string | null>(null);
-  const weekFrom = weekRange(today).from;
+  // Fora do Hoje não há grade: o menu Data oferece os 7 dias depois de amanhã.
+  const weekFrom = nextDaysFrom(today);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -101,28 +103,56 @@ export default function TasksBoard({
     setOpen(task);
   }, [requestedId, tasks]);
 
+  // Mover de coluna remonta o cartão em outra lista e o foco cairia no body:
+  // depois de cada mudança das tarefas, leva o foco aonde a ação pediu.
+  useEffect(() => {
+    const target = focusTarget.current;
+    const root = boardRef.current;
+    if (!target || !root) return;
+    const element =
+      target.id === null
+        ? root.querySelector<HTMLElement>('input[aria-label="Nova tarefa"]')
+        : root.querySelector<HTMLElement>(`[data-task="${window.CSS.escape(target.id)}"] [data-control="${target.control}"]`);
+    if (!element) return;
+    focusTarget.current = null;
+    element.focus({ preventScroll: false });
+  }, [tasks]);
+
   /** Uma escrita por vez no quadro: o arraste e as setas mexem em posições. */
-  const write = async (action: () => Promise<void>) => {
+  const write = async (id: string | null, action: () => Promise<void>) => {
     if (writing.current) return false;
     writing.current = true;
-    setBusy(true);
-    try {
-      await action();
-      return true;
-    } catch (cause) {
-      notify({
-        message: cause instanceof Error && cause.message ? cause.message : "Não deu para salvar. Tente de novo.",
-        tone: "error",
-      });
-      return false;
-    } finally {
-      writing.current = false;
-      setBusy(false);
-    }
+    setBusyId(id);
+    const run = (async () => {
+      try {
+        await action();
+        return true;
+      } catch (cause) {
+        notify({
+          message: cause instanceof Error && cause.message ? cause.message : "Não deu para salvar. Tente de novo.",
+          tone: "error",
+        });
+        return false;
+      } finally {
+        writing.current = false;
+        setBusyId(null);
+        // Um alvo que não apareceu (a escrita falhou e desfez) não vale mais.
+        requestAnimationFrame(() => {
+          focusTarget.current = null;
+        });
+      }
+    })();
+    lastWrite.current = run;
+    return run;
   };
 
-  const saveMoves = (moves: TaskMove[]) =>
-    write(async () => {
+  /** O Desfazer espera a escrita em andamento em vez de ser ignorado. */
+  const afterWrites = (action: () => void) => {
+    void lastWrite.current.then(action, action);
+  };
+
+  const saveMoves = (moves: TaskMove[], id: string | null = moves[0]?.id ?? null) =>
+    write(id, async () => {
       if (!moves.length) return;
       const undo = preview(moves, tasks);
       const results = await Promise.allSettled(
@@ -136,18 +166,38 @@ export default function TasksBoard({
       }
     });
 
+  /** Onde o foco fica quando o cartão sai da coluna (vai para Feitas): o vizinho. */
+  const neighbourTarget = (task: AdminTask): FocusTarget => {
+    const column = columnTasks(tasks, task.status);
+    const index = column.findIndex((item) => item.id === task.id);
+    const neighbour = column[index + 1] ?? column[index - 1];
+    return neighbour ? { id: neighbour.id, control: "check" } : { id: null, control: "add" };
+  };
+
   const move = async (task: AdminTask, status: TaskStatus) => {
+    if (writing.current) return;
     const previous: TaskMove = { id: task.id, status: task.status, position: task.position };
+    focusTarget.current =
+      status === "done" ? neighbourTarget(task) : { id: task.id, control: task.status === "done" ? "check" : "arrow" };
     const saved = await saveMoves([moveTo(tasks, task, status)]);
     if (!saved || (status !== "done" && task.status !== "done")) return;
     notify({
       message: status === "done" ? "Tarefa feita" : "Tarefa reaberta",
-      actions: [{ label: "Desfazer", onClick: () => void saveMoves([previous]) }],
+      actions: [
+        {
+          label: "Desfazer",
+          onClick: () =>
+            afterWrites(() => {
+              if (previous.status !== "done") focusTarget.current = { id: task.id, control: "check" };
+              void saveMoves([previous]);
+            }),
+        },
+      ],
     });
   };
 
   const setDate = (task: AdminTask, day: string | null) =>
-    write(async () => {
+    write(task.id, async () => {
       const previous = task.due_date;
       keep(await updateTask(task.id, { due_date: day }));
       notify({
@@ -155,23 +205,17 @@ export default function TasksBoard({
         actions: [
           {
             label: "Desfazer",
-            onClick: () => void write(async () => keep(await updateTask(task.id, { due_date: previous }))),
+            onClick: () =>
+              afterWrites(() => void write(task.id, async () => keep(await updateTask(task.id, { due_date: previous })))),
           },
         ],
       });
     });
 
-  /** Tira do projeto atual (se houver) e liga ao novo. Lança se não der. */
-  const setProject = async (task: AdminTask, projectId: string | null) => {
-    const current = projectOfTask(projects, task.id);
-    if ((current?.id ?? null) === projectId) return;
-    if (current) await updateWorkspaceProject(current.id, unlinkTaskPatch(current, task.id), current.updated_at);
-    const target = projectId ? projects.find((project) => project.id === projectId) : undefined;
-    if (target) await updateWorkspaceProject(target.id, linkTaskPatch(target, task.id), target.updated_at);
-  };
+  const setProject = (task: AdminTask, projectId: string | null) => moveTaskToProject(projects, task.id, projectId);
 
   const chooseProject = (task: AdminTask, projectId: string | null) =>
-    write(async () => {
+    write(task.id, async () => {
       await setProject(task, projectId);
       const name = projects.find((project) => project.id === projectId)?.title;
       notify({ message: name ? `Tarefa em ${name}` : "Tarefa sem projeto" });
@@ -181,7 +225,7 @@ export default function TasksBoard({
     event.preventDefault();
     const title = newTitle.trim();
     if (!title) return;
-    void write(async () => {
+    void write(null, async () => {
       setNewTitle("");
       try {
         keep(await createTask({ title, status: "todo", position: nextPosition(tasks, "todo") }));
@@ -198,7 +242,7 @@ export default function TasksBoard({
     setDragging(null);
     const { active, over } = event;
     if (!over || writing.current) return;
-    void saveMoves(planDrop(tasks, String(active.id), String(over.id)));
+    void saveMoves(planDrop(tasks, String(active.id), String(over.id)), String(active.id));
   };
 
   const closeDialog = () => {
@@ -212,7 +256,7 @@ export default function TasksBoard({
     today,
     weekFrom,
     datesSupported,
-    disabled: busy,
+    busyId,
     onOpen: setOpen,
     onMove: (task, status) => void move(task, status),
     onDate: (task, day) => void setDate(task, day),
@@ -231,7 +275,7 @@ export default function TasksBoard({
           )}
         </div>
       )}
-      <div className="pn-board">
+      <div className="pn-board" ref={boardRef} data-view={view}>
         {ideasColumn}
         <DndContext
           sensors={sensors}
@@ -253,7 +297,6 @@ export default function TasksBoard({
               label={column.label}
               empty={loading ? "Carregando…" : column.empty}
               tasks={columnTasks(tasks, column.status)}
-              disabled={busy}
               card={card}
               footer={
                 column.status === "todo" && (
@@ -298,7 +341,7 @@ export default function TasksBoard({
                     className="pn-check"
                     aria-label={`Desmarcar ${task.title}`}
                     aria-pressed
-                    disabled={busy}
+                    aria-disabled={busyId === task.id || undefined}
                     onClick={() => void move(task, "todo")}
                   >
                     <span className="pn-check-mark" aria-hidden="true">
@@ -310,7 +353,7 @@ export default function TasksBoard({
                       {task.title}
                     </button>
                   </div>
-                  {task.due_date && <span className="pn-item-meta pn-mono">{formatShortDay(task.due_date)}</span>}
+                  {task.due_date && <span className="pn-item-meta pn-mono">{nearDay(task.due_date, today)}</span>}
                 </li>
               ))}
             </ul>
@@ -341,7 +384,7 @@ interface CardActions {
   today: string;
   weekFrom: string;
   datesSupported: boolean;
-  disabled: boolean;
+  busyId: string | null;
   onOpen: (task: AdminTask) => void;
   onMove: (task: AdminTask, status: TaskStatus) => void;
   onDate: (task: AdminTask, day: string | null) => void;
@@ -353,7 +396,6 @@ function Column({
   label,
   empty,
   tasks,
-  disabled,
   card,
   footer,
 }: {
@@ -361,14 +403,18 @@ function Column({
   label: string;
   empty: string;
   tasks: AdminTask[];
-  disabled: boolean;
   card: CardActions;
   footer?: React.ReactNode;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: `column:${status}`, disabled });
+  const { setNodeRef, isOver } = useDroppable({ id: `column:${status}` });
   const titleId = `pn-col-${status}`;
   return (
-    <section className="pn-column" aria-labelledby={titleId} data-over={isOver || undefined}>
+    <section
+      className="pn-column pn-column-task"
+      aria-labelledby={titleId}
+      data-column={status}
+      data-over={isOver || undefined}
+    >
       <h2 id={titleId} className="pn-column-title">
         {label}
       </h2>
@@ -391,35 +437,39 @@ function TaskCard({
   today,
   weekFrom,
   datesSupported,
-  disabled,
+  busyId,
   onOpen,
   onMove,
   onDate,
   onProject,
 }: CardActions & { task: AdminTask }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id, disabled });
+  const busy = busyId === task.id;
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: task.id,
+    disabled: busy,
+  });
   const project = projectOfTask(projects, task.id);
   const choices = projects.filter((item) => item.status !== "completed" || item.id === project?.id);
   const late = Boolean(task.due_date && task.due_date < today);
-  const dateText = task.due_date
-    ? late
-      ? `era de ${formatShortDay(task.due_date)}`
-      : dayPhrase(task.due_date, today)
-    : undefined;
+  const dateText = task.due_date ? (late ? wasDay(task.due_date, today) : dayPhrase(task.due_date, today)) : undefined;
+  const ariaBusy = busy || undefined;
   return (
     <li
       ref={setNodeRef}
       className="pn-task"
+      data-task={task.id}
       data-dragging={isDragging || undefined}
+      aria-busy={ariaBusy}
       style={{ transform: CSS.Transform.toString(transform), transition }}
     >
       <button
         type="button"
         className="pn-check"
+        data-control="check"
         aria-label={`Concluir ${task.title}`}
         aria-pressed={false}
-        disabled={disabled}
-        onClick={() => onMove(task, "done")}
+        aria-disabled={ariaBusy}
+        onClick={() => !busy && onMove(task, "done")}
       >
         <span className="pn-check-mark" aria-hidden="true" />
       </button>
@@ -439,16 +489,18 @@ function TaskCard({
                 late={late}
                 quiet
                 alignStart
-                disabled={disabled}
+                disabled={busy}
                 onPick={(day) => onDate(task, day)}
               />
             )}
             {choices.length > 0 && (
+              // Abre para a esquerda: com "era de seg 21" ao lado, abrir para a
+              // direita passaria da tela a 320 px.
               <Menu
                 label={`Projeto de ${task.title}: ${project?.title ?? "nenhum"}`}
                 buttonClassName="pn-meta-button"
-                alignStart
-                disabled={disabled}
+                set={Boolean(project)}
+                disabled={busy}
                 items={[
                   { label: "Sem projeto", checked: !project, onSelect: () => onProject(task, null) },
                   ...choices.map((item) => ({
@@ -470,7 +522,7 @@ function TaskCard({
           className="pn-icon-button pn-task-grip"
           {...attributes}
           {...listeners}
-          disabled={disabled}
+          aria-disabled={ariaBusy}
           aria-label={`Arrastar tarefa ${task.title}`}
         >
           <GripVertical size={14} aria-hidden="true" />
@@ -480,9 +532,10 @@ function TaskCard({
             type="button"
             className="pn-icon-button"
             title="Avançar"
+            data-control="arrow"
             aria-label={`Mover ${task.title} para a próxima coluna`}
-            disabled={disabled}
-            onClick={() => onMove(task, "doing")}
+            aria-disabled={ariaBusy}
+            onClick={() => !busy && onMove(task, "doing")}
           >
             <ChevronRight size={16} aria-hidden="true" />
           </button>
@@ -491,9 +544,10 @@ function TaskCard({
             type="button"
             className="pn-icon-button"
             title="Voltar"
+            data-control="arrow"
             aria-label={`Mover ${task.title} para a coluna anterior`}
-            disabled={disabled}
-            onClick={() => onMove(task, "todo")}
+            aria-disabled={ariaBusy}
+            onClick={() => !busy && onMove(task, "todo")}
           >
             <ChevronLeft size={16} aria-hidden="true" />
           </button>

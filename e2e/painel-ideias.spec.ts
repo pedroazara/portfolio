@@ -58,6 +58,10 @@ test("an idea becomes a task by the arrow, and Desfazer brings it back", async (
   await expect(ideas(page).getByText("Medir a vibração da colhedora", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Virar tarefa: Medir a vibração da colhedora", exact: true }).click();
+  const choices = page.getByRole("menu", { name: "Virar tarefa: Medir a vibração da colhedora", exact: true });
+  // Quarta, 23: Sem data · Hoje · Amanhã · os 7 dias depois de amanhã.
+  await expect(choices.getByRole("menuitem")).toHaveText(["Sem data", "Hoje", "Amanhã", "sex 25", "sáb 26", "dom 27", "seg 28", "ter 29", "qua 30", "qui 31"]);
+  await choices.getByRole("menuitem", { name: "Sem data", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Virou tarefa" })).toBeVisible();
   await expect(ideas(page).getByText("Medir a vibração da colhedora", { exact: true })).toHaveCount(0);
   await expect(
@@ -90,11 +94,39 @@ test("if deleting the idea fails, a second click does not duplicate the task", a
   }, WORKSPACE);
   const arrow = page.getByRole("button", { name: "Virar tarefa: Comprar o BME280", exact: true });
   await arrow.click();
+  await page.getByRole("menuitem", { name: "Sem data", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "A tarefa foi criada; a ideia continua aqui" })).toBeVisible();
   await expect(ideas(page).getByText("Comprar o BME280", { exact: true })).toBeVisible();
   await arrow.click();
+  await page.getByRole("menuitem", { name: "Sem data", exact: true }).click();
   await expect.poll(async () => (await stored(page)).notes).toEqual([]);
   expect((await stored(page)).tasks.map((task) => task.title)).toEqual(["Comprar o BME280"]);
+});
+
+test("Virar tarefa para sex 25 creates the task already dated", async ({ page }) => {
+  await page.goto("/admin/painel/ideias?dev");
+  await anotar(page, "Comprar o BME280");
+  await page.getByRole("button", { name: "Virar tarefa: Comprar o BME280", exact: true }).click();
+  await page.getByRole("menuitem", { name: "sex 25", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Virou tarefa para sex 25" })).toBeVisible();
+  await expect.poll(async () => (await stored(page)).tasks.map((task) => [task.title, (task as { due_date?: string }).due_date])).toEqual([
+    ["Comprar o BME280", "2026-12-25"],
+  ]);
+  await expect(page.getByRole("button", { name: "Data de Comprar o BME280: sex 25", exact: true })).toBeVisible();
+});
+
+test("on a Sunday the Data menu in Ideias offers the days ahead, not the week gone by", async ({ page }) => {
+  // Domingo, 27 de dezembro.
+  await page.clock.setFixedTime(new Date("2026-12-27T21:00:00-03:00"));
+  await page.goto("/admin/painel/ideias?dev");
+  const field = page.getByRole("textbox", { name: "Nova tarefa", exact: true });
+  await field.fill("Planejar a semana");
+  await field.press("Enter");
+  await page.getByRole("button", { name: "Data de Planejar a semana", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Data de Planejar a semana", exact: true });
+  await expect(menu.getByRole("menuitemradio")).toHaveText(["Hoje", "Amanhã", "ter 29", "qua 30", "qui 31", "sex 1", "sáb 2", "dom 3", "seg 4"]);
+  await menu.getByRole("menuitemradio", { name: "ter 29", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Tarefa para ter 29" })).toBeVisible();
 });
 
 test("Virar projeto and Escrever sobre isso stay on the screen and offer Abrir", async ({ page }) => {
@@ -207,22 +239,112 @@ test("a task card links to a project and the dialog shows it", async ({ page }) 
   await expect.poll(async () => (await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!)[0].task_ids, PROJECTS))).toEqual([]);
 });
 
+test("moving a task to another project links the new one first, so a failure never leaves it in none", async ({ page }) => {
+  await page.addInitScript(
+    ({ workspace, projects }) => {
+      if (localStorage.getItem(workspace)) return;
+      const now = "2026-12-20T12:00:00.000Z";
+      const project = (id: string, title: string, taskIds: string[]) => ({
+        id, title, goal: "", due_date: null, status: "active", task_ids: taskIds, note_ids: [], link_ids: [],
+        next_task_id: null, portfolio_project_id: null, checklist_items: [], milestones: [], updates: [],
+        created_at: now, updated_at: now,
+      });
+      localStorage.setItem(
+        workspace,
+        JSON.stringify({
+          tasks: [{ id: "t1", title: "Slides da banca", notes: null, status: "todo", position: 0, due_date: null, created_at: now, updated_at: now }],
+          habits: [], habitLogs: [], links: [], drafts: [], notes: [],
+        }),
+      );
+      localStorage.setItem(projects, JSON.stringify([project("tcc", "TCC", ["t1"]), project("sensor", "Sensor de café", [])]));
+    },
+    { workspace: WORKSPACE, projects: PROJECTS },
+  );
+  await page.goto("/admin/painel/ideias?dev");
+  // A primeira gravação (ligar no Sensor) passa; a segunda (tirar do TCC) falha.
+  await page.evaluate((key) => {
+    const original = Storage.prototype.setItem;
+    let calls = 0;
+    Storage.prototype.setItem = function (name, value) {
+      if (name === key && ++calls === 2) throw new Error("Sem espaço para salvar");
+      return original.call(this, name, value);
+    };
+  }, PROJECTS);
+  const taskIds = () =>
+    page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).map((item: { id: string; task_ids: string[] }) => [item.id, item.task_ids]), PROJECTS);
+  await page.getByRole("button", { name: "Projeto de Slides da banca: TCC", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Sensor de café", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "A tarefa está em Sensor de café e ainda aparece em TCC" })).toBeVisible();
+  expect(await taskIds()).toEqual([["tcc", ["t1"]], ["sensor", ["t1"]]]);
+
+  // Tentar de novo termina o serviço.
+  await page.getByRole("button", { name: /^Projeto de Slides da banca: / }).click();
+  await page.getByRole("menuitemradio", { name: "Sensor de café", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Tarefa em Sensor de café" })).toBeVisible();
+  await expect.poll(taskIds).toEqual([["tcc", []], ["sensor", ["t1"]]]);
+});
+
 for (const [width, dark] of [[320, true], [390, false]] as const) {
   test(`Ideias fits ${width}px ${dark ? "dark" : "light"} without horizontal scroll`, async ({ page }) => {
     await page.setViewportSize({ width, height: 760 });
     await page.addInitScript((value) => localStorage.setItem("portfolio_dark_mode_v1", String(value)), dark);
+    // Uma tarefa atrasada (o botão Data fica largo, "era de seg 21") e um projeto.
+    await page.addInitScript(
+      ({ workspace, projects }) => {
+        if (localStorage.getItem(workspace)) return;
+        const now = "2026-12-20T12:00:00.000Z";
+        localStorage.setItem(
+          workspace,
+          JSON.stringify({
+            tasks: [{ id: "t-late", title: "Pagar a inscrição do congresso", notes: null, status: "todo", position: 0, due_date: "2026-12-21", created_at: now, updated_at: now }],
+            habits: [], habitLogs: [], links: [], drafts: [], notes: [],
+          }),
+        );
+        localStorage.setItem(
+          projects,
+          JSON.stringify([
+            {
+              id: "tcc", title: "TCC", goal: "", due_date: null, status: "active", task_ids: [], note_ids: [], link_ids: [],
+              next_task_id: null, portfolio_project_id: null, checklist_items: [], milestones: [], updates: [],
+              created_at: now, updated_at: now,
+            },
+          ]),
+        );
+      },
+      { workspace: WORKSPACE, projects: PROJECTS },
+    );
     await page.goto("/admin/painel/ideias?dev");
     await expect(page.locator("html")).toHaveClass(dark ? /dark/ : /^(?!.*\bdark\b).*$/);
+    const fits = async () => {
+      const box = await page.getByRole("menu").boundingBox();
+      expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+      await page.keyboard.press("Escape");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    };
+
+    // Estreito: uma metade por vez. Começa nas ideias; as tarefas ficam escondidas.
+    const showIdeas = page.getByRole("button", { name: "Ideias (0)", exact: true });
+    await expect(showIdeas).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("region", { name: "A fazer", exact: true })).toHaveCount(0);
     await anotar(page, "Uma ideia com um título bem comprido para ver se ele quebra a linha direito no celular");
+    await page.getByRole("button", { name: /^Mais ações: Uma ideia/ }).click();
+    await fits();
+    await page.getByRole("button", { name: /^Virar tarefa: Uma ideia/ }).click();
+    await fits();
+
+    await page.getByRole("button", { name: "Tarefas", exact: true }).click();
+    await expect(ideas(page)).toHaveCount(0);
     const field = page.getByRole("textbox", { name: "Nova tarefa", exact: true });
     await field.fill("Tarefa com nome comprido para testar o cartão estreito");
     await field.press("Enter");
-    await page.getByRole("button", { name: /^Mais ações: Uma ideia/ }).click();
-    const menu = page.getByRole("menu");
-    const box = await menu.boundingBox();
-    expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
-    await page.keyboard.press("Escape");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.getByRole("button", { name: "Projeto de Pagar a inscrição do congresso: nenhum", exact: true }).click();
+    await fits();
+    await page.getByRole("button", { name: "Data de Pagar a inscrição do congresso: era de seg 21", exact: true }).click();
+    await fits();
     await page.screenshot({ path: `test-results/painel/ideias-${width}${dark ? "-dark" : ""}.png`, fullPage: true });
+
+    // A escolha fica para a aba.
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Tarefas", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 }

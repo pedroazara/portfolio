@@ -19,8 +19,11 @@ interface MenuProps {
   buttonClassName?: string;
   /** Abre para a direita do botão (quando ele está na beira esquerda). */
   alignStart?: boolean;
+  /** O botão continua focável (aria-disabled), só não abre. */
   disabled?: boolean;
   title?: string;
+  /** Marca o botão como preenchido (`data-set`), para o CSS dos cartões. */
+  set?: boolean;
 }
 
 /**
@@ -36,6 +39,7 @@ export default function Menu({
   alignStart = false,
   disabled,
   title,
+  set,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -87,10 +91,11 @@ export default function Menu({
         aria-controls={open ? menuId : undefined}
         aria-label={children ? label : undefined}
         title={title}
-        disabled={disabled}
-        onClick={() => (open ? close(false) : setOpen(true))}
+        data-set={set ? "" : undefined}
+        aria-disabled={disabled || undefined}
+        onClick={() => (open ? close(false) : !disabled && setOpen(true))}
         onKeyDown={(event) => {
-          const start = open ? null : openKey(event);
+          const start = open || disabled ? null : openKey(event);
           if (!start) return;
           event.preventDefault();
           startAt.current = start;

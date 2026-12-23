@@ -46,6 +46,12 @@
   opacity: 0.55;
 }
 
+/* Gravando: o botão segue focável, só fica apagado. */
+.pn-root button[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.55;
+}
+
 .pn-root :focus-visible,
 .workspace-dialog :focus-visible,
 .pn-toast :focus-visible {
@@ -1561,10 +1567,67 @@ button.pn-check:hover .pn-check-mark {
   align-items: start;
 }
 
+/* Estreito: uma metade por vez, escolhida no par "Ideias | Tarefas". */
+.pn-board-switch {
+  align-self: flex-start;
+}
+
+.pn-board-switch button {
+  min-height: 36px;
+}
+
+@container (max-width: 719.98px) {
+  .pn-board[data-view="ideas"] > .pn-column-task,
+  .pn-board[data-view="tasks"] > .pn-column-ideas {
+    display: none;
+  }
+}
+
 @container (min-width: 720px) {
+  .pn-board-switch {
+    display: none;
+  }
+
+  /* Ideias | A fazer, com Fazendo embaixo. A segunda linha é flexível para
+     a coluna de ideias, que ocupa as duas, não abrir buraco entre elas. */
+  .pn-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    gap: 16px;
+  }
+
+  .pn-board > .pn-column-ideas {
+    grid-row: span 2;
+  }
+}
+
+@container (min-width: 880px) {
   .pn-board {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
+    grid-template-rows: auto;
+  }
+
+  .pn-board > .pn-column-ideas {
+    grid-row: auto;
+  }
+}
+
+/* No toque as setas já movem, e arrastar compete com a rolagem. */
+@media (pointer: coarse) {
+  .pn-task-grip {
+    display: none;
+  }
+
+  .pn-meta-button {
+    min-height: 36px;
+  }
+}
+
+/* No desktop, Data e Projeto vazios só aparecem com o cartão apontado ou focado. */
+@media (hover: hover) and (pointer: fine) {
+  .pn-task:not(:hover):not(:focus-within) .pn-meta-button:not([data-set]):not([aria-expanded="true"]),
+  .pn-project-task:not(:hover):not(:focus-within) .pn-meta-button:not([data-set]):not([aria-expanded="true"]) {
+    opacity: 0;
   }
 }
 
@@ -2568,6 +2631,14 @@ button.pn-check:hover .pn-check-mark {
   color: var(--tinta-fraca);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.pn-legacy .pn-item-body {
+  padding-left: 4px;
+}
+
+.pn-legacy-done {
+  color: var(--tinta-fraca);
 }
 
 .pn-legacy-actions {

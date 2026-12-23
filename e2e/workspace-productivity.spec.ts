@@ -56,6 +56,8 @@ test("a task walks through A fazer, Fazendo and Feitas and survives a reload", a
   await page.getByRole("button", { name: "Mover Publicar meu próximo projeto para a próxima coluna", exact: true }).click();
   await expect.poll(async () => (await taskState(page))[0]?.status).toBe("doing");
   await expect(column(page, "Fazendo").getByRole("button", { name: "Publicar meu próximo projeto", exact: true })).toBeVisible();
+  // O cartão remonta em Fazendo e o foco vai junto, para a seta dele.
+  await expect(page.getByRole("button", { name: "Mover Publicar meu próximo projeto para a coluna anterior", exact: true })).toBeFocused();
 
   await page.getByRole("button", { name: "Concluir Publicar meu próximo projeto", exact: true }).click();
   await expect.poll(async () => (await taskState(page))[0]?.status).toBe("done");
@@ -79,14 +81,17 @@ test("a task walks through A fazer, Fazendo and Feitas and survives a reload", a
 test("concluding a task can be undone from the notice", async ({ page }) => {
   await page.goto("/admin/painel/ideias?dev");
   await addTask(page, "Ligar para o orientador");
+  await addTask(page, "Pedir a carta de recomendação");
   await page.getByRole("button", { name: "Concluir Ligar para o orientador", exact: true }).click();
+  // O cartão saiu da coluna: o foco fica no vizinho, não volta ao topo da página.
+  await expect(page.getByRole("button", { name: "Concluir Pedir a carta de recomendação", exact: true })).toBeFocused();
   const notice = page.getByRole("status").filter({ hasText: "Tarefa feita" });
   await notice.getByRole("button", { name: "Desfazer", exact: true }).click();
-  await expect.poll(async () => (await taskState(page))[0]?.status).toBe("todo");
+  await expect.poll(async () => (await taskState(page)).find((task) => task.title === "Ligar para o orientador")?.status).toBe("todo");
   await expect(column(page, "A fazer").getByRole("button", { name: "Ligar para o orientador", exact: true })).toBeVisible();
 });
 
-test("moving a card into Feitas rewrites only that card, never the old done ones", async ({ page }) => {
+test("concluding a card rewrites only that card, never the old done ones", async ({ page }) => {
   await page.goto("/admin/painel/ideias?dev");
   await page.evaluate((key) => {
     const old = "2026-11-01T12:00:00.000Z";

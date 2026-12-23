@@ -189,7 +189,7 @@ test("linking, unlinking and deleting a project preserve the original notes, lin
   expect(original.links).toEqual(fixture.links);
 });
 
-test("the next task skips removed and completed tasks, and a task opens in Ideias", async ({ page }) => {
+test("the next task skips removed and completed tasks, and a task opens right in the project", async ({ page }) => {
   await seed(page, [{ ...project, task_ids: ["task-gone", "task-calibrate", "task-measure"], next_task_id: "task-gone" }]);
   await page.goto("/admin/painel/projetos?dev");
   const row = page.getByRole("button", { name: /^Bancada de espectroscopia/ });
@@ -201,11 +201,13 @@ test("the next task skips removed and completed tasks, and a task opens in Ideia
   await expect(tasksRegion(page).getByRole("button", { name: "Feitas (1)", exact: true })).toHaveAttribute("aria-expanded", "false");
 
   await tasksRegion(page).getByRole("button", { name: "Medir a resposta do sensor", exact: true }).click();
-  await expect(page).toHaveURL(/\/admin\/painel\/ideias\?item=task-measure/);
   const dialog = page.getByRole("dialog", { name: "Tarefa", exact: true });
   await expect(dialog.getByLabel("Título", { exact: true })).toHaveValue("Medir a resposta do sensor");
   await expect(dialog.getByLabel("Projeto", { exact: true })).toHaveValue(projectId);
+  await expect(page).toHaveURL(/\/admin\/painel\/projetos/);
   await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+  // Fechar deixa você no projeto.
+  await expect(page.getByRole("heading", { level: 1, name: project.title, exact: true })).toBeVisible();
 
   await openProject(page);
   await tasksRegion(page).getByRole("button", { name: "Concluir Medir a resposta do sensor", exact: true }).click();

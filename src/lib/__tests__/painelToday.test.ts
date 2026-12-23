@@ -6,6 +6,9 @@ import { studyProgress } from "../painelCalendar";
 import {
   dateMenuOptions,
   dayPhrase,
+  nearDay,
+  nextDaysFrom,
+  wasDay,
   lateLabel,
   mergeTasks,
   nextTodoPosition,
@@ -48,9 +51,28 @@ describe("menu Data", () => {
     ]);
   });
 
+  it("não oferece dias passados, salvo a data atual da tarefa", () => {
+    // Domingo, 27/12: a semana da grade é seg 21 … dom 27.
+    expect(dateMenuOptions("2026-12-27", "2026-12-21").map((option) => option.label)).toEqual(["Hoje", "Amanhã", "dom 27"]);
+    expect(dateMenuOptions("2026-12-27", "2026-12-21", "2026-12-22").map((option) => option.label)).toEqual([
+      "Hoje", "Amanhã", "ter 22", "dom 27",
+    ]);
+    // Fora do Hoje: os 7 dias depois de amanhã.
+    expect(nextDaysFrom("2026-12-27")).toBe("2026-12-29");
+    expect(dateMenuOptions("2026-12-27", nextDaysFrom("2026-12-27")).map((option) => option.label)).toEqual([
+      "Hoje", "Amanhã", "ter 29", "qua 30", "qui 31", "sex 1", "sáb 2", "dom 3", "seg 4",
+    ]);
+  });
+
   it("escreve o dia do campo de tarefa", () => {
     expect(dayPhrase("2026-12-23", "2026-12-23")).toBe("hoje");
     expect(dayPhrase("2026-12-25", "2026-12-23")).toBe("sex 25");
+    // Longe (mais de 8 dias), com o mês.
+    expect(dayPhrase("2027-01-15", "2026-12-23")).toBe("15 jan 2027");
+    expect(dayPhrase("2026-12-31", "2026-12-23")).toBe("qui 31");
+    expect(nearDay("2026-11-05", "2026-12-23")).toBe("5 nov");
+    expect(wasDay("2026-12-21", "2026-12-23")).toBe("era de seg 21");
+    expect(wasDay("2026-11-05", "2026-12-23")).toBe("era de 5 nov");
   });
 });
 

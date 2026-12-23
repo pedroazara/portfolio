@@ -66,7 +66,7 @@ async function open(page: Page) {
   await expect(page.getByRole("heading", { level: 1, name: project.title, exact: true })).toBeVisible();
 }
 
-test("the old checklist shows read-only, folded, and moves into dated tasks", async ({ page }) => {
+test("the old checklist shows read-only, folded; pending items become dated tasks and done ones go to Registro", async ({ page }) => {
   await open(page);
   const toggle = page.getByRole("button", { name: "Checklist antigo (3)", exact: true });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -74,23 +74,76 @@ test("the old checklist shows read-only, folded, and moves into dated tasks", as
   const legacy = page.getByRole("region", { name: "Checklist antigo (3)", exact: true });
   await expect(legacy).toContainText("Etapa: Protótipo montado");
   await expect(legacy).toContainText("Testar a leitura do sensor");
+  await expect(legacy).toContainText("Os itens feitos vão para o Registro.");
   await expect(legacy.getByRole("checkbox")).toHaveCount(0);
   await legacy.getByRole("button", { name: "Mover para tarefas", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "3 itens viraram tarefas" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "2 itens viraram tarefas · 1 feito foi para o Registro" })).toBeVisible();
 
   await expect.poll(async () => (await records(page))[0].checklist_items).toEqual([]);
   const [saved] = await records(page);
   expect(saved.milestones).toEqual([]);
+  // O item já feito não vira tarefa "feita hoje": vira uma linha do Registro.
   const created = await tasks(page);
   expect(created.map((task: { title: string; due_date: string | null; status: string }) => [task.title, task.due_date, task.status])).toEqual([
     ["Protótipo montado", "2026-10-20", "todo"],
-    ["Soldar os conectores", null, "done"],
     ["Testar a leitura do sensor", "2026-10-15", "todo"],
   ]);
   expect([...saved.task_ids].sort()).toEqual(created.map((task: { id: string }) => task.id).sort());
+  expect(saved.updates.map((entry: { body: string; kind: string }) => [entry.kind, entry.body])).toEqual([
+    ["blocker", "O sensor satura acima de 40 °C."],
+    ["progress", "Do checklist antigo, já feito: Soldar os conectores."],
+  ]);
+  await expect(registro(page)).toContainText("Do checklist antigo, já feito: Soldar os conectores.");
   await expect(page.getByRole("button", { name: /^Checklist antigo/ })).toHaveCount(0);
   const list = page.getByRole("region", { name: "Tarefas do projeto", exact: true }).getByRole("listitem");
   await expect(list).toHaveText([/Testar a leitura do sensor/, /Protótipo montado/]);
+});
+
+test("a task opens in its own dialog inside the project, and the Data menu dates it there", async ({ page }) => {
+  await page.addInitScript((key) => {
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    if (saved.length > 1) return;
+    saved[0].checklist_items = [];
+    saved[0].milestones = [];
+    saved[0].task_ids = ["t1"];
+    saved.push({ ...saved[0], id: "outro", title: "Outro projeto", task_ids: [] });
+    localStorage.setItem(key, JSON.stringify(saved));
+  }, projectKey);
+  await page.addInitScript((key) => {
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    if (saved.tasks.length) return;
+    saved.tasks = [{ id: "t1", title: "Calibrar o termopar", notes: null, status: "todo", position: 0, due_date: "2026-10-05", created_at: "2026-10-01T12:00:00.000Z", updated_at: "2026-10-01T12:00:00.000Z" }];
+    localStorage.setItem(key, JSON.stringify(saved));
+  }, workspaceKey);
+  await open(page);
+  const region = page.getByRole("region", { name: "Tarefas do projeto", exact: true });
+  // Atrasada: o botão Data diz "era de seg 5"; o menu não oferece dias passados.
+  await region.getByRole("button", { name: "Data de Calibrar o termopar: era de seg 5", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Data de Calibrar o termopar", exact: true });
+  await expect(menu.getByRole("menuitemradio")).toHaveText(["Hoje", "Amanhã", "sáb 10", "dom 11", "seg 12", "ter 13", "qua 14", "qui 15", "sex 16"]);
+  await menu.getByRole("menuitemradio", { name: "Amanhã", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Tarefa para sex 9" })).toBeVisible();
+  await expect.poll(async () => (await tasks(page))[0].due_date).toBe("2026-10-09");
+
+  // O título abre o diálogo aqui mesmo; mudar o projeto liga no novo e tira do antigo.
+  await region.getByRole("button", { name: "Calibrar o termopar", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/painel\/projetos/);
+  const dialog = page.getByRole("dialog", { name: "Tarefa", exact: true });
+  await dialog.getByLabel("Projeto", { exact: true }).selectOption("outro");
+  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(async () => (await records(page)).map((item: { id: string; task_ids: string[] }) => [item.id, item.task_ids])).toEqual([
+    [project.id, []],
+    ["outro", ["t1"]],
+  ]);
+  await expect(page.getByRole("heading", { level: 1, name: project.title, exact: true })).toBeVisible();
+
+  // Concluir no projeto também tem Desfazer.
+  await page.goto(`/admin/painel/projetos?dev&item=outro`);
+  await page.getByRole("button", { name: "Concluir Calibrar o termopar", exact: true }).click();
+  const done = page.getByRole("status").filter({ hasText: "Tarefa feita" });
+  await done.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect.poll(async () => (await tasks(page))[0].status).toBe("todo");
 });
 
 test("a project without old checklist items shows no checklist at all", async ({ page }) => {

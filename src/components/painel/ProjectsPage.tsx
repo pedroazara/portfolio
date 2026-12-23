@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, ChevronDown, Pencil, Trash2, Unlink } from "lucide-react";
 import WorkspaceDialog from "../admin/WorkspaceDialog";
+import DateMenu from "./DateMenu";
 import ProjectLog from "./ProjectLog";
+import TaskDialog from "./TaskDialog";
+import { moveTaskToProject } from "./taskProject";
 import { useToast } from "./Toast";
 import { useToday } from "./useToday";
 import { useTaskOverrides } from "./useTaskOverrides";
@@ -11,7 +14,7 @@ import type { PersonalWorkspaceData } from "../../hooks/usePersonalWorkspace";
 import type { Project } from "../../types";
 import { useLocalePath } from "../../lib/routes";
 import { slugOf } from "../../utils/slug";
-import { createTask, updateTask, type AdminTask } from "../../lib/adminToolsService";
+import { createTask, probeTaskDueDate, taskDueDateSupport, updateTask, type AdminTask } from "../../lib/adminToolsService";
 import {
   createWorkspaceProject,
   deleteWorkspaceProject,
@@ -21,6 +24,8 @@ import {
 import {
   dueLabel,
   legacyAsTasks,
+  legacyDone,
+  legacyItems,
   legacyMovedPatch,
   linkTaskPatch,
   nextPosition,
@@ -30,8 +35,8 @@ import {
   splitProjects,
   unlinkTaskPatch,
 } from "../../lib/painelTasks";
-import { formatDayMonth, formatShortDay } from "../../lib/painelCalendar";
-import { dayPhrase } from "../../lib/painelToday";
+import { formatDayMonth } from "../../lib/painelCalendar";
+import { dayPhrase, nextDaysFrom, wasDay } from "../../lib/painelToday";
 
 interface Props {
   projects: AdminWorkspaceProject[];
@@ -493,6 +498,7 @@ export default function ProjectsPage({
       <ProjectTasks
         key={`tasks-${selected.id}`}
         project={selected}
+        projects={projects}
         tasks={allTasks}
         taskStore={taskStore}
         loading={workspaceLoading}
@@ -500,7 +506,6 @@ export default function ProjectsPage({
         today={today}
         datesSupported={datesSupported}
         onReload={onReload}
-        onOpenTask={(id) => onOpenItem("tarefas", id)}
       />
       <ProjectLog key={`log-${selected.id}`} project={selected} onReload={onReload} />
       <ProjectLinks
@@ -705,6 +710,7 @@ function ProjectEditor({
 
 interface ProjectTasksProps {
   project: AdminWorkspaceProject;
+  projects: AdminWorkspaceProject[];
   tasks: AdminTask[];
   taskStore: ReturnType<typeof useTaskOverrides>;
   loading: boolean;
@@ -712,11 +718,11 @@ interface ProjectTasksProps {
   today: string;
   datesSupported: boolean;
   onReload: () => Promise<void>;
-  onOpenTask: (id: string) => void;
 }
 
 function ProjectTasks({
   project,
+  projects,
   tasks,
   taskStore,
   loading,
@@ -724,7 +730,6 @@ function ProjectTasks({
   today,
   datesSupported,
   onReload,
-  onOpenTask,
 }: ProjectTasksProps) {
   const notify = useToast();
   const [title, setTitle] = useState("");
@@ -735,6 +740,8 @@ function ProjectTasks({
   // Criada mas não ligada: a próxima tentativa só liga (não duplica).
   const [createdTask, setCreatedTask] = useState<AdminTask | null>(null);
   const [doneOpen, setDoneOpen] = useState(false);
+  // A tarefa abre aqui mesmo: fechar o diálogo deixa você no projeto.
+  const [openTask, setOpenTask] = useState<AdminTask | null>(null);
   const own = sortProjectTasks(projectTasks(project, tasks));
   const openTasks = own.filter((task) => task.status !== "done");
   const doneTasks = own.filter((task) => task.status === "done");
@@ -798,16 +805,65 @@ function ProjectTasks({
     );
   }
 
-  const toggle = (task: AdminTask) =>
+  const setStatus = (task: AdminTask, status: AdminTask["status"], position: number) =>
     perform(
       `task-${task.id}`,
       async () => {
-        const status = task.status === "done" ? "todo" : "done";
-        taskStore.keep(await updateTask(task.id, { status, position: nextPosition(tasks, status) }));
-        notify({ message: status === "done" ? "Tarefa feita" : "Tarefa reaberta" });
+        taskStore.keep(await updateTask(task.id, { status, position }));
       },
       toastError,
     );
+
+  const toggle = async (task: AdminTask) => {
+    const status = task.status === "done" ? "todo" : "done";
+    const before = { status: task.status, position: task.position };
+    if (pending.current) return;
+    let saved = false;
+    await perform(
+      `task-${task.id}`,
+      async () => {
+        taskStore.keep(await updateTask(task.id, { status, position: nextPosition(tasks, status) }));
+        saved = true;
+      },
+      toastError,
+    );
+    if (!saved) return;
+    notify({
+      message: status === "done" ? "Tarefa feita" : "Tarefa reaberta",
+      actions: [{ label: "Desfazer", onClick: () => void setStatus(task, before.status, before.position) }],
+    });
+  };
+
+  const setDate = async (task: AdminTask, day: string | null) => {
+    const previous = task.due_date;
+    if (pending.current) return;
+    let saved = false;
+    await perform(
+      `date-${task.id}`,
+      async () => {
+        taskStore.keep(await updateTask(task.id, { due_date: day }));
+        saved = true;
+      },
+      toastError,
+    );
+    if (!saved) return;
+    notify({
+      message: day ? `Tarefa para ${dayPhrase(day, today)}` : "Tarefa sem data",
+      actions: [
+        {
+          label: "Desfazer",
+          onClick: () =>
+            void perform(
+              `date-${task.id}`,
+              async () => {
+                taskStore.keep(await updateTask(task.id, { due_date: previous }));
+              },
+              toastError,
+            ),
+        },
+      ],
+    });
+  };
 
   const unlink = (task: AdminTask) =>
     perform(
@@ -824,13 +880,18 @@ function ProjectTasks({
     const done = task.status === "done";
     const lateTask = !done && Boolean(task.due_date && task.due_date < today);
     return (
-      <li key={task.id} className="pn-item" data-done={done || undefined} data-late={lateTask || undefined}>
+      <li
+        key={task.id}
+        className="pn-item pn-project-task"
+        data-done={done || undefined}
+        data-late={lateTask || undefined}
+      >
         <button
           type="button"
           className="pn-check"
           aria-label={`${done ? "Reabrir" : "Concluir"} ${task.title}`}
           aria-pressed={done}
-          disabled={Boolean(busy)}
+          aria-disabled={busy === `task-${task.id}` || undefined}
           onClick={() => void toggle(task)}
         >
           <span className="pn-check-mark" aria-hidden="true">
@@ -839,19 +900,29 @@ function ProjectTasks({
         </button>
         <div className="pn-item-body">
           <div className="pn-item-line">
-            <button type="button" className="pn-task-title" onClick={() => onOpenTask(task.id)}>
+            <button type="button" className="pn-task-title" onClick={() => setOpenTask(task)}>
               {task.title}
             </button>
           </div>
-          {!done && (task.due_date || task.status === "doing") && (
-            <div className="pn-item-sub">
-              {task.due_date && (
-                <span className="pn-mono">
-                  {lateTask ? `era de ${formatShortDay(task.due_date)}` : dayPhrase(task.due_date, today)}
-                </span>
+          {!done && (datesSupported || task.status === "doing") && (
+            <div className="pn-item-sub pn-task-meta">
+              {datesSupported && (
+                <DateMenu
+                  today={today}
+                  weekFrom={nextDaysFrom(today)}
+                  value={task.due_date}
+                  itemLabel={task.title}
+                  display={
+                    task.due_date ? (lateTask ? wasDay(task.due_date, today) : dayPhrase(task.due_date, today)) : undefined
+                  }
+                  late={lateTask}
+                  quiet
+                  alignStart
+                  disabled={busy === `date-${task.id}`}
+                  onPick={(day) => void setDate(task, day)}
+                />
               )}
-              {task.due_date && task.status === "doing" && " · "}
-              {task.status === "doing" && "fazendo"}
+              {task.status === "doing" && <span>fazendo</span>}
             </div>
           )}
         </div>
@@ -928,6 +999,23 @@ function ProjectTasks({
             </div>
           )}
         </>
+      )}
+      {openTask && (
+        <TaskDialog
+          task={tasks.find((task) => task.id === openTask.id) ?? openTask}
+          projects={projects}
+          datesSupported={datesSupported}
+          onClose={() => setOpenTask(null)}
+          onSaved={taskStore.keep}
+          onDeleted={(task) => {
+            taskStore.drop(task.id);
+            notify({ message: "Tarefa excluída" });
+          }}
+          onProject={async (task, projectId) => {
+            await moveTaskToProject(projects, task.id, projectId);
+            await onReload().catch(() => undefined);
+          }}
+        />
       )}
     </section>
   );
@@ -1112,58 +1200,111 @@ interface LegacyProps {
   onReload: () => Promise<void>;
 }
 
+type MovedItem = { sourceId: string; source: "checklist" | "milestone"; taskId: string };
+
+/** O que já virou tarefa numa tentativa que falhou no meio, guardado na aba. */
+function readMoved(projectId: string): Map<string, MovedItem> {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(`pn-legacy-moved:${projectId}`) ?? "[]") as MovedItem[];
+    return new Map(
+      (Array.isArray(raw) ? raw : [])
+        .filter((item) => item && typeof item.sourceId === "string" && typeof item.taskId === "string")
+        .map((item) => [`${item.source}:${item.sourceId}`, item]),
+    );
+  } catch {
+    return new Map();
+  }
+}
+
+function writeMoved(projectId: string, moved: Map<string, MovedItem>) {
+  try {
+    const key = `pn-legacy-moved:${projectId}`;
+    if (moved.size) sessionStorage.setItem(key, JSON.stringify([...moved.values()]));
+    else sessionStorage.removeItem(key);
+  } catch {
+    // Sem sessionStorage, vale o que está na memória desta tela.
+  }
+}
+
 /**
  * O checklist e as etapas do acompanhamento antigo: só leitura, recolhidos,
- * com "Mover para tarefas". Cria uma tarefa por item (com a data dele), liga
- * ao projeto e só então tira os itens do checklist. Se algo falhar no meio,
- * as tarefas já criadas ficam guardadas e a próxima tentativa não as cria
- * de novo.
+ * com "Mover para tarefas". Cria uma tarefa por item pendente (com a data
+ * dele), liga ao projeto e, no mesmo patch, tira os itens do checklist e põe
+ * os já feitos numa linha do Registro. Se algo falhar no meio, as tarefas já
+ * criadas ficam guardadas na aba (sessionStorage) e a próxima tentativa não
+ * as cria de novo, mesmo depois de sair do projeto ou recarregar.
  */
 function LegacyChecklist({ project, tasks, datesSupported, today, onReload }: LegacyProps) {
   const notify = useToast();
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"" | "checking" | "moving">("");
   const [error, setError] = useState("");
-  const moved = useRef(new Map<string, { sourceId: string; source: "checklist" | "milestone"; taskId: string }>());
-  const items = legacyAsTasks(project);
+  const moved = useRef<Map<string, MovedItem> | null>(null);
+  if (moved.current === null) moved.current = readMoved(project.id);
+  const items = legacyItems(project);
   if (!items.length) return null;
 
   const moveAll = async () => {
     if (busy) return;
-    setBusy(true);
+    const store = moved.current!;
+    const pendingItems = legacyAsTasks(project);
+    const doneItems = legacyDone(project);
     setError("");
     try {
+      // A data vai para a coluna se o banco a tem. Antes da sonda responder,
+      // "sem coluna" mandaria a data para as notas de vez: espera a resposta.
+      let dated = datesSupported;
+      if (pendingItems.some((item) => item.due_date)) {
+        setBusy("checking");
+        dated = await probeTaskDueDate();
+        if (taskDueDateSupport() === "unknown") {
+          throw new Error("Não deu para confirmar o banco. Tente de novo.");
+        }
+      }
+      setBusy("moving");
       let position = nextPosition(tasks, "todo");
-      for (const item of items) {
+      for (const item of pendingItems) {
         const key = `${item.source}:${item.sourceId}`;
-        if (moved.current.has(key)) continue;
-        const dated = datesSupported && item.due_date;
+        if (store.has(key)) continue;
+        const withDate = dated && item.due_date;
         const task = await createTask({
           title: item.title.slice(0, 300),
-          status: item.status,
-          position: item.status === "todo" ? position++ : nextPosition(tasks, "done"),
-          notes: item.due_date && !dated ? `Prazo antigo: ${formatDayMonth(item.due_date, today)}` : null,
-          ...(dated ? { due_date: item.due_date } : {}),
+          status: "todo",
+          position: position++,
+          notes: item.due_date && !withDate ? `Prazo antigo: ${formatDayMonth(item.due_date, today)}` : null,
+          ...(withDate ? { due_date: item.due_date } : {}),
         });
-        moved.current.set(key, { sourceId: item.sourceId, source: item.source, taskId: task.id });
+        store.set(key, { sourceId: item.sourceId, source: item.source, taskId: task.id });
+        writeMoved(project.id, store);
       }
-      const list = [...moved.current.values()];
+      // Só o que ainda está no checklist (outra aba pode ter mexido).
+      const current = new Set(items.map((item) => `${item.source}:${item.sourceId}`));
+      const list = [...store.entries()].filter(([key]) => current.has(key)).map(([, item]) => item);
       try {
-        await updateWorkspaceProject(project.id, legacyMovedPatch(project, list), project.updated_at);
+        await updateWorkspaceProject(
+          project.id,
+          legacyMovedPatch(project, list, doneItems, { id: crypto.randomUUID(), created_at: new Date().toISOString() }),
+          project.updated_at,
+        );
       } catch {
-        // Outra aba mexeu no projeto: lê de novo e tenta uma vez com a versão nova.
-        await onReload();
+        // Outra aba mexeu no projeto: lê de novo para a próxima tentativa usar a versão nova.
+        await onReload().catch(() => undefined);
         throw new Error(
           "As tarefas foram criadas, mas o checklist não foi atualizado porque o projeto mudou em outra aba. Tente de novo; as tarefas não serão duplicadas.",
         );
       }
-      moved.current.clear();
+      store.clear();
+      writeMoved(project.id, store);
       await onReload().catch(() => undefined);
-      notify({ message: `${list.length === 1 ? "1 item virou tarefa" : `${list.length} itens viraram tarefas`}` });
+      const parts = [
+        list.length ? (list.length === 1 ? "1 item virou tarefa" : `${list.length} itens viraram tarefas`) : "",
+        doneItems.length ? (doneItems.length === 1 ? "1 feito foi para o Registro" : `${doneItems.length} feitos foram para o Registro`) : "",
+      ].filter(Boolean);
+      notify({ message: parts.join(" · ") || "Checklist antigo arrumado" });
     } catch (cause) {
       setError(errorMessage(cause, "Não deu para mover. Tente de novo; o que já virou tarefa não será duplicado."));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   };
 
@@ -1180,11 +1321,14 @@ function LegacyChecklist({ project, tasks, datesSupported, today, onReload }: Le
           <ul className="pn-list pn-legacy">
             {items.map((item) => (
               <li key={`${item.source}:${item.sourceId}`} className="pn-item" data-done={item.status === "done" || undefined}>
-                <span className="pn-check pn-check-none" aria-hidden="true">
-                  <span className="pn-check-mark">{item.status === "done" && <Check size={12} strokeWidth={3} />}</span>
-                </span>
+                {/* Só leitura: sem círculo, que pareceria uma caixa de marcar. */}
                 <div className="pn-item-body">
                   <span className="pn-item-title">
+                    {item.status === "done" && (
+                      <span className="pn-legacy-done" aria-hidden="true">
+                        ✓{" "}
+                      </span>
+                    )}
                     {item.source === "milestone" ? "Etapa: " : ""}
                     {item.title}
                     {item.status === "done" && <span className="pn-sr-only"> (feito)</span>}
@@ -1195,9 +1339,12 @@ function LegacyChecklist({ project, tasks, datesSupported, today, onReload }: Le
             ))}
           </ul>
           <div className="pn-legacy-actions">
-            <button type="button" className="pn-button" disabled={busy} onClick={() => void moveAll()}>
-              {busy ? "Movendo…" : "Mover para tarefas"}
+            <button type="button" className="pn-button" disabled={Boolean(busy)} onClick={() => void moveAll()}>
+              {busy === "checking" ? "Verificando…" : busy === "moving" ? "Movendo…" : "Mover para tarefas"}
             </button>
+            {items.some((item) => item.status === "done") && (
+              <span className="pn-quiet">Os itens feitos vão para o Registro.</span>
+            )}
             {!datesSupported && items.some((item) => item.due_date) && (
               <span className="pn-quiet">As datas vão para as notas até o banco ter datas nas tarefas.</span>
             )}

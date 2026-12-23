@@ -215,8 +215,8 @@ export interface LegacyTaskDraft {
   status: TaskStatus;
 }
 
-/** Itens do checklist e etapas antigos como tarefas (feitos continuam feitos). */
-export function legacyAsTasks(project: Pick<AdminWorkspaceProject, "checklist_items" | "milestones">): LegacyTaskDraft[] {
+/** Todos os itens do checklist e das etapas antigos, para a lista só de leitura. */
+export function legacyItems(project: Pick<AdminWorkspaceProject, "checklist_items" | "milestones">): LegacyTaskDraft[] {
   return [
     ...(project.milestones ?? []).map((item) => ({
       sourceId: item.id,
@@ -236,15 +236,41 @@ export function legacyAsTasks(project: Pick<AdminWorkspaceProject, "checklist_it
 }
 
 /**
- * O patch que tira do projeto os itens já convertidos e liga as tarefas
- * criadas. Itens que surgiram depois (outra aba) ficam onde estão.
+ * Os itens antigos que viram tarefa: só os pendentes. Um item feito há meses
+ * viraria uma tarefa "feita hoje" (o dia de uma feita sem data é o
+ * `updated_at`) e encheria o Hoje e as Feitas; os feitos vão para o Registro.
+ */
+export function legacyAsTasks(project: Pick<AdminWorkspaceProject, "checklist_items" | "milestones">): LegacyTaskDraft[] {
+  return legacyItems(project).filter((item) => item.status !== "done");
+}
+
+/** Os itens antigos já feitos, que entram numa linha do Registro. */
+export function legacyDone(project: Pick<AdminWorkspaceProject, "checklist_items" | "milestones">): LegacyTaskDraft[] {
+  return legacyItems(project).filter((item) => item.status === "done");
+}
+
+/** "Do checklist antigo, já feito: Soldar os conectores; Etapa: Protótipo montado." */
+export function legacyDoneBody(done: Pick<LegacyTaskDraft, "source" | "title">[]): string {
+  const body = `Do checklist antigo, já feito: ${done
+    .map((item) => `${item.source === "milestone" ? "Etapa: " : ""}${item.title}`)
+    .join("; ")}.`;
+  return body.length > 5000 ? `${body.slice(0, 4999)}…` : body;
+}
+
+/**
+ * O patch que tira do projeto os itens já convertidos (e os feitos, que viram
+ * uma linha do Registro, `entry`) e liga as tarefas criadas. Itens que
+ * surgiram depois (outra aba) ficam onde estão.
  */
 export function legacyMovedPatch(
-  project: Pick<AdminWorkspaceProject, "task_ids" | "checklist_items" | "milestones">,
+  project: Pick<AdminWorkspaceProject, "task_ids" | "checklist_items" | "milestones" | "updates">,
   moved: { sourceId: string; source: "checklist" | "milestone"; taskId: string }[],
-): Pick<WorkspaceProjectFields, "task_ids" | "checklist_items" | "milestones"> {
-  const checklist = new Set(moved.filter((item) => item.source === "checklist").map((item) => item.sourceId));
-  const milestones = new Set(moved.filter((item) => item.source === "milestone").map((item) => item.sourceId));
+  done: Pick<LegacyTaskDraft, "sourceId" | "source" | "title">[] = [],
+  entry?: { id: string; created_at: string },
+): Pick<WorkspaceProjectFields, "task_ids" | "checklist_items" | "milestones"> & Partial<Pick<WorkspaceProjectFields, "updates">> {
+  const gone = [...moved, ...done];
+  const checklist = new Set(gone.filter((item) => item.source === "checklist").map((item) => item.sourceId));
+  const milestones = new Set(gone.filter((item) => item.source === "milestone").map((item) => item.sourceId));
   const keptMilestones = (project.milestones ?? []).filter((item) => !milestones.has(item.id));
   const keptIds = new Set(keptMilestones.map((item) => item.id));
   return {
@@ -253,6 +279,14 @@ export function legacyMovedPatch(
     checklist_items: (project.checklist_items ?? [])
       .filter((item) => !checklist.has(item.id))
       .map((item) => (item.milestone_id && !keptIds.has(item.milestone_id) ? { ...item, milestone_id: null } : item)),
+    ...(done.length && entry
+      ? {
+          updates: [
+            ...(project.updates ?? []),
+            { id: entry.id, body: legacyDoneBody(done), kind: "progress" as const, resolved: false, created_at: entry.created_at },
+          ],
+        }
+      : {}),
   };
 }
 

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, ChevronDown, MoreHorizontal } from "lucide-react";
 import TasksBoard from "../TasksBoard";
@@ -26,10 +26,21 @@ import {
   type AdminWorkspaceProject,
 } from "../../lib/workspaceProjectsService";
 import { ideaGroups, nextPosition, searchIdeas, splitIdea } from "../../lib/painelTasks";
+import { dateMenuOptions, dayPhrase, nextDaysFrom } from "../../lib/painelToday";
 import { withoutParam, type AdminHubTab } from "../../lib/adminHubTabs";
 
 /** A busca aparece quando a coluna de ideias passa disto. */
 const SEARCH_FROM = 15;
+/** No celular, a metade que aparece (ideias ou tarefas), lembrada na aba. */
+const VIEW_KEY = "pn-ideas-view";
+
+function readView(): "ideas" | "tasks" {
+  try {
+    return sessionStorage.getItem(VIEW_KEY) === "tasks" ? "tasks" : "ideas";
+  } catch {
+    return "ideas";
+  }
+}
 
 interface IdeasPageProps {
   notes: AdminNote[];
@@ -64,6 +75,18 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
   const [query, setQuery] = useState("");
   const [olderOpen, setOlderOpen] = useState(false);
   const [editing, setEditing] = useState<AdminNote | null>(null);
+  const [view, setView] = useState<"ideas" | "tasks">(readView);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(VIEW_KEY, view);
+    } catch {
+      // Sem sessionStorage, a escolha vale só nesta tela.
+    }
+  }, [view]);
+  // Uma tarefa pedida por ?item= está na metade das tarefas.
+  useEffect(() => {
+    if (requestedId) setView("tasks");
+  }, [requestedId]);
   // Se a primeira escrita (a tarefa, o projeto) deu certo e a segunda (apagar
   // a ideia) falhou, o próximo clique só refaz a segunda: nada duplica.
   const converted = useRef(new Map<string, Converted>());
@@ -110,7 +133,7 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
     }
   };
 
-  const toTask = (note: AdminNote) =>
+  const toTask = (note: AdminNote, due: string | null = null) =>
     run(note, async () => {
       try {
         const previous = converted.current.get(note.id);
@@ -123,12 +146,13 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
             notes: rest || null,
             status: "todo",
             position: nextPosition(store.tasks, "todo"),
+            ...(due && datesSupported ? { due_date: due } : {}),
           });
           store.keep(task);
         }
         await finish(note, { kind: "task", item: task });
         notify({
-          message: "Virou tarefa",
+          message: task.due_date ? `Virou tarefa para ${dayPhrase(task.due_date, today)}` : "Virou tarefa",
           actions: [
             {
               label: "Desfazer",
@@ -243,7 +267,9 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
       }
     });
 
-  const actions = { toTask, toProject, toDraft, remove, edit: setEditing, busy };
+  // "Virar tarefa para…": Sem data · Hoje · Amanhã · os 7 dias depois de amanhã.
+  const taskDays = datesSupported ? dateMenuOptions(today, nextDaysFrom(today)) : null;
+  const actions = { toTask, toProject, toDraft, remove, edit: setEditing, busy, taskDays };
   const list = (items: AdminNote[]) => (
     <ul className="pn-column-list">
       {items.map((note) => (
@@ -253,7 +279,7 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
   );
 
   const ideasColumn = (
-    <section className="pn-column" aria-labelledby="pn-col-ideias">
+    <section className="pn-column pn-column-ideas" aria-labelledby="pn-col-ideias">
       <h2 id="pn-col-ideias" className="pn-column-title">
         Ideias
       </h2>
@@ -297,6 +323,14 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
     <div className="pn-page pn-ideas">
       <h1 className="pn-title">Ideias</h1>
       <IdeaField shortcutHint />
+      <div className="pn-segmented pn-board-switch" role="group" aria-label="Mostrar">
+        <button type="button" aria-pressed={view === "ideas"} onClick={() => setView("ideas")}>
+          Ideias ({visible.length})
+        </button>
+        <button type="button" aria-pressed={view === "tasks"} onClick={() => setView("tasks")}>
+          Tarefas
+        </button>
+      </div>
       <TasksBoard
         store={store}
         loading={loading}
@@ -310,6 +344,7 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
           navigate({ pathname: location.pathname, search: withoutParam(location.search, "item"), hash: location.hash }, { replace: true })
         }
         ideasColumn={ideasColumn}
+        view={view}
       />
       {editing && <IdeaDialog note={editing} onClose={() => setEditing(null)} />}
     </div>
@@ -319,14 +354,16 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
 interface IdeaCardProps {
   note: AdminNote;
   busy: Set<string>;
-  toTask: (note: AdminNote) => void;
+  /** Os dias do menu "Virar tarefa para…"; sem a coluna de datas, só a seta. */
+  taskDays: { label: string; day: string }[] | null;
+  toTask: (note: AdminNote, due?: string | null) => void;
   toProject: (note: AdminNote) => void;
   toDraft: (note: AdminNote) => void;
   remove: (note: AdminNote) => void;
   edit: (note: AdminNote) => void;
 }
 
-function IdeaCard({ note, busy, toTask, toProject, toDraft, remove, edit }: IdeaCardProps) {
+function IdeaCard({ note, busy, taskDays, toTask, toProject, toDraft, remove, edit }: IdeaCardProps) {
   const { title, rest } = splitIdea(note);
   const working = busy.has(note.id);
   return (
@@ -336,16 +373,35 @@ function IdeaCard({ note, busy, toTask, toProject, toDraft, remove, edit }: Idea
         {rest && <span className="pn-idea-rest">{rest}</span>}
       </button>
       <div className="pn-idea-actions">
-        <button
-          type="button"
-          className="pn-icon-button"
-          title="Virar tarefa"
-          aria-label={`Virar tarefa: ${title}`}
-          disabled={working}
-          onClick={() => toTask(note)}
-        >
-          <ArrowRight size={16} aria-hidden="true" />
-        </button>
+        {taskDays ? (
+          <Menu
+            label={`Virar tarefa: ${title}`}
+            buttonClassName="pn-icon-button"
+            title="Virar tarefa para…"
+            disabled={working}
+            items={[
+              { label: "Sem data", onSelect: () => toTask(note, null) },
+              ...taskDays.map((option, index) => ({
+                label: option.label,
+                separated: index === 0 || index === 2,
+                onSelect: () => toTask(note, option.day),
+              })),
+            ]}
+          >
+            <ArrowRight size={16} aria-hidden="true" />
+          </Menu>
+        ) : (
+          <button
+            type="button"
+            className="pn-icon-button"
+            title="Virar tarefa"
+            aria-label={`Virar tarefa: ${title}`}
+            disabled={working}
+            onClick={() => toTask(note)}
+          >
+            <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        )}
         <Menu
           label={`Mais ações: ${title}`}
           buttonClassName="pn-icon-button"

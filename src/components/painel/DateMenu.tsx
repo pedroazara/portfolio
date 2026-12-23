@@ -5,13 +5,17 @@ import { menuItems, onMenuKeyDown, openKey } from "./menuKeys";
 interface DateMenuProps {
   /** Hoje em São Paulo. */
   today: string;
-  /** Segunda-feira da semana que a grade mostra: os 7 dias do menu são dela. */
+  /**
+   * Primeiro dos 7 dias do menu: no Hoje, a segunda-feira da semana da grade;
+   * fora dele, depois de amanhã (`nextDaysFrom`). Dias passados não entram.
+   */
   weekFrom: string;
   /** Data atual da tarefa, para marcar no menu e mostrar "Tirar data". */
   value: string | null;
   /** Nome da tarefa, para o rótulo do botão ("Data de Comprar BME280"). */
   itemLabel: string;
   onPick: (day: string | null) => void;
+  /** Enquanto a tarefa grava: o botão continua focável (aria-disabled), só não abre. */
   disabled?: boolean;
   /** Mostra isto no botão ("sex 25") em vez de "Data"; o nome passa a incluir o texto. */
   display?: string;
@@ -24,8 +28,8 @@ interface DateMenuProps {
 }
 
 /**
- * O botão Data, igual em todo lugar: Hoje · Amanhã · os 7 dias da semana
- * visível · Escolher dia · Tirar data. Fecha com Esc, com um clique fora ou
+ * O botão Data, igual em todo lugar: Hoje · Amanhã · 7 dias (sem os que já
+ * passaram) · Escolher dia · Tirar data. Fecha com Esc, com um clique fora ou
  * ao escolher.
  */
 export default function DateMenu({
@@ -70,7 +74,7 @@ export default function DateMenu({
     onPick(day);
   };
 
-  const options = dateMenuOptions(today, weekFrom);
+  const options = dateMenuOptions(today, weekFrom, value);
   // Só a primeira opção que bate fica marcada (hoje é "Hoje" e também "sáb 26").
   const checkedIndex = value ? options.findIndex((option) => option.day === value) : -1;
   return (
@@ -95,14 +99,15 @@ export default function DateMenu({
         type="button"
         className={quiet ? `pn-meta-button${display ? " pn-mono" : ""}` : "pn-chip-button"}
         data-late={late || undefined}
+        data-set={value ? "" : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={display ? `Data de ${itemLabel}: ${display}` : `Data de ${itemLabel}`}
-        disabled={disabled}
-        onClick={() => (open ? close(false) : setOpen(true))}
+        aria-disabled={disabled || undefined}
+        onClick={() => (open ? close(false) : !disabled && setOpen(true))}
         onKeyDown={(event) => {
-          const start = open ? null : openKey(event);
+          const start = open || disabled ? null : openKey(event);
           if (!start) return;
           event.preventDefault();
           startAt.current = start;

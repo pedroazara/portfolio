@@ -7,6 +7,9 @@ import {
   dueLabel,
   ideaGroups,
   legacyAsTasks,
+  legacyDone,
+  legacyDoneBody,
+  legacyItems,
   legacyMovedPatch,
   linkTaskPatch,
   moveTo,
@@ -196,7 +199,7 @@ describe("projetos", () => {
     expect(completed.map((item) => item.id)).toEqual(["feito"]);
   });
 
-  it("converte o checklist antigo em tarefas e tira só o que foi movido", () => {
+  it("converte só os pendentes do checklist antigo e tira só o que foi movido", () => {
     const old = project({
       task_ids: ["t0"],
       milestones: [{ id: "m1", title: "Protótipo", due_date: "2026-12-30", completed: false }],
@@ -205,25 +208,46 @@ describe("projetos", () => {
         { id: "c2", title: "Testar", completed: false, due_date: "2026-12-28", priority: "medium", milestone_id: null },
       ],
     });
+    expect(legacyItems(old).map((item) => item.sourceId)).toEqual(["m1", "c1", "c2"]);
     expect(legacyAsTasks(old)).toEqual([
       { sourceId: "m1", source: "milestone", title: "Protótipo", due_date: "2026-12-30", status: "todo" },
-      { sourceId: "c1", source: "checklist", title: "Soldar", due_date: null, status: "done" },
       { sourceId: "c2", source: "checklist", title: "Testar", due_date: "2026-12-28", status: "todo" },
+    ]);
+    expect(legacyDone(old)).toEqual([
+      { sourceId: "c1", source: "checklist", title: "Soldar", due_date: null, status: "done" },
     ]);
     // Outra aba acrescentou c3 no meio: ele fica; m1 saiu, então c3 perde a etapa.
     const latest = {
       ...old,
       checklist_items: [...old.checklist_items!, { id: "c3", title: "Novo", completed: false, due_date: null, priority: "low" as const, milestone_id: "m1" }],
     };
-    const patch = legacyMovedPatch(latest, [
-      { sourceId: "m1", source: "milestone", taskId: "t1" },
-      { sourceId: "c1", source: "checklist", taskId: "t2" },
-      { sourceId: "c2", source: "checklist", taskId: "t3" },
-    ]);
-    expect(patch.task_ids).toEqual(["t0", "t1", "t2", "t3"]);
+    const patch = legacyMovedPatch(
+      latest,
+      [
+        { sourceId: "m1", source: "milestone", taskId: "t1" },
+        { sourceId: "c2", source: "checklist", taskId: "t3" },
+      ],
+      legacyDone(old),
+      { id: "u-novo", created_at: "2026-12-23T13:00:00.000Z" },
+    );
+    expect(patch.task_ids).toEqual(["t0", "t1", "t3"]);
     expect(patch.milestones).toEqual([]);
     expect(patch.checklist_items).toEqual([
       { id: "c3", title: "Novo", completed: false, due_date: null, priority: "low", milestone_id: null },
     ]);
+    expect(patch.updates).toEqual([
+      { id: "u-novo", body: "Do checklist antigo, já feito: Soldar.", kind: "progress", resolved: false, created_at: "2026-12-23T13:00:00.000Z" },
+    ]);
+  });
+
+  it("sem itens feitos, o patch não mexe no Registro", () => {
+    const old = project({
+      checklist_items: [{ id: "c2", title: "Testar", completed: false, due_date: null, priority: "medium", milestone_id: null }],
+    });
+    const patch = legacyMovedPatch(old, [{ sourceId: "c2", source: "checklist", taskId: "t1" }], [], { id: "x", created_at: "2026-12-23T13:00:00.000Z" });
+    expect(patch).not.toHaveProperty("updates");
+    expect(legacyDoneBody([{ source: "milestone", title: "Montar" }, { source: "checklist", title: "Soldar" }])).toBe(
+      "Do checklist antigo, já feito: Etapa: Montar; Soldar.",
+    );
   });
 });

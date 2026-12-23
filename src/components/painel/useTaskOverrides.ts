@@ -16,6 +16,8 @@ export function useTaskOverrides(base: AdminTask[]) {
   const baseIds = useRef(new Set<string>());
   baseIds.current = new Set(base.map((task) => task.id));
   const tasks = useMemo(() => mergeTasks(base, overrides, removed, created), [base, overrides, removed, created]);
+  const overridesRef = useRef(overrides);
+  overridesRef.current = overrides;
 
   /** Guarda a versão que o banco devolveu. */
   const keep = useCallback((task: AdminTask) => {
@@ -35,13 +37,17 @@ export function useTaskOverrides(base: AdminTask[]) {
   const preview = useCallback(
     (moves: TaskMove[], current: AdminTask[]) => {
       const now = new Date().toISOString();
+      // O que havia antes, lido fora do atualizador (que deve ser puro: o
+      // StrictMode o roda duas vezes).
       const before = new Map<string, AdminTask | undefined>();
+      for (const move of moves) {
+        if (current.some((item) => item.id === move.id)) before.set(move.id, overridesRef.current.get(move.id));
+      }
       setOverrides((map) => {
         const next = new Map(map);
         for (const move of moves) {
           const task = current.find((item) => item.id === move.id);
           if (!task) continue;
-          before.set(move.id, map.get(move.id));
           next.set(move.id, { ...task, status: move.status, position: move.position, updated_at: now });
         }
         return next;
