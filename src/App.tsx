@@ -52,7 +52,7 @@ import { SITE_DESCRIPTION } from "./lib/siteMeta";
 const PostEditorPage = lazy(() => import("./pages/PostEditorPage"));
 const ProjectEditorPage = lazy(() => import("./pages/ProjectEditorPage"));
 const AdminHubPage = lazy(() => import("./pages/AdminHubPage"));
-import { AdminHubTab, ADMIN_HUB_TABS, LEGACY_ADMIN_HUB_TABS } from "./lib/adminHubTabs";
+import { AdminHubTab, legacyHubRedirect, tabFromSlug } from "./lib/adminHubTabs";
 const PostPage = lazy(() => import("./pages/PostPage"));
 const ProjectPage = lazy(() => import("./pages/ProjectPage"));
 
@@ -290,17 +290,17 @@ export default function App() {
   const postEditorMatch = routePath.match(/^\/admin\/posts\/(.+)$/);
   const projectEditorMatch = routePath.match(/^\/admin\/projetos\/(.+)$/);
   const adminHubMatch = routePath.match(/^\/admin\/painel(?:\/([^/]+))?\/?$/);
-  const legacyHubTab = adminHubMatch?.[1] ? LEGACY_ADMIN_HUB_TABS[adminHubMatch[1]] : undefined;
-  const adminHubTab: AdminHubTab = ADMIN_HUB_TABS.includes(adminHubMatch?.[1] as AdminHubTab)
-    ? (adminHubMatch![1] as AdminHubTab)
-    : legacyHubTab?.tab ?? "visao-geral";
-  // Endereços antigos do painel (/admin/painel/habitos...) vão para o novo.
+  const adminHubSlug = adminHubMatch?.[1];
+  const adminHubTab: AdminHubTab = tabFromSlug(adminHubSlug) ?? "hoje";
+  // Endereços antigos do painel (/admin/painel/tarefas...) vão para o novo.
+  // O painel só monta no endereço final, para não ler a query antiga.
+  const hubRedirect = adminHubMatch ? legacyHubRedirect(adminHubSlug, location.search, location.hash) : null;
+  const hubRedirectTo = hubRedirect
+    ? `${localePath(hubRedirect.pathname, language)}${hubRedirect.search}${hubRedirect.hash}`
+    : null;
   useEffect(() => {
-    if (!legacyHubTab) return;
-    const query = new URLSearchParams(location.search);
-    if (legacyHubTab.area) query.set("area", legacyHubTab.area);
-    navigate(`${localePath(`/admin/painel/${legacyHubTab.tab}`, language)}${query.size ? `?${query}` : ""}`, { replace: true });
-  }, [legacyHubTab, location.search, language, navigate]);
+    if (hubRedirectTo) navigate(hubRedirectTo, { replace: true });
+  }, [hubRedirectTo, navigate]);
   const hasPersonalWorkspace = Boolean(adminHubMatch && (isAuthenticated || devPreview));
   const isEditorRoute = Boolean(postEditorMatch || projectEditorMatch || adminHubMatch);
   const isElevatorPitchRoute = !isEditorRoute && /^\/elevator-pitch\/?$/.test(routePath);
@@ -752,7 +752,7 @@ export default function App() {
               }
             >
               {adminHubMatch ? (
-                <AdminHubPage
+                hubRedirectTo ? null : <AdminHubPage
                   tab={adminHubTab}
                   portfolioProjects={isDataLoaded && !cloudReadFailed ? resumeData.projects : []}
                   portfolioLoading={!isDataLoaded}

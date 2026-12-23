@@ -132,7 +132,7 @@ test("portfolio admin tools live in the personal hub and its site mode drives th
   await expect(page.getByRole("link", { name: "Editar perfil", exact: true })).toBeVisible();
 
   await page.goto("/admin/painel/administracao");
-  await expect(page.getByRole("heading", { level: 1, name: "Administração", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Ajustes", exact: true })).toBeVisible();
   const tools = page.getByRole("tablist", { name: "Ferramentas do portfólio", exact: true });
   for (const name of ["Backups", "Segurança", "Mídia", "Tradução", "Avançado"]) {
     await expect(tools.getByRole("tab", { name, exact: true })).toBeVisible();

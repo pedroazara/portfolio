@@ -97,7 +97,7 @@ describe("/api/google-agenda", () => {
     const back = response();
     await googleAgendaCallback(request({ code: "c", state }, { cookie: "painel_google_state=outro" }), back);
     expect(back.statusCode).toBe(302);
-    expect(back.headers.location).toBe("/admin/painel/meu-espaco?area=agenda&google=erro");
+    expect(back.headers.location).toBe("/admin/painel?google=erro");
     expect(google).not.toHaveBeenCalled();
   });
 

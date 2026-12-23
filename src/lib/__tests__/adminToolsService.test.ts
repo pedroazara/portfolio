@@ -16,7 +16,7 @@ import {
   createLink, listLinks, updateLink, deleteLink,
   createDraft, listDrafts, updateDraft, deleteDraft,
   probeTaskDueDate, tasksDueDateSupported, taskDueDateSupport, resetTaskDueDateSupport,
-  TASKS_DUE_DATE_SQL_MESSAGE,
+  TASKS_DUE_DATE_SQL_MESSAGE, TASKS_DUE_DATE_SUPPORT_EVENT,
 } from "../adminToolsService";
 
 const storageKey = "sandbox:personal-workspace:v1";
@@ -276,7 +276,7 @@ describe("production workspace", () => {
     expect(query.insert).toHaveBeenCalledOnce();
     expect(query.update).toHaveBeenCalledOnce();
     expect(taskDueDateSupport()).toBe("no");
-    expect(dispatchEvent).not.toHaveBeenCalled();
+    expect(dispatchEvent.mock.calls.map(([event]) => event.type)).toEqual([TASKS_DUE_DATE_SUPPORT_EVENT]);
   });
 
   it("sends only the fields that changed on update", async () => {

@@ -141,6 +141,15 @@ export function todayKey(date = new Date()): string {
 type DueDateSupport = "unknown" | "yes" | "no";
 let dueDateSupport: DueDateSupport = "unknown";
 
+/** Avisa quando se descobre se a coluna existe. */
+export const TASKS_DUE_DATE_SUPPORT_EVENT = "admin-tasks-due-date-support";
+
+function setDueDateSupport(next: DueDateSupport) {
+  if (next === dueDateSupport) return;
+  dueDateSupport = next;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(TASKS_DUE_DATE_SUPPORT_EVENT));
+}
+
 export const TASKS_DUE_DATE_SQL_MESSAGE =
   "Para usar datas nas tarefas, rode supabase/tasks_due_date.sql no Supabase.";
 
@@ -172,22 +181,22 @@ export async function probeTaskDueDate(): Promise<boolean> {
   if (!isSupabaseConfigured) return false;
   try {
     const { error } = await supabase.from("admin_tasks").select("id,due_date").limit(1);
-    if (!error) dueDateSupport = "yes";
-    else if (isMissingDueDateColumn(error)) dueDateSupport = "no";
+    if (!error) setDueDateSupport("yes");
+    else if (isMissingDueDateColumn(error)) setDueDateSupport("no");
   } catch {
     // Rede: continua desconhecido e a próxima carga sonda de novo.
   }
-  return dueDateSupport === "yes";
+  return tasksDueDateSupported();
 }
 
 function normalizeTask(row: AdminTask): AdminTask {
-  if (Object.prototype.hasOwnProperty.call(row, "due_date")) dueDateSupport = "yes";
+  if (Object.prototype.hasOwnProperty.call(row, "due_date")) setDueDateSupport("yes");
   return { ...row, due_date: row.due_date ?? null };
 }
 
 function dueDateWriteError(error: { code?: string; message?: string }): Error | null {
   if (!isMissingDueDateColumn(error)) return null;
-  dueDateSupport = "no";
+  setDueDateSupport("no");
   return new Error(TASKS_DUE_DATE_SQL_MESSAGE);
 }
 
