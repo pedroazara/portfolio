@@ -12,6 +12,8 @@ import {
   SAPE_RESERVE,
   SAPE_SCHEDULE,
   scheduleOverview,
+  topicScheduleSpan,
+  topicSpanLabel,
   type StudyScheduleItem,
   type StudySession,
   type StudyTopic,
@@ -205,5 +207,30 @@ describe("normalização do calendário", () => {
     expect(item).toMatchObject({ id: 3, kind: "leitura", number: 2, day: "2026-12-30", topic_position: null, minutes: 45 });
     const s = normalizeSession({ id: "1", topic_id: null, schedule_id: "3", studied_on: "2026-12-30", minutes: "45" });
     expect(s).toMatchObject({ topic_id: null, schedule_id: 3 });
+  });
+});
+
+describe("tema no calendário", () => {
+  const items: StudyScheduleItem[] = SAPE_SCHEDULE.map((seed, index) => ({ ...seed, id: index + 1, plan: "sape" }));
+  const label = (position: number) => {
+    const span = topicScheduleSpan(position, items);
+    return span ? topicSpanLabel(span) : null;
+  };
+
+  it("diz as sessões e os dias de cada tema", () => {
+    expect(label(1)).toBe("Sessões 1 a 4 · 23 a 27/12");
+    expect(label(2)).toBe("Sessões 5 a 13 · 28/12 a 06/01");
+    expect(label(6)).toBe("Sessões 28 a 30 · 21 a 23/01");
+  });
+
+  it("temas sem sessão no calendário não têm intervalo", () => {
+    expect(label(8)).toBeNull();
+  });
+
+  it("uma sessão só, ou sem dia", () => {
+    const one = items.filter((item) => item.kind === "sessao" && item.number === 30);
+    expect(topicSpanLabel(topicScheduleSpan(6, one)!)).toBe("Sessão 30 · 23/01");
+    const noDay = one.map((item) => ({ ...item, day: null }));
+    expect(topicSpanLabel(topicScheduleSpan(6, noDay)!)).toBe("Sessão 30");
   });
 });
