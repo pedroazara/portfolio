@@ -54,7 +54,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={notify}>
       {children}
-      <div className="pn-toast-region" aria-live="polite">
+      {/* Cada aviso já é status (educado) ou alert: a região não repete o papel. */}
+      <div className="pn-toast-region">
         {toast && (
           <div
             key={toast.id}
@@ -66,19 +67,21 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             onBlur={() => setPaused(false)}
           >
             <span className="pn-toast-message">{toast.message}</span>
-            {toast.actions?.slice(0, 2).map((action) => (
-              <button key={action.label} type="button" className="pn-toast-action" onClick={() => void run(action)}>
-                {action.label}
+            <span className="pn-toast-actions">
+              {toast.actions?.slice(0, 2).map((action) => (
+                <button key={action.label} type="button" className="pn-toast-action" onClick={() => void run(action)}>
+                  {action.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="pn-icon-button"
+                aria-label="Fechar aviso"
+                onClick={() => setToast(null)}
+              >
+                <X size={15} aria-hidden="true" />
               </button>
-            ))}
-            <button
-              type="button"
-              className="pn-icon-button"
-              aria-label="Fechar aviso"
-              onClick={() => setToast(null)}
-            >
-              <X size={15} aria-hidden="true" />
-            </button>
+            </span>
           </div>
         )}
       </div>

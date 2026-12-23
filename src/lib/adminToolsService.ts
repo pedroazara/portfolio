@@ -166,6 +166,7 @@ export function taskDueDateSupport(): DueDateSupport {
 /** Só para testes: volta ao estado de antes da primeira sonda. */
 export function resetTaskDueDateSupport() {
   dueDateSupport = "unknown";
+  probing = null;
 }
 
 function isMissingDueDateColumn(error: { code?: string; message?: string } | null | undefined) {
@@ -174,19 +175,30 @@ function isMissingDueDateColumn(error: { code?: string; message?: string } | nul
   return error.code === "PGRST204" && /due_date/.test(error.message ?? "");
 }
 
-/** Consulta uma vez por sessão se a coluna existe. Nunca lança. */
-export async function probeTaskDueDate(): Promise<boolean> {
-  if (isDevPreview()) return true;
-  if (dueDateSupport !== "unknown") return dueDateSupport === "yes";
-  if (!isSupabaseConfigured) return false;
-  try {
-    const { error } = await supabase.from("admin_tasks").select("id,due_date").limit(1);
-    if (!error) setDueDateSupport("yes");
-    else if (isMissingDueDateColumn(error)) setDueDateSupport("no");
-  } catch {
-    // Rede: continua desconhecido e a próxima carga sonda de novo.
-  }
-  return tasksDueDateSupported();
+let probing: Promise<boolean> | null = null;
+
+/**
+ * Consulta se a coluna existe enquanto a resposta for "não sei". Chamadas
+ * simultâneas dividem a mesma consulta. Nunca lança.
+ */
+export function probeTaskDueDate(): Promise<boolean> {
+  if (isDevPreview()) return Promise.resolve(true);
+  if (dueDateSupport !== "unknown") return Promise.resolve(dueDateSupport === "yes");
+  if (!isSupabaseConfigured) return Promise.resolve(false);
+  if (probing) return probing;
+  probing = (async () => {
+    try {
+      const { error } = await supabase.from("admin_tasks").select("id,due_date").limit(1);
+      if (!error) setDueDateSupport("yes");
+      else if (isMissingDueDateColumn(error)) setDueDateSupport("no");
+    } catch {
+      // Rede: continua desconhecido; quem chamar de novo sonda de novo.
+    } finally {
+      probing = null;
+    }
+    return tasksDueDateSupported();
+  })();
+  return probing;
 }
 
 function normalizeTask(row: AdminTask): AdminTask {
@@ -240,8 +252,9 @@ export async function createTask(input: {
     status: input.status ?? "todo",
     position: input.position ?? 0,
   };
-  // Sem data, o corpo não cita a coluna e funciona em bancos antigos.
-  if (input.due_date !== undefined) row.due_date = input.due_date;
+  // Sem data (null é o padrão da coluna), o corpo não cita a coluna e
+  // funciona em bancos antigos.
+  if (input.due_date != null) row.due_date = input.due_date;
   const { data, error } = await supabase
     .from("admin_tasks")
     .insert(row)

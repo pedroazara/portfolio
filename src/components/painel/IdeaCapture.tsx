@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import WorkspaceDialog from "../admin/WorkspaceDialog";
 import { createNote, deleteNote, type AdminNote } from "../../lib/adminToolsService";
 import { useToast } from "./Toast";
@@ -6,6 +6,16 @@ import { useToast } from "./Toast";
 /** Primeira linha não vazia da ideia, para listas de uma linha. */
 export function ideaHeadline(note: Pick<AdminNote, "title" | "content">): string {
   return note.title?.trim() || note.content.split("\n").find((line) => line.trim())?.trim() || "Ideia sem texto";
+}
+
+/** "⌘ K" no Mac, "Ctrl K" no resto. */
+export function shortcutLabel(): string {
+  if (typeof navigator === "undefined") return "Ctrl K";
+  const platform =
+    (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ||
+    navigator.platform ||
+    "";
+  return /mac|iphone|ipad/i.test(platform) ? "⌘ K" : "Ctrl K";
 }
 
 interface IdeaFieldProps {
@@ -17,12 +27,20 @@ interface IdeaFieldProps {
   onUndone?: (note: AdminNote) => void;
 }
 
+/** Apaga a ideia recém-guardada. Lança se não der. */
+export async function undoIdea(note: AdminNote, onUndone?: (note: AdminNote) => void) {
+  await deleteNote(note.id);
+  onUndone?.(note);
+}
+
 /**
  * O campo "Anotar uma ideia": Enter guarda, Shift+Enter quebra a linha.
- * Grava em admin_notes e avisa com "Ideia guardada · Desfazer".
+ * O campo esvazia na hora (dá para emendar a próxima ideia enquanto a
+ * anterior grava) e devolve o texto se a gravação falhar.
  */
 export function IdeaField({ autoFocus, shortcutHint, onSaved, onUndone }: IdeaFieldProps) {
   const notify = useToast();
+  const errorId = useId();
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -35,9 +53,9 @@ export function IdeaField({ autoFocus, shortcutHint, onSaved, onUndone }: IdeaFi
     savingRef.current = true;
     setSaving(true);
     setError("");
+    setText("");
     try {
       const note = await createNote({ content });
-      setText("");
       onSaved?.(note);
       notify({
         message: "Ideia guardada",
@@ -46,8 +64,7 @@ export function IdeaField({ autoFocus, shortcutHint, onSaved, onUndone }: IdeaFi
             label: "Desfazer",
             onClick: async () => {
               try {
-                await deleteNote(note.id);
-                onUndone?.(note);
+                await undoIdea(note, onUndone);
               } catch {
                 notify({ message: "Não deu para desfazer. A ideia continua guardada.", tone: "error" });
               }
@@ -56,6 +73,7 @@ export function IdeaField({ autoFocus, shortcutHint, onSaved, onUndone }: IdeaFi
         ],
       });
     } catch {
+      setText((now) => (now.trim() ? `${content}\n${now}` : content));
       setError("Não deu para guardar. O texto continua aqui.");
     } finally {
       savingRef.current = false;
@@ -67,6 +85,7 @@ export function IdeaField({ autoFocus, shortcutHint, onSaved, onUndone }: IdeaFi
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
+    if (event.repeat) return;
     void save();
   };
 
@@ -77,23 +96,24 @@ export function IdeaField({ autoFocus, shortcutHint, onSaved, onUndone }: IdeaFi
           ref={field}
           rows={1}
           aria-label="Anotar uma ideia"
+          aria-keyshortcuts={shortcutHint ? "Control+K Meta+K" : undefined}
           placeholder="Anotar uma ideia"
           value={text}
           maxLength={4000}
           aria-busy={saving}
-          aria-describedby={error ? "pn-idea-error" : undefined}
+          aria-describedby={error ? errorId : undefined}
           data-autofocus={autoFocus ? true : undefined}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
         />
         {shortcutHint && !text && (
           <kbd className="pn-kbd" aria-hidden="true">
-            Ctrl K
+            {shortcutLabel()}
           </kbd>
         )}
       </div>
       {error && (
-        <p id="pn-idea-error" role="alert" className="pn-error">
+        <p id={errorId} role="alert" className="pn-error">
           {error}
         </p>
       )}
@@ -104,22 +124,53 @@ export function IdeaField({ autoFocus, shortcutHint, onSaved, onUndone }: IdeaFi
 /** Ctrl K ou o (+): anota várias ideias seguidas sem sair da tela. */
 export function IdeaCaptureDialog({ onClose }: { onClose: () => void }) {
   const [saved, setSaved] = useState<AdminNote[]>([]);
+  const [undoing, setUndoing] = useState<string | null>(null);
+  const [undoError, setUndoError] = useState("");
+  const drop = (note: AdminNote) => setSaved((current) => current.filter((item) => item.id !== note.id));
+  // O aviso fica fora do diálogo (e fora do Tab); cada linha tem o seu Desfazer.
+  const undo = async (note: AdminNote) => {
+    setUndoing(note.id);
+    setUndoError("");
+    try {
+      await undoIdea(note, drop);
+    } catch {
+      setUndoError("Não deu para desfazer. A ideia continua guardada.");
+    } finally {
+      setUndoing(null);
+    }
+  };
   return (
     <WorkspaceDialog title="Anotar" onClose={onClose}>
       <div className="pn-dialog-body">
         <IdeaField
           autoFocus
           onSaved={(note) => setSaved((current) => [note, ...current])}
-          onUndone={(note) => setSaved((current) => current.filter((item) => item.id !== note.id))}
+          onUndone={drop}
         />
         {saved.length > 0 && (
           <section aria-labelledby="pn-saved-now" className="pn-saved-now">
             <h3 id="pn-saved-now">Guardadas agora</h3>
             <ul>
               {saved.map((note) => (
-                <li key={note.id}>{ideaHeadline(note)}</li>
+                <li key={note.id}>
+                  <span className="pn-saved-text">{ideaHeadline(note)}</span>
+                  <button
+                    type="button"
+                    className="pn-link pn-saved-undo"
+                    aria-label={`Desfazer: ${ideaHeadline(note)}`}
+                    disabled={undoing === note.id}
+                    onClick={() => void undo(note)}
+                  >
+                    Desfazer
+                  </button>
+                </li>
               ))}
             </ul>
+            {undoError && (
+              <p role="alert" className="pn-error">
+                {undoError}
+              </p>
+            )}
           </section>
         )}
         <div className="pn-dialog-footer">

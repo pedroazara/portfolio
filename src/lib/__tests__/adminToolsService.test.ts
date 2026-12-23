@@ -259,6 +259,24 @@ describe("production workspace", () => {
     expect(taskDueDateSupport()).toBe("unknown");
   });
 
+  it("does not send due_date when it is null, so an old database still accepts the task", async () => {
+    const query = writeQuery({ data: cloudTask, error: null });
+    mocks.from.mockReturnValue(query);
+    await createTask({ title: "Slides", due_date: null });
+    expect(query.insert.mock.calls[0][0]).not.toHaveProperty("due_date");
+  });
+
+  it("shares one probe between simultaneous callers", async () => {
+    let resolve!: (value: unknown) => void;
+    const limit = vi.fn().mockReturnValue(new Promise((done) => { resolve = done; }));
+    mocks.from.mockReturnValue({ select: vi.fn().mockReturnValue({ limit }) });
+    const first = probeTaskDueDate();
+    const second = probeTaskDueDate();
+    resolve({ data: [], error: null });
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    expect(limit).toHaveBeenCalledOnce();
+  });
+
   it("learns from a returned row that already carries due_date", async () => {
     mocks.from.mockReturnValue(writeQuery({ data: { ...cloudTask, due_date: "2026-12-25" }, error: null }));
     expect((await createTask({ title: "Slides", due_date: "2026-12-25" })).due_date).toBe("2026-12-25");

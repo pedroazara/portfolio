@@ -6,9 +6,7 @@ import {
   Check,
   Sprout,
   CalendarDays,
-  TrendingUp,
   Loader2,
-  ArrowUpRight,
 } from "lucide-react";
 import ConfirmModal from "./ConfirmModal";
 import {
@@ -82,7 +80,6 @@ export default function HabitTracker({ focusHabitId }: { focusHabitId?: string }
     [today, windowDays],
   );
   const monthDays = useMemo(() => recentDays(today, 30), [today]);
-  const weekDays = useMemo(() => recentDays(today, 7), [today]);
   const historyStart = useMemo(() => recentDays(today, 366)[0], [today]);
 
   const loadHabits = async () => {
@@ -206,21 +203,6 @@ export default function HabitTracker({ focusHabitId }: { focusHabitId?: string }
   const todayDone = habits.filter((habit) =>
     markedByHabit.get(habit.id)?.has(today),
   ).length;
-  const weekDone = habits.reduce(
-    (sum, habit) =>
-      sum +
-      weekDays.filter(
-        (day) =>
-          day >= habitStart(habit) && markedByHabit.get(habit.id)?.has(day),
-      ).length,
-    0,
-  );
-  const bestStreak = Math.max(
-    0,
-    ...habits.map((habit) =>
-      streakOf(markedByHabit.get(habit.id) ?? new Set(), today),
-    ),
-  );
   const todayPercent = habits.length
     ? Math.round((todayDone / habits.length) * 100)
     : 0;
@@ -241,61 +223,23 @@ export default function HabitTracker({ focusHabitId }: { focusHabitId?: string }
     <div className="space-y-6">
       {!focusHabitId && (
       <>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="relative overflow-hidden rounded-2xl border border-violet-200/60 bg-violet-50/70 p-5 dark:border-violet-500/20 dark:bg-violet-500/10">
-          <div className="flex items-center justify-between text-xs font-medium text-violet-700 dark:text-violet-300">
-            <span>Seu ritmo hoje</span>
-            <Sprout className="h-4 w-4" />
-          </div>
-          <p className="mt-3 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
-            {todayDone}
-            <span className="ml-1 text-lg font-normal text-slate-400">
-              / {habits.length}
-            </span>
-          </p>
+      {habits.length > 0 && (
+        <div className="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-300">
+          <span className="font-mono tabular-nums">
+            {todayDone}/{habits.length} hoje
+          </span>
           <div
-            className="mt-3 h-1.5 overflow-hidden rounded-full bg-violet-100 dark:bg-violet-900/40"
+            className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
             role="progressbar"
             aria-label="Hábitos realizados hoje"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={todayPercent}
           >
-            <div
-              className="h-full rounded-full bg-violet-500 transition-all duration-500"
-              style={{ width: `${todayPercent}%` }}
-            />
+            <div className="h-full rounded-full bg-violet-500" style={{ width: `${todayPercent}%` }} />
           </div>
         </div>
-        <div className="rounded-2xl border border-slate-200/70 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>Últimos 7 dias</span>
-            <TrendingUp className="h-4 w-4 text-slate-400" />
-          </div>
-          <p className="mt-3 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
-            {String(weekDone).padStart(2, "0")}
-          </p>
-          <p className="mt-2 text-[11px] text-slate-400">
-            check-ins que fizeram a diferença
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200/70 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>Maior sequência atual</span>
-            <Flame className="h-4 w-4 text-orange-400" />
-          </div>
-          <p className="mt-3 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
-            {bestStreak}
-            {bestStreak === 365 ? "+" : ""}
-            <span className="ml-1.5 text-sm font-normal text-slate-400">
-              {bestStreak === 1 ? "dia" : "dias"}
-            </span>
-          </p>
-          <p className="mt-2 text-[11px] text-slate-400">
-            Seu progresso, um dia de cada vez
-          </p>
-        </div>
-      </div>
+      )}
 
       <form
         onSubmit={handleCreate}
@@ -314,7 +258,7 @@ export default function HabitTracker({ focusHabitId }: { focusHabitId?: string }
           onChange={(event) => setNewHabit(event.target.value)}
           disabled={isCreating}
           maxLength={200}
-          placeholder="Qual pequeno hábito você quer cultivar?"
+          placeholder="Novo hábito"
           className="min-w-0 flex-1 rounded-lg bg-transparent px-1 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-violet-400 dark:text-white"
         />
         <button
@@ -353,37 +297,10 @@ export default function HabitTracker({ focusHabitId }: { focusHabitId?: string }
       {focusHabitId && shown.length === 0 ? (
         <p className="text-sm text-slate-500 dark:text-slate-400">Este hábito não existe mais.</p>
       ) : habits.length === 0 ? (
-        <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-slate-900/60">
-          <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-violet-50 text-violet-500 dark:bg-violet-500/10">
-            <Sprout className="h-8 w-8" />
-          </div>
-          <h2 className="text-lg font-semibold text-slate-800 dark:text-white">
-            Pequeno hoje. Transformador com o tempo.
-          </h2>
-          <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Ler, estudar, se movimentar. Escolha um hábito simples e acompanhe
-            sua constância por aqui.
-          </p>
-          <button
-            type="button"
-            onClick={() => nameInput.current?.focus()}
-            className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-violet-600 dark:text-violet-400"
-          >
-            Criar meu primeiro hábito
-            <ArrowUpRight className="h-4 w-4" />
-          </button>
-        </div>
+        <p className="text-sm text-slate-500 dark:text-slate-400">Nenhum hábito.</p>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-slate-800 dark:text-white">
-                Consistência em movimento
-              </h2>
-              <p className="mt-1 text-xs text-slate-400">
-                Clique em um dia para registrar ou desfazer um check-in.
-              </p>
-            </div>
+          <div className="flex flex-wrap items-center justify-end gap-3">
             <div className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/60">
               {([7, 30] as const).map((count) => (
                 <button
@@ -434,13 +351,6 @@ export default function HabitTracker({ focusHabitId }: { focusHabitId?: string }
                       <h3 className="break-words text-sm font-semibold leading-6 text-slate-800 dark:text-slate-100">
                         {habit.name}
                       </h3>
-                      <p
-                        className={`mt-0.5 text-[11px] ${completedToday ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400"}`}
-                      >
-                        {completedToday
-                          ? "Seu check-in de hoje está feito"
-                          : "Mais uma chance de cuidar de você"}
-                      </p>
                     </div>
                     <button
                       type="button"
@@ -509,7 +419,7 @@ export default function HabitTracker({ focusHabitId }: { focusHabitId?: string }
                       <Flame className="h-3.5 w-3.5" />
                       {streak > 0
                         ? `${streak}${streak === 365 ? "+" : ""} ${streak === 1 ? "dia seguido" : "dias seguidos"}`
-                        : "Comece sua sequência"}
+                        : "Sem sequência"}
                     </span>
                     <span
                       title={`${monthDone} check-ins em ${eligibleDays.length} dias desde a criação, nos últimos 30 dias`}
@@ -540,14 +450,6 @@ export default function HabitTracker({ focusHabitId }: { focusHabitId?: string }
               {dateLabel.format(new Date(`${today}T12:00:00`))}
             </span>
           </div>
-          {!focusHabitId && todayDone === habits.length && habits.length > 0 && (
-            <p
-              aria-live="polite"
-              className="rounded-xl bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
-            >
-              Todos os hábitos de hoje concluídos. Seu eu de amanhã agradece.
-            </p>
-          )}
         </>
       )}
       <ConfirmModal

@@ -44,6 +44,7 @@ import {
   updateTask,
   deleteTask,
 } from "../lib/adminToolsService";
+import { applyMoves, planDrop } from "../lib/painelTasks";
 
 const COLUMNS = [
   {
@@ -287,50 +288,10 @@ export default function TasksBoard({
     if (!over || active.id === over.id || writing.current) return;
     const activeId = String(active.id);
     const overId = String(over.id);
-    const sourceStatus = containerStatusOf(activeId, tasks);
-    const targetStatus = containerStatusOf(overId, tasks);
-    const item = tasks.find((task) => task.id === activeId);
-    if (!sourceStatus || !targetStatus || !item) return;
-    const byStatus = Object.fromEntries(
-      ORDER.map((status) => [
-        status,
-        tasks
-          .filter((task) => task.status === status)
-          .sort((a, b) => a.position - b.position),
-      ]),
-    ) as Record<TaskStatus, AdminTask[]>;
-    const sourceIndex = byStatus[sourceStatus].findIndex(
-      (task) => task.id === activeId,
-    );
-    const overIndex = byStatus[targetStatus].findIndex(
-      (task) => task.id === overId,
-    );
-    byStatus[sourceStatus] = byStatus[sourceStatus].filter(
-      (task) => task.id !== activeId,
-    );
-    let insertIndex = byStatus[targetStatus].length;
-    if (overIndex !== -1) {
-      insertIndex = byStatus[targetStatus].findIndex(
-        (task) => task.id === overId,
-      );
-      if (sourceStatus === targetStatus && sourceIndex < overIndex)
-        insertIndex += 1;
-    }
-    byStatus[targetStatus].splice(insertIndex, 0, {
-      ...item,
-      status: targetStatus,
-    });
     const previous = tasks;
-    const nextTasks = ORDER.flatMap((status) =>
-      byStatus[status].map((task, position) => ({ ...task, status, position })),
-    );
-    // Compare against the original task: the inserted card already has its new status.
-    const updates = nextTasks.filter((task) => {
-      const original = previous.find((entry) => entry.id === task.id)!;
-      return (
-        original.status !== task.status || original.position !== task.position
-      );
-    });
+    // Feitas não são renumeradas: só o cartão movido é gravado.
+    const updates = planDrop(tasks, activeId, overId);
+    const nextTasks = applyMoves(tasks, updates);
     if (!updates.length || !beginWrite()) return;
     setTasks(nextTasks);
     try {

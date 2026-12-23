@@ -133,13 +133,28 @@ function Hub({
     const key = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.repeat) return;
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
-      if (event.key.toLowerCase() !== "k") return;
+      if (event.code !== "KeyK" && event.key.toLowerCase() !== "k") return;
       event.preventDefault();
-      if (!document.querySelector('[role="dialog"]')) setCaptureOpen(true);
+      if (!document.querySelector('[role="dialog"], [aria-modal="true"]')) setCaptureOpen(true);
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, []);
+
+  // Ao trocar de tela, o foco vai para o título novo, que o leitor de tela
+  // lê. Não na primeira montagem, nem com ?item= (a tela foca o que abriu).
+  const firstTab = useRef(true);
+  useEffect(() => {
+    if (firstTab.current) {
+      firstTab.current = false;
+      return;
+    }
+    if (new URLSearchParams(window.location.search).has("item")) return;
+    const title = document.querySelector<HTMLElement>(".pn-content h1");
+    if (!title) return;
+    title.tabIndex = -1;
+    title.focus();
+  }, [tab]);
 
   // Volta do Google (/admin/painel?google=…) e atalho dos hábitos (?habitos=1).
   const googleReturn = params.get("google");

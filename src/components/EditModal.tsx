@@ -12,6 +12,7 @@ interface EditModalProps {
 }
 
 export default function EditModal({ isOpen, onClose, title, children, size = "md" }: EditModalProps) {
+  const titleId = React.useId();
   // Fecha com Escape enquanto o modal estiver aberto.
   useEscapeKey(isOpen, onClose);
 
@@ -58,12 +59,15 @@ export default function EditModal({ isOpen, onClose, title, children, size = "md
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.98, y: 15 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={titleId}
               className={`relative w-full ${sizeClasses[size]} rounded-2xl bg-white dark:bg-slate-900 p-7 shadow-2xl border border-slate-100 dark:border-slate-800 focus:outline-hidden`}
               id="edit-modal-content"
             >
               {/* Header */}
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 mb-5">
-                <h3 className="text-lg font-bold font-display text-slate-950 dark:text-white">
+                <h3 id={titleId} className="text-lg font-bold font-display text-slate-950 dark:text-white">
                   {title}
                 </h3>
                 <button
@@ -71,6 +75,7 @@ export default function EditModal({ isOpen, onClose, title, children, size = "md
                   onClick={onClose}
                   className="rounded-lg p-1.5 text-slate-500 dark:text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
                   id="close-modal-btn"
+                  aria-label="Fechar janela"
                 >
                   <X className="h-5 w-5" />
                 </button>

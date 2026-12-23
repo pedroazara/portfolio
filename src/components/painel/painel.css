@@ -4,6 +4,17 @@
  * seletor raiz porque são desenhados fora dele (portal no body).
  */
 
+/* Cores de erro e véu do diálogo: o index.css não tem token para elas. */
+:root {
+  --pn-erro: #b3403f;
+  --pn-erro-solido: #9f2f2f;
+  --pn-veu: rgb(20 20 35 / 0.45);
+}
+
+.dark {
+  --pn-erro: #f3a4a4;
+}
+
 .pn-root {
   /* Telas antigas dentro do casco novo ainda leem estas variáveis; saem na limpeza. */
   --ws-bg: var(--papel);
@@ -40,6 +51,11 @@
 .pn-toast :focus-visible {
   outline: 2px solid var(--acento);
   outline-offset: 2px;
+}
+
+/* O título recebe o foco ao trocar de tela; não precisa de contorno. */
+.pn-content h1[tabindex="-1"]:focus {
+  outline: none;
 }
 
 /* ------------------------------------------------------------ barra lateral */
@@ -202,12 +218,8 @@
 
 .pn-error {
   margin-top: 4px;
-  color: #b3403f;
+  color: var(--pn-erro);
   font-size: 13px;
-}
-
-.dark .pn-error {
-  color: #f3a4a4;
 }
 
 .pn-button {
@@ -263,7 +275,7 @@
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--borda);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--superficie);
 }
 
@@ -304,7 +316,7 @@
 
 .pn-kbd {
   display: none;
-  padding: 0 6px;
+  padding: 0 8px;
   border: 1px solid var(--borda);
   border-radius: 4px;
   color: var(--tinta-fraca);
@@ -324,7 +336,7 @@
   justify-content: center;
   overflow-y: auto;
   padding: min(12vh, 96px) 12px 24px;
-  background: rgb(20 20 35 / 0.45);
+  background: var(--pn-veu);
   backdrop-filter: none;
 }
 
@@ -404,11 +416,25 @@
 }
 
 .pn-saved-now li {
-  overflow: hidden;
-  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
   border-top: 1px solid var(--borda-suave);
+}
+
+.pn-saved-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.pn-saved-undo {
+  flex-shrink: 0;
+  min-height: 32px;
+  font-size: 13px;
 }
 
 .pn-more {
@@ -437,11 +463,12 @@
 
 .pn-toast {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   min-height: 44px;
   padding: 4px 4px 4px 16px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--tinta);
   color: var(--papel);
   font-family: var(--font-sans);
@@ -450,15 +477,27 @@
 }
 
 .pn-toast-message {
+  flex: 1 1 auto;
   min-width: 0;
   margin-right: 8px;
+}
+
+.pn-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.pn-toast :focus-visible {
+  outline-color: currentColor;
 }
 
 .pn-toast-action,
 .pn-toast .pn-icon-button {
   min-height: 32px;
-  padding: 0 10px;
-  border-radius: 6px;
+  padding: 0 12px;
+  border-radius: 8px;
   color: inherit;
   font-weight: 600;
 }
@@ -477,7 +516,7 @@
 }
 
 .pn-toast-error {
-  background: #9f2f2f;
+  background: var(--pn-erro-solido);
   color: #fff;
 }
 
@@ -836,7 +875,7 @@ button.pn-check:hover .pn-check-mark {
   align-items: center;
   gap: 4px;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 1px solid var(--borda);
   border-radius: 999px;
   color: var(--tinta-suave);
@@ -945,7 +984,7 @@ button.pn-check:hover .pn-check-mark {
   gap: 8px;
   width: 100%;
   min-height: 44px;
-  padding: 10px 8px;
+  padding: 8px;
   border: 1px solid transparent;
   border-bottom-color: var(--borda-suave);
   border-radius: 8px;

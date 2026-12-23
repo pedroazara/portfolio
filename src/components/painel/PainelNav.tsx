@@ -127,10 +127,16 @@ export function PainelTabBar(props: NavProps & { onCapture: () => void }) {
           aria-haspopup="dialog"
           aria-expanded={moreOpen}
           data-current={inMore || undefined}
+          aria-describedby={inMore ? "pn-more-current" : undefined}
           onClick={() => setMoreOpen(true)}
         >
           Mais
         </button>
+        {inMore && (
+          <span id="pn-more-current" className="sr-only">
+            Tela atual: {NAV_LABEL[tab as keyof typeof NAV_LABEL]}
+          </span>
+        )}
       </nav>
       {moreOpen && (
         <WorkspaceDialog title="Mais" onClose={() => setMoreOpen(false)}>

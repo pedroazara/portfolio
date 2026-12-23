@@ -70,6 +70,12 @@ describe("datas", () => {
     expect(monthRange(2027, 2)).toEqual({ from: "2027-02-01", to: "2027-02-28" });
   });
 
+  it("começa o mês que cai num domingo na segunda anterior", () => {
+    const weeks = monthWeeks(2026, 11);
+    expect(weeks[0][0]).toEqual({ day: "2026-10-26", inMonth: false });
+    expect(weeks[0][6]).toEqual({ day: "2026-11-01", inMonth: true });
+  });
+
   it("usa o dia de São Paulo, não o da máquina", () => {
     expect(todayKey(new Date("2026-12-26T02:30:00Z"))).toBe("2026-12-25");
   });
@@ -179,6 +185,32 @@ describe("dayAgenda", () => {
     const agenda = dayAgenda(input({ sessions }), "2026-12-26");
     expect(agenda.done.map((entry) => entry.label)).toEqual(["Sessão 2"]);
     expect(agenda.items[0].label).toBe("Sessão 3");
+  });
+
+  it("deixa a tarefa feita com data no dia da data, mesmo se o updated_at mudar", () => {
+    const moved = task("feita-datada", {
+      title: "Entregar relatório", status: "done", due_date: "2026-12-22", updated_at: "2026-12-26T13:00:00.000Z",
+    });
+    expect(titles(dayAgenda(input({ tasks: [moved] }), "2026-12-26").done)).toEqual([]);
+    expect(titles(dayAgenda(input({ tasks: [moved] }), "2026-12-22").done)).toEqual(["Entregar relatório"]);
+    const week = buildCalendar(input({ tasks: [moved] }), "2026-12-21", "2026-12-27");
+    const days = week.filter((day) => day.entries.some((entry) => entry.kind === "tarefa")).map((day) => day.day);
+    expect(days).toEqual(["2026-12-22"]);
+  });
+
+  it("não repete a tarefa fazendo com data de hoje", () => {
+    const doing = task("f", { title: "Montar", status: "doing", due_date: "2026-12-26" });
+    expect(titles(dayAgenda(input({ tasks: [doing] }), "2026-12-26").items)).toEqual(
+      expect.arrayContaining(["Montar"]),
+    );
+    expect(dayAgenda(input({ tasks: [doing] }), "2026-12-26").items.filter((entry) => entry.title === "Montar")).toHaveLength(1);
+  });
+
+  it("não chama de dia livre um dia em que se estudou", () => {
+    const sessions = [logged(item("sessao", 1)), logged(item("sessao", 2)), logged(item("sessao", 3), "2026-12-25")];
+    const agenda = dayAgenda(input({ today: "2026-12-26", sessions }), "2026-12-25");
+    expect(agenda.done.map((entry) => entry.label)).toEqual(["Sessão 3"]);
+    expect(agenda.free).toBe(false);
   });
 
   it("ignora tarefas antigas sem a chave due_date", () => {

@@ -247,13 +247,15 @@ export function instantDay(iso: string): string {
 }
 
 /**
- * Em que dia o calendário mostra uma tarefa: a pendente no dia da data; a
- * feita no dia em que foi concluída (o `updated_at`), para ficar onde o
- * trabalho aconteceu. Sem data e pendente: em nenhum dia.
+ * Em que dia o calendário mostra uma tarefa: com data, sempre no dia da
+ * data, feita ou não (estável: reordenar ou editar uma tarefa feita mexe no
+ * `updated_at` e não pode mudá-la de dia). A feita sem data fica no dia em
+ * que foi concluída (o `updated_at`). Pendente sem data: em nenhum dia.
  */
 export function taskDay(task: AdminTask): string | null {
-  if (task.status === "done") return instantDay(task.updated_at) || task.due_date || null;
-  return task.due_date ?? null;
+  if (task.due_date) return task.due_date;
+  if (task.status === "done") return instantDay(task.updated_at) || null;
+  return null;
 }
 
 /** Dia em que um item do estudo aparece: o do registro se feito, senão o planejado. */
@@ -435,7 +437,8 @@ export function dayAgenda(input: CalendarInput, day: string): DayAgenda {
     if (project.due_date === day && project.status !== "completed") items.push(projectEntry(project, name(project)));
   }
 
-  const free = new Set(input.freeDays ?? SAPE_FREE_DAYS).has(day) && !items.some((entry) => entry.kind === "estudo");
+  const isStudy = (entry: CalendarEntry) => entry.kind === "estudo";
+  const free = new Set(input.freeDays ?? SAPE_FREE_DAYS).has(day) && !items.some(isStudy) && !done.some(isStudy);
   return { day, isToday, items: items.sort(compareEntries), done: done.sort(compareEntries), free, moreLate };
 }
 
