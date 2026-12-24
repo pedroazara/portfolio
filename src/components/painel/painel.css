@@ -424,11 +424,6 @@
   white-space: nowrap;
 }
 
-/* Cabeçalho de cartão: rótulo mono com a régua até a borda, sem faixa. */
-.pn-card-head {
-  padding: 14px 16px 2px;
-}
-
 /* Sobretítulo em mono: só quando diz algo (o dia relativo, a semana, o estado). */
 .pn-eyebrow {
   display: flex;
@@ -1019,27 +1014,6 @@
   margin: -8px 0 -8px;
 }
 
-.pn-today-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
-  align-items: start;
-}
-
-/* Largo: a lista do dia (2/3) e, ao lado, Estudo, Hábitos, Prazos e Dicas,
-   presos abaixo do cabeçalho enquanto a lista rola. */
-@media (min-width: 960px) {
-  .pn-today-grid {
-    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
-    gap: 40px;
-  }
-
-  .pn-today-grid > .pn-side {
-    position: sticky;
-    top: 132px;
-  }
-}
-
 .pn-sr-only {
   position: absolute;
   width: 1px;
@@ -1290,6 +1264,54 @@ button.pn-check:hover .pn-check-mark {
   pointer-events: none;
 }
 
+/* Lista do dia: à esquerda só a barra do tipo (a hora foi para a direita),
+   então todo título começa no mesmo x, logo depois dela. */
+.pn-row-time.pn-row-bar {
+  flex: 0 0 4px;
+  padding: 0;
+}
+
+/* A hora à direita, em mono: "14:30–15:30", "1h30", "dia". */
+.pn-item-when {
+  flex-shrink: 0;
+  padding-top: 12px;
+  color: var(--tinta-suave);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pn-item[data-kind="prazo"] > .pn-item-when {
+  color: var(--pn-alerta-tinta);
+}
+
+.pn-item[data-done] > .pn-item-when,
+.pn-row[data-dim] > .pn-item-when {
+  color: var(--tinta-fraca);
+}
+
+/* O que já passou e o que já foi feito: uma divisória com rótulo antes do grupo. */
+.pn-list-sep {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0 6px 52px;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  list-style: none;
+}
+
+.pn-list-sep::after {
+  flex: 1;
+  height: 1px;
+  background: var(--borda-suave);
+  content: "";
+}
+
 /* O compromisso de hoje que já acabou: no fim da lista, apagado. */
 .pn-row[data-dim] .pn-item-title,
 .pn-row[data-dim] .pn-row-time,
@@ -1409,6 +1431,29 @@ button.pn-check:hover .pn-check-mark {
     margin: 0 0 12px 104px;
   }
 
+  /* Com a hora à direita (a lista do dia), a etiqueta desce para baixo do
+     título, alinhada a ele; a hora fica na primeira linha e perde o fim. */
+  .pn-row:has(> .pn-row-bar):has(> .pn-item-meta) > .pn-item-body {
+    flex: 1 1 0;
+  }
+
+  .pn-row:has(> .pn-row-bar):has(> .pn-item-meta)::after {
+    flex-basis: 100%;
+    order: 1;
+    height: 0;
+    content: "";
+  }
+
+  .pn-row:has(> .pn-row-bar) > .pn-item-meta {
+    order: 2;
+    max-width: calc(100% - 52px);
+    margin: 0 0 12px 52px;
+  }
+
+  .pn-item-when-end {
+    display: none;
+  }
+
   /* O fim do compromisso sai no estreito: o título precisa da linha. */
   .pn-row[data-kind="compromisso"] > .pn-item-aside {
     display: none;
@@ -1470,42 +1515,6 @@ button.pn-check:hover .pn-check-mark {
 
 .pn-empty {
   padding: 16px 0 16px 44px;
-}
-
-/* A linha "agora": régua violeta entre o que já passou e o que vem, com a hora. */
-.pn-now {
-  position: relative;
-  height: 1px;
-  margin: 0 0 0 40px;
-  background: var(--acento);
-}
-
-.pn-now::before {
-  position: absolute;
-  top: -3px;
-  left: -3px;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--acento);
-  content: "";
-}
-
-.pn-now-time {
-  position: absolute;
-  top: -9px;
-  left: 6px;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--superficie);
-  color: var(--acento-tinta);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 18px;
-}
-
-.pn-now + .pn-item::before {
-  display: none;
 }
 
 /* "Sem data (2)": dentro do cartão, antes do campo, como mais uma seção da lista. */
@@ -2153,15 +2162,6 @@ button.pn-check:hover .pn-check-mark {
   color: var(--tinta-suave);
 }
 
-.pn-cal-weekday {
-  color: var(--tinta-fraca);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
 .pn-cal-num {
   color: var(--tinta);
   font-family: var(--font-display);
@@ -2176,8 +2176,7 @@ button.pn-check:hover .pn-check-mark {
   display: none;
 }
 
-.pn-cal-day[aria-current="date"] .pn-cal-num,
-.pn-cal-day[aria-current="date"] .pn-cal-weekday {
+.pn-cal-day[aria-current="date"] .pn-cal-num {
   color: var(--acento-tinta);
 }
 
@@ -2250,8 +2249,7 @@ button.pn-check:hover .pn-check-mark {
   content: "" / "feito: ";
 }
 
-.pn-cal-more,
-.pn-cal-free {
+.pn-cal-more {
   padding-left: 9px;
   color: var(--tinta-suave);
   font-size: 12px;
@@ -2261,13 +2259,6 @@ button.pn-check:hover .pn-check-mark {
   color: var(--tinta);
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-.pn-cal-free {
-  color: var(--tinta-fraca);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
 }
 
 /* Mês estreito: número do dia e até três pontos, um por item, na cor do tipo. */
@@ -2343,43 +2334,7 @@ button.pn-check:hover .pn-check-mark {
   background: var(--pn-alerta);
 }
 
-/* O dia escolhido do mês estreito, inteiro, embaixo da grade. */
-.pn-cal-picked {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--borda);
-  border-radius: 14px;
-  background: var(--superficie);
-}
-
-.pn-cal-picked-date {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin: 0;
-}
-
-.pn-cal-picked-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding: 2px 0 0;
-  list-style: none;
-}
-
-.pn-cal-picked-list .pn-cal-entry {
-  white-space: normal;
-}
-
 @container (min-width: 640px) {
-
-  .pn-cal-picked {
-    display: none;
-  }
-
   /* Mês largo: células de verdade, mais baixas; vazias só com o número. */
   .pn-cal-head {
     gap: 6px;
@@ -3668,24 +3623,6 @@ button.pn-check:hover .pn-check-mark {
   min-width: 0;
 }
 
-.pn-draft-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.pn-draft-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.pn-draft-actions .pn-chip-button {
-  gap: 6px;
-}
-
 .pn-draft-write {
   display: flex;
   flex-direction: column;
@@ -3773,10 +3710,6 @@ button.pn-check:hover .pn-check-mark {
   line-height: 32px;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
-}
-
-.pn-draft-meta {
-  margin: 4px 0 16px;
 }
 
 .pn-draft-foot {
@@ -4220,8 +4153,9 @@ button.pn-check:hover .pn-check-mark {
   flex: 1 1 200px;
 }
 
+/* A nota recua até o autor: a coluna da hora (5 caracteres mono + 8 px) fica livre. */
 .pn-history-note {
-  margin: 4px 0 0;
+  margin: 4px 0 0 calc(3em + 8px);
   color: var(--tinta-suave);
   font-size: 13px;
 }
@@ -4376,7 +4310,11 @@ button.pn-check:hover .pn-check-mark {
   background: var(--tinta-fraca);
 }
 
+/* A seta acompanha o nome (o que sublinha), como o "Ver projeto ↗" do site. */
 .pn-project-arrow {
+  display: inline-block;
+  margin-left: 4px;
+  vertical-align: -1px;
   color: var(--tinta-fraca);
   opacity: 0;
   transition: opacity 0.12s, transform 0.12s;
@@ -4424,6 +4362,11 @@ button.pn-check:hover .pn-check-mark {
   font-size: 12px;
   line-height: 18px;
   white-space: nowrap;
+}
+
+/* "venceu 20 dez" com a altura da data dos vizinhos: o título não desce. */
+.pn-project-due.pn-flag {
+  line-height: 16px;
 }
 
 /* Uma marca por tarefa (a mesma régua da Sapê): feitas em violeta, em andamento pela metade. */
@@ -4616,10 +4559,6 @@ button.pn-check:hover .pn-check-mark {
 
 .pn-project-add {
   margin-top: 8px;
-}
-
-.pn-add-date {
-  flex: 0 1 168px;
 }
 
 .pn-link-row .pn-item-body {
@@ -4988,11 +4927,22 @@ button.pn-check:hover .pn-check-mark {
 /* Nos diálogos, o botão do menu Data tem a altura e a largura de um campo. */
 .pn-form .pn-field > .pn-menu-anchor > .pn-chip-button {
   justify-content: flex-start;
+  gap: 8px;
   width: 100%;
   min-height: 40px;
   color: var(--tinta);
-  font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
+}
+
+.pn-date-field-icon,
+.pn-date-field-chevron {
+  flex-shrink: 0;
+  color: var(--tinta-suave);
+}
+
+.pn-date-field-text {
+  flex: 1;
+  text-align: left;
 }
 
 .pn-form .pn-field > .pn-menu-anchor {

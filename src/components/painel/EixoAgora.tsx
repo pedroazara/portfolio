@@ -7,8 +7,9 @@ import { EIXO_ATE, EIXO_DE, fracaoDoEixo, linhaDoAgora, type EixoDoDia } from ".
  * trechos (o que já passou apagado, o que está acontecendo no acento, por
  * cima do pacote) e, só no dia de hoje, o pacote de onda na hora de agora —
  * o único lugar do painel onde a onda aparece. Embaixo, a linha que diz o
- * que o desenho mostra: "agora 14:32 · Revisão até 15:30 · próximo 18:30
- * Academia". Em outro dia sem compromisso com hora, o eixo não aparece.
+ * que o desenho mostra, em duas linhas: "agora 14:32  Revisão até 15:30" e
+ * "próximo 18:30  Academia". Em outro dia, o resumo ("2 compromissos ·
+ * 08:00–20:30"); sem compromisso com hora, o eixo não aparece.
  */
 export default function EixoAgora({ eixo, now }: { eixo: EixoDoDia; now: number | null }) {
   const isToday = now !== null;
@@ -58,31 +59,33 @@ export default function EixoAgora({ eixo, now }: { eixo: EixoDoDia; now: number 
         elapsed
         live
       />
-      <p className="pn-eixo-linha pn-mono">
-        {linha.agora ? (
-          <>
-            <span className="pn-eixo-seg pn-eixo-agora">agora {linha.agora}</span>
-            {linha.atual && (
-              <span className="pn-eixo-seg">
-                <span aria-hidden="true">&nbsp;·&nbsp;</span>
-                <span className="pn-eixo-nome">{linha.atual.titulo}</span> até {linha.atual.ate}
-              </span>
+      {linha.agora ? (
+        // Duas linhas fixas, rótulo numa coluna e o nome na outra (uma linha
+        // só, com reticências; o "até 15:30" nunca é cortado).
+        <div className="pn-eixo-linha pn-eixo-grade pn-mono">
+          <span className="pn-eixo-rot pn-eixo-agora">agora {linha.agora}</span>{" "}
+          <span className="pn-eixo-txt" title={linha.atual ? `${linha.atual.titulo} até ${linha.atual.ate}` : undefined}>
+            {linha.atual ? (
+              <>
+                <span className="pn-eixo-nome">{linha.atual.titulo}</span>
+                <span className="pn-eixo-ate"> até {linha.atual.ate}</span>
+              </>
+            ) : (
+              <span className="pn-eixo-livre">livre</span>
             )}
-            <span className="pn-eixo-seg">
-              <span aria-hidden="true">&nbsp;·&nbsp;</span>
-              {linha.proximo ? (
-                <>
-                  próximo {linha.proximo.hora} <span className="pn-eixo-nome">{linha.proximo.titulo}</span>
-                </>
-              ) : (
-                <>{linha.atual ? "depois, nada marcado" : "nada mais marcado hoje"}</>
-              )}
-            </span>
-          </>
-        ) : (
-          linha.resumo
-        )}
-      </p>
+          </span>{" "}
+          <span className="pn-eixo-rot">próximo{linha.proximo ? ` ${linha.proximo.hora}` : ""}</span>{" "}
+          <span className="pn-eixo-txt" title={linha.proximo?.titulo}>
+            {linha.proximo ? (
+              <span className="pn-eixo-nome">{linha.proximo.titulo}</span>
+            ) : (
+              <span className="pn-eixo-livre">nada mais marcado hoje</span>
+            )}
+          </span>
+        </div>
+      ) : (
+        <p className="pn-eixo-linha pn-mono">{linha.resumo}</p>
+      )}
     </div>
   );
 }

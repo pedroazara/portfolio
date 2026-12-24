@@ -23,6 +23,14 @@ interface ItemRowProps {
   time?: React.ReactNode;
   /** A coluna de hora no acento (o "hoje" do plano). */
   timeAccent?: boolean;
+  /**
+   * "end": a hora vai para a direita, em mono, e à esquerda fica só a barra
+   * do tipo — todo título começa no mesmo x. É a lista do dia, que está em
+   * ordem de fazer e não de horário. `timeEnd` é o fim ("–15:30"), que sai
+   * no estreito.
+   */
+  timeAt?: "start" | "end";
+  timeEnd?: string;
   title: React.ReactNode;
   /** Etiqueta na mesma linha do título: "atrasada · seg 21". */
   flag?: React.ReactNode;
@@ -49,7 +57,7 @@ interface ItemRowProps {
 
 /**
  * Uma linha da lista do dia e do plano, em grade fixa: ○ | hora | título |
- * etiqueta. O ○ é o único controle de concluir; em andamento é ◐, feito é
+ * etiqueta (no plano); na lista do dia, ○ | barra | título | etiqueta | hora. O ○ é o único controle de concluir; em andamento é ◐, feito é
  * ✓. O nome do botão diz o que ele faz ("Concluir …"/"Desmarcar …").
  */
 export default function ItemRow({
@@ -59,6 +67,8 @@ export default function ItemRow({
   busy = false,
   time,
   timeAccent = false,
+  timeAt = "start",
+  timeEnd,
   title,
   flag,
   sub,
@@ -113,11 +123,14 @@ export default function ItemRow({
       ) : (
         <span className="pn-check pn-check-none" aria-hidden="true" />
       )}
-      {time !== undefined && (
-        <span className="pn-row-time pn-mono" data-accent={timeAccent || undefined}>
-          {time}
-        </span>
-      )}
+      {time !== undefined &&
+        (timeAt === "end" ? (
+          <span className="pn-row-time pn-row-bar" aria-hidden="true" />
+        ) : (
+          <span className="pn-row-time pn-mono" data-accent={timeAccent || undefined}>
+            {time}
+          </span>
+        ))}
       <div className="pn-item-body">
         <div className="pn-item-line">
           <span className="pn-item-title">{title}</span>
@@ -134,6 +147,12 @@ export default function ItemRow({
         </span>
       )}
       {aside && <span className="pn-item-aside pn-mono">{aside}</span>}
+      {timeAt === "end" && time && (
+        <span className="pn-item-when pn-mono">
+          {time}
+          {timeEnd && <span className="pn-item-when-end">{timeEnd}</span>}
+        </span>
+      )}
       {actions && <div className="pn-item-actions">{actions}</div>}
     </li>
   );

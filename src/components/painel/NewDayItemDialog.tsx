@@ -84,6 +84,7 @@ export default function NewDayItemDialog({ day, onCreateEvent, waiting = false, 
         <div className="pn-field">
           <span aria-hidden="true">Dia</span>
           <DateMenu
+            field
             today={today}
             weekFrom={nextDaysFrom(today)}
             value={date}

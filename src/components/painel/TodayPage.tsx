@@ -413,6 +413,7 @@ export default function TodayPage({
           toggleLabel={`${entry.done ? "Desmarcar" : "Concluir"} ${entry.title}`}
           busy={studyToggle.busy.has(ref.item.id)}
           time={formatDuration(ref.item.minutes)}
+          timeAt="end"
           title={entry.title}
           flag={
             late ? (
@@ -445,6 +446,8 @@ export default function TodayPage({
           dim={grupo === "passou"}
           flag={happening ? <span className="pn-now-flag">agora</span> : undefined}
           time={entry.allDay ? "dia" : entry.time}
+          timeAt="end"
+          timeEnd={!entry.allDay && entry.endTime ? `–${entry.endTime}` : undefined}
           title={
             event.link ? (
               <a className="pn-item-link" href={event.link} target="_blank" rel="noopener noreferrer">
@@ -454,7 +457,6 @@ export default function TodayPage({
               entry.title
             )
           }
-          aside={!entry.allDay && entry.endTime ? `até ${entry.endTime}` : undefined}
         />
       );
     }
@@ -471,6 +473,7 @@ export default function TodayPage({
           toggleLabel={`${entry.done ? "Desmarcar" : "Concluir"} ${task.title}`}
           busy={busyTasks.has(task.id)}
           time=""
+          timeAt="end"
           title={taskTitle(task)}
           status={task.status === "doing" ? "doing" : undefined}
           meta={entry.meta ? projectNickname(entry.meta) : undefined}
@@ -496,6 +499,7 @@ export default function TodayPage({
         key={entry.key}
         kind={entry.kind}
         time="prazo"
+        timeAt="end"
         title={
           <Link className="pn-item-link" to={projectHref(ref.project.id)}>
             {entry.title.replace(/^Prazo: /, "")}
@@ -538,9 +542,13 @@ export default function TodayPage({
 
   // Em ordem de fazer: no dia de hoje, o atrasado e o que está acontecendo
   // primeiro; o que já passou vai para o fim, apagado (ordemParaFazer).
-  const pendingRows = ordemParaFazer(agenda.items, isToday ? now : null).map(({ entry, grupo }) =>
-    renderEntry(entry, grupo),
-  );
+  const ordered = ordemParaFazer(agenda.items, isToday ? now : null);
+  const pendingRows = ordered.filter(({ grupo }) => grupo !== "passou").map(({ entry, grupo }) => renderEntry(entry, grupo));
+  const pastRows = ordered.filter(({ grupo }) => grupo === "passou").map(({ entry, grupo }) => renderEntry(entry, grupo));
+  // O que já passou e o que já foi feito vão juntos para o fim, depois de uma
+  // divisória que diz o que são ("já passou · feito", só as partes que existem).
+  const pastLabel = [pastRows.length ? "já passou" : "", agenda.done.length ? "feito" : ""].filter(Boolean).join(" · ");
+  const hasAbove = pendingRows.length > 0 || agenda.moreOverdue > 0 || agenda.moreDoing > 0;
 
   const listLabel = isToday ? "Lista de hoje" : `Lista de ${formatDayTitle(selected, today)}`;
   const listBody = (
@@ -570,7 +578,7 @@ export default function TodayPage({
               {agenda.free && !agenda.items.length && (
                 <li className="pn-item pn-row pn-item-free">
                   <span className="pn-check pn-check-none" aria-hidden="true" />
-                  <span className="pn-row-time pn-mono" aria-hidden="true" />
+                  <span className="pn-row-time pn-row-bar" aria-hidden="true" />
                   <span className="pn-item-body pn-free-word">livre</span>
                 </li>
               )}
@@ -578,7 +586,7 @@ export default function TodayPage({
               {agenda.moreOverdue > 0 && (
                 <li className="pn-item pn-row pn-item-more">
                   <span className="pn-check pn-check-none" aria-hidden="true" />
-                  <span className="pn-row-time pn-mono" aria-hidden="true" />
+                  <span className="pn-row-time pn-row-bar" aria-hidden="true" />
                   <span className="pn-item-body">
                     +{agenda.moreOverdue} {agenda.moreOverdue === 1 ? "vencida" : "vencidas"} ·{" "}
                     <button
@@ -595,12 +603,18 @@ export default function TodayPage({
               {agenda.moreDoing > 0 && (
                 <li className="pn-item pn-row pn-item-more">
                   <span className="pn-check pn-check-none" aria-hidden="true" />
-                  <span className="pn-row-time pn-mono" aria-hidden="true" />
+                  <span className="pn-row-time pn-row-bar" aria-hidden="true" />
                   <Link className="pn-link pn-item-body" to={path("ideias")}>
                     +{agenda.moreDoing} em andamento
                   </Link>
                 </li>
               )}
+              {pastLabel && hasAbove && (
+                <li className="pn-list-sep" aria-hidden="true">
+                  {pastLabel}
+                </li>
+              )}
+              {pastRows}
               {agenda.done.map((entry) => renderEntry(entry))}
             </ul>
           )}
@@ -632,6 +646,7 @@ export default function TodayPage({
                   toggleLabel={`Concluir ${task.title}`}
                   busy={busyTasks.has(task.id)}
                   time=""
+                  timeAt="end"
                   title={taskTitle(task)}
                   actions={
                     <DateMenu

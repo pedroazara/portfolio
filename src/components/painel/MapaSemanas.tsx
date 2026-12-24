@@ -10,6 +10,8 @@ const LABELS = 30;
 const DIAS = ["seg", "", "qua", "", "sex", "", "dom"];
 
 const PISO = 12;
+/** Largura que os números ocupam ao lado do mapa (acima de 560 px; abaixo eles descem). */
+const LADO = 236;
 
 /**
  * Quantas semanas mostrar, e quantas delas são adiante: as que cabem na
@@ -54,7 +56,8 @@ export default function MapaSemanas({
   }, []);
   const first = useMemo(() => primeiroFeito(input), [input]);
   const desde = first ? semanasEntre(first, today) : null;
-  const { atras, adiante } = janela(width || 600, desde);
+  const w = width || 600;
+  const { atras, adiante } = janela(w > 560 ? w - LADO : w, desde);
   const [primeira] = useState(() => !jaAcendeu);
   useEffect(() => {
     jaAcendeu = true;
@@ -94,6 +97,7 @@ export default function MapaSemanas({
             : `${mapa.semanas.length} semanas`}
         </span>
       </div>
+      <div className="pn-mapa-main">
       <div className="pn-mapa-body">
         <div className="pn-mapa-dias" aria-hidden="true">
           {DIAS.map((label, i) => (
@@ -137,14 +141,29 @@ export default function MapaSemanas({
           )}
         </div>
       </div>
-      <div className="pn-mapa-foot">
+      {/* Ao lado do mapa (embaixo, no estreito), os números que ele resume. */}
+      <div className="pn-mapa-side">
         {vazio ? (
-          <span className="pn-mapa-vazio">Cada coisa marcada como feita acende um quadrado.</span>
+          <p className="pn-mapa-vazio">Cada coisa marcada como feita acende um quadrado.</p>
         ) : (
-          <span className="pn-mono">
-            {mapa.noMes} {mapa.noMes === 1 ? "feito" : "feitos"} em {nomeDoMes(today)}
-            {mapa.sequencia > 1 ? ` · ${mapa.sequencia} dias seguidos` : ""}
-          </span>
+          <dl className="pn-mapa-nums">
+            <div>
+              <dt>feitos em {nomeDoMes(today)}</dt>
+              <dd>{mapa.noMes}</dd>
+            </div>
+            <div>
+              <dt>em {nomeDoMes(shiftDay(today.slice(0, 8) + "01", -1))}</dt>
+              <dd>{mapa.noMesAnterior}</dd>
+            </div>
+            <div>
+              <dt>{mapa.sequencia === 1 ? "dia seguido" : "dias seguidos"}</dt>
+              <dd>{mapa.sequencia}</dd>
+            </div>
+            <div>
+              <dt>por vir</dt>
+              <dd>{mapa.porVir}</dd>
+            </div>
+          </dl>
         )}
         <span className="pn-mapa-legend" aria-hidden="true">
           menos
@@ -157,6 +176,7 @@ export default function MapaSemanas({
           <i data-plano="2" className="pn-mapa-legend-plano" />
           por vir
         </span>
+      </div>
       </div>
     </section>
   );

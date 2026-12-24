@@ -43,9 +43,9 @@ const INSTRUCTIONS = `Publica as dicas do dia no painel pessoal de Pedro (${PANE
 É um espaço privado: nada daqui aparece no portfólio público.
 
 Onde as coisas aparecem no painel:
-- Dicas (publish_daily_update): no Hoje, na linha discreta abaixo da lista do dia, como "Inglês: <título>". Só as de hoje aparecem; abrir marca como lida.
+- Dicas (publish_daily_update): no Hoje, no bloco "Dicas do dia" da coluna ao lado da semana, como "Inglês  <título>". Só as de hoje aparecem; abrir marca como lida.
 - Compromissos: o Hoje lê o Google Agenda direto. Não publique a série "agenda": o painel não a mostra mais.
-- Plano de estudo: no Hoje (a próxima sessão e a próxima leitura, e "Sapê: 12/30 · 8 dias de reserva") e no Plano da Sapê (${STUDY_URL}). Remarcar deixa no Hoje o aviso "Plano remarcado".
+- Plano de estudo: no Hoje (as sessões e leituras do dia na lista do dia, e "Sapê: 12 de 30 sessões" no bloco Estudo ao lado) e no Plano da Sapê (${STUDY_URL}). Remarcar deixa no Hoje o aviso "Plano remarcado". No painel, os dias de reserva aparecem como "dias de folga".
 
 Séries de dicas conhecidas: ${kinds}. Outras séries podem ser criadas com um nome curto em minúsculas.
 
@@ -103,7 +103,7 @@ server.registerTool(
   {
     title: "Publicar atualização diária",
     description:
-      "Publica (ou substitui) a dica de uma série num dia. Aparece no Hoje do painel, na linha discreta, como não lida.",
+      "Publica (ou substitui) a dica de uma série num dia. Aparece no Hoje do painel, em Dicas do dia, como não lida.",
     inputSchema: {
       kind: z.string().min(1).describe('Série, ex.: "ingles".'),
       title: z.string().min(1).max(200).describe("Título curto. Na dica de inglês, a própria expressão."),

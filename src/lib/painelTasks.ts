@@ -87,15 +87,6 @@ export function planDrop(tasks: AdminTask[], activeId: string, overId: string): 
   return moves;
 }
 
-/** Aplica os movimentos numa cópia da lista. */
-export function applyMoves(tasks: AdminTask[], moves: TaskMove[]): AdminTask[] {
-  const byId = new Map(moves.map((move) => [move.id, move]));
-  return tasks.map((task) => {
-    const move = byId.get(task.id);
-    return move ? { ...task, status: move.status, position: move.position } : task;
-  });
-}
-
 // ------------------------------------------------------------------ ideias
 
 
@@ -305,19 +296,6 @@ export function splitProjects(projects: AdminWorkspaceProject[]): {
       .filter((project) => project.status === "completed")
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
   };
-}
-
-/**
- * O apelido de um projeto para as etiquetas: o que vem antes de " — " ou
- * ":" ("TCC — metalocenos no bifenileno" → "TCC"), com no máximo 22
- * caracteres, cortado entre palavras.
- */
-export function shortProjectName(title: string, max = 22): string {
-  const head = title.split(/\s+[—–-]\s+|:\s/)[0].trim() || title.trim();
-  if (head.length <= max) return head;
-  const cut = head.slice(0, max - 1);
-  const space = cut.lastIndexOf(" ");
-  return `${(space > 4 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
 /**

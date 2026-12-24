@@ -156,6 +156,28 @@ describe("mapa de semanas", () => {
     expect(mapa.planejados.get("2026-12-28")).toBe(1 + sape);
     expect(mapa.noMes).toBe(4);
     expect(mapa.sequencia).toBe(3);
+    // Por vir: de amanhã até o fim do mapa (hoje fica de fora).
+    let porVir = 0;
+    mapa.planejados.forEach((count, day) => {
+      if (day > "2026-12-23") porVir += count;
+    });
+    expect(porVir).toBeGreaterThan(0);
+    expect(mapa.porVir).toBe(porVir);
+  });
+
+  it("conta o mês anterior, também na virada do ano", () => {
+    const tasks = [
+      task("n1", { status: "done", updated_at: "2026-11-10T15:00:00.000Z" }),
+      task("n2", { status: "done", updated_at: "2026-11-30T15:00:00.000Z" }),
+      task("o1", { status: "done", updated_at: "2026-10-31T15:00:00.000Z" }),
+      task("d1", { status: "done", updated_at: "2026-12-01T15:00:00.000Z" }),
+    ];
+    const mapa = mapaDeSemanas(input({ tasks }), 10, 0);
+    expect(mapa.noMesAnterior).toBe(2);
+    expect(mapa.noMes).toBe(1);
+    const jan = mapaDeSemanas({ ...input({ tasks: [task("x", { status: "done", updated_at: "2026-12-15T15:00:00.000Z" })] }), today: "2027-01-05" }, 6, 0);
+    expect(jan.noMesAnterior).toBe(1);
+    expect(jan.noMes).toBe(0);
   });
 
   it("gradua o tom pela quantidade", () => {

@@ -170,13 +170,13 @@ Abre uma página onde dá para chamar cada ferramenta à mão.
 
 Onde cada coisa aparece no painel (`/admin/painel`):
 
-- **Dicas**: no Hoje, na linha discreta abaixo da lista do dia ("Inglês: …").
+- **Dicas**: no Hoje, no bloco "Dicas do dia" da coluna ao lado da semana.
   Só as de hoje aparecem; abrir uma marca como lida. Rode **uma vez**
   `supabase/daily_updates.sql` no SQL Editor para criar a tabela.
 - **Compromissos**: o Hoje lê o Google Agenda direto. A série `agenda` não é
   mais mostrada.
-- **Plano de estudo**: a próxima sessão e a próxima leitura no Hoje, a linha
-  "Sapê: 12/30 · 8 dias de reserva" e o Plano da Sapê
+- **Plano de estudo**: as sessões e leituras do dia na lista do dia do Hoje,
+  "Sapê: 12 de 30 sessões" no bloco Estudo ao lado e o Plano da Sapê
   (`/admin/painel/estudos`). A remarcação grava uma linha `kind = "plano"` em
   `admin_daily_updates`, que aparece no Hoje como "Plano remarcado".
 

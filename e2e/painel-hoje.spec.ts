@@ -245,7 +245,10 @@ test("the day arrows, the Google events of the day and the Month view move toget
   await page.goto("/admin/painel?dev");
   const list = dayList(page);
   await expect(list.getByText("Reunião do grupo de pesquisa", { exact: true })).toBeVisible();
-  await expect(list.getByText("09:00", { exact: true })).toBeVisible();
+  // A hora do compromisso, à direita da linha: começo e fim.
+  await expect(
+    list.getByRole("listitem").filter({ hasText: "Reunião do grupo de pesquisa" }).locator(".pn-item-when"),
+  ).toHaveText("09:00–10:00");
   await expect(page.getByRole("heading", { level: 2, name: "21–27 dez" })).toBeVisible();
   // 25/12 tem a aula da prévia: não é "livre".
   await expect(page.getByRole("button", { name: /^Sexta, 25 de dezembro\./ })).toBeVisible();
@@ -468,9 +471,14 @@ test("the open rail has the now axis with what is happening and what comes next,
   const axis = openRail.locator(".pn-eixo");
   // O único contador do dia fica na cabeça do dia aberto; o eixo diz o que o desenho mostra.
   await expect(openRail.locator(".pn-tr-count")).toHaveText("1/2 feitos");
-  await expect(axis.locator(".pn-eixo-linha")).toHaveText(
-    /^agora 10:00(\s·\s.+ até \d\d:\d\d)?\s·\s(próximo \d\d:\d\d .+|nada mais marcado hoje|depois, nada marcado)$/,
-  );
+  // Duas linhas fixas, rótulo e nome: o que acontece agora (ou "livre") e o que vem depois.
+  const linha = axis.locator(".pn-eixo-linha");
+  await expect(linha.locator(".pn-eixo-rot")).toHaveText([/^agora 10:00$/, /^próximo( \d\d:\d\d)?$/]);
+  await expect(linha.locator(".pn-eixo-txt").first()).toHaveText(/^(.+ até \d\d:\d\d|livre)$/);
+  await expect(linha.locator(".pn-eixo-txt").nth(1)).toHaveText(/^(.+|nada mais marcado hoje)$/);
+  // As duas linhas não quebram: cada uma tem a altura de uma linha de texto.
+  const rows = await linha.locator(".pn-eixo-txt").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  expect(rows.every((h) => h < 24)).toBe(true);
   // A onda é "agora": só no eixo de hoje, nunca sobre os trilhos.
   await expect(page.locator(".pn-tr-signal")).toHaveCount(0);
   // Às 10:00 o pacote de onda está no eixo, depois das 06:00 e antes do meio-dia.
@@ -511,6 +519,7 @@ test("the rails: short cards on a 1 px rail, a wide open day with what to do fir
   await seedTasks(page, [
     task("t-late", "Pagar inscrição", "todo", "2026-12-21"),
     task("t-a", "Revisar a introdução", "todo", "2026-12-26"),
+    task("t-done", "Mandar o resumo", "done", "2026-12-26"),
     task("t-next", "Planejar janeiro", "todo", "2027-01-02"),
   ]);
   await page.goto("/admin/painel?dev");
@@ -524,6 +533,33 @@ test("the rails: short cards on a 1 px rail, a wide open day with what to do fir
   expect(lateBox.y + lateBox.height).toBeLessThanOrEqual(768);
   // Tarefa sem hora não tem "—" na coluna de hora.
   await expect(lateRow.locator(".pn-row-time")).toHaveText("");
+  // A hora fica à direita; à esquerda só a barra do tipo, e todo título começa
+  // no mesmo x, colado nela (sem a coluna vazia de antes).
+  const lefts = await list.locator(".pn-item-title").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
+  expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThan(1);
+  const gap = await lateRow.evaluate((row) => {
+    const bar = row.querySelector(".pn-row-time")!.getBoundingClientRect();
+    return row.querySelector(".pn-item-title")!.getBoundingClientRect().left - bar.right;
+  });
+  expect(gap).toBeLessThanOrEqual(16);
+  const timed = list.locator("li:has(.pn-item-when)").first();
+  await expect(timed.locator(".pn-item-when")).toHaveText(/^(\d\d:\d\d(–\d\d:\d\d)?|dia|\d+h\d*|\d+ min)$/);
+  const whenBox = (await timed.locator(".pn-item-when").boundingBox())!;
+  const titleBox = (await timed.locator(".pn-item-title").boundingBox())!;
+  expect(whenBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
+  // O que já foi feito vem no fim, depois de uma divisória que diz o que é.
+  const sep = list.locator(".pn-list-sep");
+  await expect(sep).toHaveText(/(^|· )feito$/);
+  const order = await list.evaluate((ul) => {
+    const kids = Array.from(ul.querySelector(".pn-list")!.children);
+    return {
+      sep: kids.findIndex((el) => el.classList.contains("pn-list-sep")),
+      done: kids.findIndex((el) => el.textContent?.includes("Mandar o resumo")),
+      late: kids.findIndex((el) => el.textContent?.includes("Pagar inscrição")),
+    };
+  });
+  expect(order.late).toBeLessThan(order.sep);
+  expect(order.sep).toBeLessThan(order.done);
 
   // O dia aberto é largo (≥ 460 px) e a etiqueta fica na linha do título.
   const openBox = (await openRail.boundingBox())!;
@@ -574,8 +610,22 @@ test("the weeks map shows done and planned days, opens a day on click and moves 
   await expect(map.getByRole("button", { name: "seg 28 dez: 1 planejado", exact: true })).toHaveAttribute("data-plano", "1");
   const today = map.getByRole("button", { name: /^sáb 26 dez, hoje: / });
   await expect(today).toHaveAttribute("aria-pressed", "true");
-  // Três feitos em dezembro; ontem teve, anteontem não: sem "dias seguidos".
-  await expect(map.getByText("3 feitos em dez", { exact: true })).toBeVisible();
+  // Os números ao lado do mapa: três feitos em dezembro, nenhum em novembro;
+  // ontem teve e anteontem não (1 dia seguido); a planejada de segunda está por vir.
+  const nums = await map.locator(".pn-mapa-nums > div").evaluateAll((els) =>
+    els.map((el) => [el.querySelector("dt")!.textContent, el.querySelector("dd")!.textContent]),
+  );
+  expect(nums.slice(0, 3)).toEqual([
+    ["feitos em dez", "3"],
+    ["em nov", "0"],
+    ["dia seguido", "1"],
+  ]);
+  expect(nums[3][0]).toBe("por vir");
+  expect(Number(nums[3][1])).toBeGreaterThanOrEqual(1);
+  // Ao lado do mapa, não embaixo (a 1280 px há lugar).
+  const side = (await map.locator(".pn-mapa-side").boundingBox())!;
+  const cells = (await map.locator(".pn-mapa-cells").boundingBox())!;
+  expect(side.x).toBeGreaterThan(cells.x + cells.width);
   // O mapa começa no primeiro feito (não há meses inteiros cinza antes dele), com piso de 12 semanas.
   await expect(map.getByText("desde dez", { exact: true })).toBeVisible();
   await expect(map.locator(".pn-mapa-cell")).toHaveCount(12 * 7);

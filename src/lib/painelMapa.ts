@@ -15,6 +15,10 @@ export interface MapaDeSemanas {
   planejados: Map<string, number>;
   /** Feitos no mês de hoje, até hoje. */
   noMes: number;
+  /** Feitos no mês anterior (o que o mapa alcança dele). */
+  noMesAnterior: number;
+  /** Itens por fazer de amanhã até o fim do mapa. */
+  porVir: number;
   /** Dias seguidos com algo feito, terminando hoje (ou ontem, se hoje ainda não teve). */
   sequencia: number;
   /** Rótulo de mês sobre a semana em que ele começa ("jan"), ou "". */
@@ -60,6 +64,17 @@ export function mapaDeSemanas(input: CalendarInput, atras: number, adiante: numb
     if (day.startsWith(mes) && day <= today) noMes += count;
   });
 
+  const [ano, mesNum] = today.split("-").map(Number);
+  const anterior = mesNum === 1 ? `${ano - 1}-12` : `${ano}-${String(mesNum - 1).padStart(2, "0")}`;
+  let noMesAnterior = 0;
+  feitos.forEach((count, day) => {
+    if (day.startsWith(anterior)) noMesAnterior += count;
+  });
+  let porVir = 0;
+  planejados.forEach((count, day) => {
+    if (day > today) porVir += count;
+  });
+
   let sequencia = 0;
   let cursor = (feitos.get(today) ?? 0) > 0 ? today : shiftDay(today, -1);
   while ((feitos.get(cursor) ?? 0) > 0) {
@@ -75,7 +90,7 @@ export function mapaDeSemanas(input: CalendarInput, atras: number, adiante: numb
     return index === 0 && !perto ? MESES[Number(semana[0].slice(5, 7)) - 1] : "";
   });
 
-  return { semanas, feitos, planejados, noMes, sequencia, meses };
+  return { semanas, feitos, planejados, noMes, noMesAnterior, porVir, sequencia, meses };
 }
 
 export const nomeDoMes = (day: string) => MESES[Number(day.slice(5, 7)) - 1];

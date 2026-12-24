@@ -342,11 +342,11 @@ export default function ProjectsPage({
             <span className="pn-luz" aria-hidden="true" />
             <span className="pn-project-name">
               <span className="pn-sublinha">{project.title}</span>
+              <ArrowUpRight size={16} aria-hidden="true" className="pn-project-arrow" />
             </span>
             <span className="pn-project-state" data-status={project.status}>
               <span className="pn-sr-only">, </span>
               {statusLabel(project.status).toLowerCase()}
-              <ArrowUpRight size={14} aria-hidden="true" className="pn-project-arrow" />
             </span>
             {project.due_date && (
               <span className={`pn-project-due${late ? " pn-flag" : " pn-mono"}`} data-late={late || undefined}>
@@ -1220,7 +1220,7 @@ function ProjectLinks({ project, workspace, unavailable, onReload, onOpenLink }:
           ))}
         </ul>
       ) : (
-        <p className="pn-quiet">Nenhum link.</p>
+        <p className="pn-quiet pn-free-word">nenhum link</p>
       )}
       {picker && (
         <WorkspaceDialog title="Adicionar links" onClose={() => !busy && setPicker(false)}>

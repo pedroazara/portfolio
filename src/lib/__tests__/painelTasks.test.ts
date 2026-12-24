@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { AdminTask } from "../adminToolsService";
 import type { AdminWorkspaceProject } from "../workspaceProjectsService";
 import {
-  applyMoves,
   columnTasks,
   dueLabel,
-  shortProjectName,
   projectNickname,
   ideaGroups,
   legacyAsTasks,
@@ -93,11 +91,11 @@ describe("planDrop", () => {
 });
 
 describe("colunas", () => {
-  it("põe no fim da coluna e aplica os movimentos numa cópia", () => {
+  it("põe no fim da coluna e ordena cada coluna pela posição", () => {
     expect(nextPosition(board, "done")).toBe(3);
     expect(nextPosition([], "todo")).toBe(0);
     expect(moveTo(board, board[3], "done")).toEqual({ id: "f", status: "done", position: 3 });
-    const moved = applyMoves(board, [{ id: "a", status: "doing", position: 1 }]);
+    const moved = board.map((item) => (item.id === "a" ? { ...item, status: "doing" as const, position: 1 } : item));
     expect(columnTasks(moved, "doing").map((item) => item.id)).toEqual(["f", "a"]);
     expect(board[0].status).toBe("todo");
   });
@@ -261,14 +259,5 @@ describe("projectNickname", () => {
     expect(projectNickname("Sensor de café")).toBe("Sensor de café");
     expect(projectNickname("Bancada de espectroscopia óptica")).toBe("Bancada");
     expect(projectNickname("Espectrofotometria")).toBe("Espectrofotom…");
-  });
-});
-
-describe("shortProjectName", () => {
-  it("usa o que vem antes do travessão e corta em 18", () => {
-    expect(shortProjectName("TCC — metalocenos no bifenileno")).toBe("TCC");
-    expect(shortProjectName("Estação meteorológica")).toBe("Estação meteorológica");
-    expect(shortProjectName("Bancada de espectroscopia óptica")).toBe("Bancada de…");
-    expect(shortProjectName("Sensor de café")).toBe("Sensor de café");
   });
 });

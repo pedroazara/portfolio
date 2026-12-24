@@ -112,6 +112,7 @@ export default function TaskDialog({
             <div className="pn-field">
               <span aria-hidden="true">Data</span>
               <DateMenu
+                field
                 today={today}
                 weekFrom={nextDaysFrom(today)}
                 value={due || null}

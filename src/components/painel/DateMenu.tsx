@@ -1,11 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from "react";
+import { CalendarDays, ChevronDown } from "lucide-react";
 import { dateMenuOptions } from "../../lib/painelToday";
 import { dayDistance } from "../../lib/painelDate";
+import { menuItems, onMenuKeyDown, openKey } from "./menuKeys";
+import { useMenuFlip } from "./useMenuFlip";
 
 /** "em 2 dias", à direita de cada dia do menu (só à vista: o nome continua "sex 25"). */
 const distanceHint = (day: string, today: string) => `em ${dayDistance(day, today)} dias`;
-import { menuItems, onMenuKeyDown, openKey } from "./menuKeys";
-import { useMenuFlip } from "./useMenuFlip";
 
 interface DateMenuProps {
   /** Hoje em São Paulo. */
@@ -37,6 +38,8 @@ interface DateMenuProps {
   label?: string;
   /** Sem "Tirar data" (o compromisso precisa de um dia). */
   required?: boolean;
+  /** Dentro de um formulário: ícone de calendário, o texto e a seta ▾, para não parecer um campo de texto. */
+  field?: boolean;
 }
 
 /**
@@ -58,6 +61,7 @@ export default function DateMenu({
   icon,
   label,
   required = false,
+  field = false,
 }: DateMenuProps) {
   const [open, setOpen] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -130,7 +134,17 @@ export default function DateMenu({
           setOpen(true);
         }}
       >
-        {icon && !display ? icon : display ?? "Data"}
+        {field ? (
+          <>
+            <CalendarDays size={15} aria-hidden="true" className="pn-date-field-icon" />
+            <span className="pn-date-field-text">{display ?? "Data"}</span>
+            <ChevronDown size={15} aria-hidden="true" className="pn-date-field-chevron" />
+          </>
+        ) : icon && !display ? (
+          icon
+        ) : (
+          display ?? "Data"
+        )}
       </button>
       {open && (
         <div className={`pn-menu${alignStart ? " pn-menu-start" : ""}${up ? " pn-menu-up" : ""}`}>
