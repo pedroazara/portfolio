@@ -7,7 +7,7 @@ import Sinal, { type Tick } from "./Sinal";
 
 /**
  * A semana como sete trilhos. O dia aberto fica largo e é a própria lista
- * do dia (○, Data, "+ Tarefa"), com o eixo de agora no topo. Os outros dias
+ * do dia (○, Data, "+ Tarefa"), com a linha do tempo nos próprios horários. Os outros dias
  * são cartões do tamanho do que têm, pendurados num trilho de 1 px que corre
  * até o fim do dia aberto: os que vêm mostram em palavras tudo o que têm;
  * os que passaram, só o dia e um ponto âmbar se ficou algo por fazer. No
@@ -77,15 +77,13 @@ interface TrilhosProps {
   onSelect: (day: string) => void;
   /** À direita do número do dia aberto: "1/6 feitos". */
   headAside?: React.ReactNode;
-  /** O eixo de agora do dia aberto. */
-  eixo: React.ReactNode;
   /** A lista do dia aberto, com o campo de tarefa. */
   children: React.ReactNode;
 }
 
 type Rect = { left: number; top: number; width: number; height: number };
 
-export default function Trilhos({ days, today, selected, onSelect, headAside, eixo, children }: TrilhosProps) {
+export default function Trilhos({ days, today, selected, onSelect, headAside, children }: TrilhosProps) {
   const reduced = usePrefersReducedMotion();
   const boardRef = useRef<HTMLOListElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -274,7 +272,6 @@ export default function Trilhos({ days, today, selected, onSelect, headAside, ei
                       </button>
                       {headAside}
                     </div>
-                    {eixo}
                     {children}
                   </OpenPanel>
                 </li>

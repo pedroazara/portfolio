@@ -1,6 +1,6 @@
 /*
  * Hoje em trilhos: a semana como sete trilhos, o dia aberto largo (a lista
- * do dia com o eixo de agora no topo), o mapa de semanas embaixo. As
+ * do dia, com a linha do tempo nos próprios horários), o mapa de semanas embaixo. As
  * animações (painel que surge, traço no contorno, luz de malha) estão em
  * painelFx.css.
  */
@@ -22,11 +22,6 @@
   stroke-width: 1;
 }
 
-.pn-sinal-past {
-  stroke: var(--tinta-fraca);
-  stroke-width: 1.5;
-}
-
 .pn-sinal-ticks line {
   stroke: var(--borda-forte);
   stroke-width: 1;
@@ -43,35 +38,6 @@
   letter-spacing: 0.02em;
 }
 
-.pn-sinal-span {
-  stroke-width: 5;
-  stroke-linecap: round;
-}
-
-.pn-sinal-span[data-tone="faint"] {
-  stroke: var(--borda-forte);
-  opacity: 0.7;
-}
-
-.pn-sinal-span[data-tone="ink"] {
-  stroke: var(--tinta-fraca);
-  opacity: 0.55;
-}
-
-.pn-sinal-span[data-tone="accent"] {
-  stroke: var(--acento);
-  opacity: 0.45;
-}
-
-/* No eixo de agora o trecho de agora vem por cima do pacote, cheio. */
-.pn-eixo .pn-sinal-span {
-  stroke-width: 4;
-}
-
-.pn-eixo .pn-sinal-span[data-tone="accent"] {
-  opacity: 1;
-}
-
 .pn-sinal-envelope path {
   fill: none;
   stroke: var(--acento);
@@ -86,17 +52,6 @@
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.pn-sinal-live-dot {
-  fill: var(--acento-tinta);
-}
-
-.pn-sinal-live-ring {
-  fill: none;
-  stroke: var(--acento);
-  stroke-width: 1;
-  opacity: 0;
 }
 
 /* ------------------------------------------------------------ trilhos */
@@ -398,70 +353,6 @@
   align-self: center;
 }
 
-/* O eixo de agora: 06–24 h, os compromissos, o pacote na hora de agora (só hoje)
-   e a linha que diz o que ele mostra. */
-.pn-eixo {
-  padding: 0 16px 10px;
-  border-bottom: 1px solid var(--borda-suave);
-}
-
-.pn-eixo-sinal {
-  height: 34px;
-}
-
-.pn-eixo-linha {
-  margin: 2px 0 0;
-  color: var(--tinta-suave);
-  font-size: 12px;
-  line-height: 18px;
-  text-wrap: pretty;
-}
-
-/* Duas linhas fixas: rótulo mono numa coluna, o nome na outra, numa linha só. */
-.pn-eixo-grade {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0 12px;
-  align-items: baseline;
-}
-
-.pn-eixo-rot {
-  white-space: nowrap;
-}
-
-.pn-eixo-txt {
-  display: flex;
-  align-items: baseline;
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.pn-eixo-txt > .pn-eixo-nome {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.pn-eixo-ate {
-  flex-shrink: 0;
-  white-space: pre;
-}
-
-.pn-eixo-livre {
-  color: var(--tinta-fraca);
-}
-
-.pn-eixo-agora {
-  color: var(--acento-tinta);
-  font-weight: 600;
-}
-
-.pn-eixo-nome {
-  color: var(--tinta);
-  font-family: var(--font-sans);
-  font-size: 13px;
-}
-
 .pn-tr-list {
   display: flex;
   flex: 1;
@@ -469,9 +360,369 @@
   min-width: 0;
 }
 
-.pn-tr-list > .pn-list {
-  flex: 1;
-  padding: 4px 12px 4px 4px;
+.pn-tr-list {
+  /* Onde as linhas começam: a coluna do ○ (e das horas) vem logo depois. */
+  --pn-lista-esq: 8px;
+  /* A coluna do ○ e das horas, um pouco mais larga que no resto do painel:
+     "14:30" cabe centrado como os círculos, com folga até a régua. */
+  --pn-col-marca: 48px;
+  /* O centro da coluna da barra do tipo, que é também a régua da linha do tempo. */
+  --pn-regua-x: calc(var(--pn-lista-esq) + var(--pn-col-marca) + 2px);
+  /* Onde todo título começa, a partir da borda da linha. */
+  --pn-titulo-x: calc(var(--pn-col-marca) + 12px);
+}
+
+.pn-tr-list .pn-check,
+.pn-tr-list .pn-row-lead {
+  flex: 0 0 var(--pn-col-marca);
+  width: var(--pn-col-marca);
+}
+
+.pn-tr-list .pn-list {
+  padding: 0 12px 0 var(--pn-lista-esq);
+}
+
+.pn-tr-list {
+  padding-top: 4px;
+}
+
+/* A coluna da barra deixa o ponto da régua passar das bordas. */
+.pn-tr-list .pn-row-bar {
+  overflow: visible;
+}
+
+/* O "+ Tarefa" fica no fim do dia aberto, mesmo quando a coluna estica. */
+.pn-tr-list > .pn-add-row {
+  margin-top: auto;
+}
+
+/* A barra do tipo centrada na régua. */
+.pn-tr-list .pn-row-time::before {
+  left: 1px;
+}
+
+/* Entre os grupos (atrasadas → linha do tempo), a mesma divisória das linhas. */
+.pn-tr-list .pn-dia-atrasadas + .pn-tempo > .pn-list > .pn-item:first-child::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--pn-col-marca);
+  height: 1px;
+  background: var(--borda-suave);
+  content: "";
+}
+
+/* ------------------------------------------------------------ a linha do tempo do dia */
+
+/* O que tem hora é a própria linha do tempo: as horas em mono na coluna do ○
+   (centradas como os círculos), uma régua fina com um ponto por compromisso
+   e, hoje, a barra de agora entre os itens. A barra passa por trás dos
+   títulos: cada título tem o fundo da linha, e a barra some atrás dele. */
+.pn-tempo {
+  position: relative;
+  isolation: isolate;
+  --pn-fundo-linha: var(--superficie);
+}
+
+.pn-row-lead {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-right: -8px;
+  padding-top: 12px;
+  color: var(--tinta-suave);
+  font-size: 11px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.pn-row-hora {
+  transition: opacity 200ms ease;
+}
+
+.pn-row-hora-fim {
+  margin-top: -3px;
+  color: var(--tinta-fraca);
+  font-size: 10.5px;
+  line-height: 14px;
+}
+
+/* O rótulo de agora passa por cima: a hora que ele cobre sai da frente. */
+.pn-row-hora[data-coberta] {
+  opacity: 0;
+}
+
+.pn-row[data-lead]:not([data-tempo]) .pn-row-lead {
+  color: var(--tinta-fraca);
+}
+
+.pn-row[data-kind="prazo"] .pn-row-lead {
+  color: var(--pn-alerta-tinta);
+}
+
+.pn-tempo .pn-row[data-tempo] .pn-item-title,
+.pn-tempo .pn-row[data-tempo] .pn-item-flag {
+  position: relative;
+  z-index: 2;
+}
+
+/* O fundo da linha em volta das letras (sem mexer no lugar do título): a barra some atrás dele. */
+.pn-tempo .pn-row[data-tempo] .pn-item-title {
+  border-radius: 4px;
+  background: var(--pn-fundo-linha);
+  box-shadow:
+    -6px 0 0 var(--pn-fundo-linha),
+    9px 0 0 var(--pn-fundo-linha);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* A régua: 1 px, do primeiro compromisso ao fim do último. */
+.pn-tempo-regua,
+.pn-tempo-passou {
+  position: absolute;
+  top: 0;
+  left: calc(var(--pn-regua-x) - 0.5px);
+  width: 1px;
+  pointer-events: none;
+}
+
+.pn-tempo-regua {
+  z-index: 0;
+  background: var(--borda-forte);
+}
+
+/* O trecho da régua que já passou, no acento, até a barra. */
+.pn-tempo-passou {
+  z-index: 0;
+  background: color-mix(in srgb, var(--acento) 55%, transparent);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 900ms var(--pn-curva);
+}
+
+/* O ponto de cada compromisso na régua (no lugar da barra do tipo). */
+.pn-tempo .pn-row[data-tempo] .pn-row-time::before {
+  top: 18.5px;
+  left: -1.5px;
+  z-index: 1;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--tinta-fraca);
+  border-radius: 50%;
+  background: var(--superficie);
+  box-sizing: border-box;
+}
+
+/* O que já passou: apagado e mais baixo, acima da barra. */
+.pn-tempo .pn-row[data-tempo="passou"] {
+  min-height: 36px;
+}
+
+.pn-tempo .pn-row[data-tempo="passou"] .pn-row-lead,
+.pn-tempo .pn-row[data-tempo="passou"] .pn-item-body {
+  padding-top: 8px;
+}
+
+.pn-tempo .pn-row[data-tempo="passou"] .pn-item-body {
+  padding-bottom: 8px;
+}
+
+.pn-tempo .pn-row[data-tempo="passou"] .pn-row-time::before {
+  top: 14.5px;
+  border-color: var(--borda-forte);
+  background: var(--borda-forte);
+}
+
+.pn-tempo .pn-row[data-tempo="passou"] .pn-row-lead {
+  color: var(--tinta-fraca);
+}
+
+/* O que está acontecendo: fundo violeta sutil, o ponto no acento e "agora". */
+.pn-tempo .pn-row[data-tempo="agora"] {
+  --pn-fundo-linha: color-mix(in srgb, var(--acento-suave) 80%, var(--superficie));
+  border-radius: 10px;
+  background: var(--pn-fundo-linha);
+}
+
+.pn-tempo .pn-row[data-tempo="agora"]::before,
+.pn-tempo .pn-row[data-tempo="agora"] + .pn-row::before {
+  display: none;
+}
+
+.pn-tempo .pn-row[data-tempo="agora"] .pn-row-lead {
+  color: var(--acento-tinta);
+}
+
+.pn-tempo .pn-row[data-tempo="agora"] .pn-row-time::before {
+  border-color: var(--acento);
+  background: var(--acento);
+}
+
+.pn-tempo .pn-row[data-tempo="agora"] .pn-now-flag {
+  background: var(--superficie);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acento) 35%, transparent);
+}
+
+/* A barra de agora: o ponto na régua, a linha violeta com um brilho leve e
+   a hora em mono na coluna das horas. Desce com transform (900 ms, a curva
+   do site); o ponto pulsa três vezes ao aparecer e fica quieto; o brilho
+   corre a linha uma vez, como o cometa da prévia de post do blog. */
+.pn-agora {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 0;
+  pointer-events: none;
+  transition: transform 900ms var(--pn-curva);
+}
+
+.pn-agora-linha {
+  position: absolute;
+  top: -1px;
+  right: 12px;
+  left: var(--pn-regua-x);
+  height: 2px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: linear-gradient(
+    90deg,
+    var(--acento) 0%,
+    color-mix(in srgb, var(--acento) 70%, transparent) 45%,
+    color-mix(in srgb, var(--acento) 0%, transparent) 100%
+  );
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--acento) 80%, transparent));
+}
+
+.pn-agora-brilho {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -25%;
+  width: 25%;
+  background: linear-gradient(90deg, transparent, var(--acento-forte) 70%, #fff);
+  opacity: 0;
+  animation: pn-agora-cometa 1100ms var(--pn-varre) 250ms;
+}
+
+@keyframes pn-agora-cometa {
+  0% {
+    left: -25%;
+    opacity: 0;
+  }
+  15%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+.pn-agora-ponto {
+  position: absolute;
+  top: -4.5px;
+  left: calc(var(--pn-regua-x) - 4.5px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--acento);
+  box-shadow:
+    0 0 0 2px var(--superficie),
+    0 0 10px 1px color-mix(in srgb, var(--acento) 70%, transparent);
+}
+
+.pn-agora-ponto::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--acento);
+  opacity: 0;
+  content: "";
+  animation: pn-agora-pulso 1800ms ease-out 300ms 3;
+}
+
+@keyframes pn-agora-pulso {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+
+.pn-agora-hora {
+  position: absolute;
+  top: 0;
+  left: calc(var(--pn-lista-esq) + var(--pn-col-marca) / 2 - 19px);
+  width: 38px;
+  padding: 1px 0;
+  border-radius: 5px;
+  background: var(--acento-solido);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  transform: translateY(-50%);
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--acento) 60%, transparent);
+}
+
+/* Movimento reduzido: nada pulsa nem corre; a barra só se reposiciona. (O
+   painel.css já desliga as animações das peças; o pulso é um ::after.) */
+@media (prefers-reduced-motion: reduce) {
+  .pn-agora-ponto::after,
+  .pn-agora-brilho {
+    animation: none !important;
+  }
+
+  .pn-agora,
+  .pn-tempo-passou,
+  .pn-row-hora {
+    transition: none !important;
+  }
+}
+
+/* ------------------------------------------------------------ sem hora */
+
+/* O que não tem hora vem depois da linha do tempo, com um rótulo mono e uma
+   régua tracejada no lugar da régua das horas. */
+.pn-sem-hora {
+  position: relative;
+}
+
+.pn-tr-list .pn-list-sep {
+  padding-left: var(--pn-titulo-x);
+}
+
+/* Estreito: a etiqueta que desce para baixo do título fica alinhada a ele. */
+@container (max-width: 400px) {
+  .pn-tr-list .pn-row:has(> .pn-row-bar) > .pn-item-meta {
+    max-width: calc(100% - var(--pn-titulo-x));
+    margin-left: var(--pn-titulo-x);
+  }
+}
+
+.pn-sem-hora:has(> .pn-sem-hora-rot:not([data-so-feito]))::before {
+  position: absolute;
+  top: 36px;
+  bottom: 10px;
+  left: calc(var(--pn-regua-x) - 0.5px);
+  border-left: 1px dashed var(--borda-forte);
+  content: "";
+  pointer-events: none;
+}
+
+.pn-tr-list .pn-sem-hora-rot {
+  margin: 0;
+  padding: 14px 12px 6px calc(var(--pn-lista-esq) + var(--pn-titulo-x));
 }
 
 .pn-tr-list .pn-item {
@@ -483,7 +734,7 @@
   position: absolute;
   top: 0;
   right: 0;
-  left: 40px;
+  left: var(--pn-col-marca);
   height: 1px;
   background: var(--borda-suave);
   content: "";
@@ -917,9 +1168,5 @@
 
   .pn-tr-headrow {
     padding-right: 12px;
-  }
-
-  .pn-eixo {
-    padding: 0 12px 10px;
   }
 }

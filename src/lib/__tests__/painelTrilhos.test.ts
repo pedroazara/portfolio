@@ -3,7 +3,7 @@ import type { AdminTask } from "../adminToolsService";
 import type { LiveEvent } from "../googleAgendaService";
 import { SAPE_SCHEDULE, type StudyScheduleItem } from "../studyPlan";
 import { dayAgenda, type CalendarInput } from "../painelCalendar";
-import { EIXO_ATE, EIXO_DE, eixoDoDia, fracaoDoEixo, linhaDoAgora, minutosDe, ordemParaFazer } from "../painelEixo";
+import { estadoNoTempo, horaDe, horarioDe, minutosDe, partesDoDia, posicaoDaBarra, yDaBarra } from "../painelTempo";
 import { mapaDeSemanas, nivel, primeiroFeito, semanasEntre } from "../painelMapa";
 
 const schedule: StudyScheduleItem[] = SAPE_SCHEDULE.map((seed, index) => ({ ...seed, id: index + 1, plan: "sape" }));
@@ -18,94 +18,96 @@ const input = (patch: Partial<CalendarInput> = {}): CalendarInput => ({
   today: "2026-12-23", schedule: [], sessions: [], google: [], tasks: [], projects: [], ...patch,
 });
 
-describe("eixo de agora", () => {
-  it("põe as horas entre 06 e 24 numa fração presa nas pontas", () => {
+describe("linha do tempo do dia", () => {
+  const google = [
+    event("a", "2026-12-23", "Reunião", "09:00", "10:00"),
+    event("b", "2026-12-23", "Revisão", "14:30", "15:30"),
+    event("c", "2026-12-23", "Academia", "18:30"),
+    event("d", "2026-12-23", "Entrega"),
+  ];
+
+  it("lê as horas e dá uma hora (no mínimo 15 min) a quem não tem fim", () => {
     expect(minutosDe("14:30")).toBe(870);
     expect(minutosDe(undefined)).toBeNull();
-    expect(fracaoDoEixo(EIXO_DE)).toBe(0);
-    expect(fracaoDoEixo(EIXO_ATE)).toBe(1);
-    expect(fracaoDoEixo(15 * 60)).toBe(0.5);
-    expect(fracaoDoEixo(2 * 60)).toBe(0);
+    expect(horaDe(872)).toBe("14:32");
+    expect(horarioDe({ kind: "compromisso", time: "18:30" })).toEqual({ inicio: 1110, fim: 1170 });
+    expect(horarioDe({ kind: "compromisso", time: "10:00", endTime: "10:05" })).toEqual({ inicio: 600, fim: 615 });
+    expect(horarioDe({ kind: "compromisso", allDay: true })).toBeNull();
+    expect(horarioDe({ kind: "estudo" })).toBeNull();
   });
 
-  it("marca o que passou, o que acontece agora e o que vem, e conta os feitos", () => {
-    const google = [
-      event("a", "2026-12-23", "Reunião", "09:00", "10:00"),
-      event("b", "2026-12-23", "Revisão", "14:30", "15:30"),
-      event("c", "2026-12-23", "Academia", "18:30"),
-      event("d", "2026-12-23", "Entrega"),
-    ];
+  it("separa atrasadas, dia inteiro, com hora (em ordem) e sem hora (estudo, a fazer, fazendo)", () => {
     const tasks = [
-      task("1", { due_date: "2026-12-23" }),
-      task("2", { due_date: "2026-12-23", status: "done" }),
-      task("3", { due_date: "2026-12-21" }),
+      task("1", { due_date: "2026-12-23", title: "Fazendo", status: "doing" }),
+      task("2", { due_date: "2026-12-23", title: "A fazer" }),
+      task("3", { due_date: "2026-12-21", title: "Vencida" }),
+      task("4", { due_date: "2026-12-23", title: "Feita", status: "done" }),
     ];
-    const agenda = dayAgenda(input({ google, tasks }), "2026-12-23");
-    const eixo = eixoDoDia(agenda, 14 * 60 + 32);
-    expect(eixo.trechos.map((trecho) => [trecho.titulo, trecho.estado])).toEqual([
-      ["Reunião", "passou"],
-      ["Revisão", "agora"],
-      ["Academia", "vem"],
+    const google2 = [...google].reverse();
+    const agenda = dayAgenda(input({ google: google2, tasks, schedule, today: "2026-12-23" }), "2026-12-23");
+    const partes = partesDoDia(agenda.items);
+    expect(partes.atrasadas.map((e) => e.title)).toEqual(["Vencida"]);
+    expect(partes.diaInteiro.map((e) => e.title)).toEqual(["Entrega"]);
+    expect(partes.comHora.map((item) => [item.entry.title, item.inicio, item.fim])).toEqual([
+      ["Reunião", 540, 600],
+      ["Revisão", 870, 930],
+      ["Academia", 1110, 1170],
     ]);
-    // Sem fim, um compromisso vale uma hora; o de dia inteiro não entra no eixo.
-    const academia = eixo.trechos[2];
-    expect(academia.ate - academia.de).toBeCloseTo(60 / (EIXO_ATE - EIXO_DE));
-    expect(eixo.agora).toBeCloseTo(fracaoDoEixo(14 * 60 + 32));
-    // A vencida de segunda aparece no dia de hoje e conta como por fazer.
-    expect([eixo.feitos, eixo.total]).toEqual([1, 3]);
+    expect(partes.semHora.map((e) => e.title)).toEqual([expect.stringMatching(/^Sessão 1/), "A fazer", "Fazendo"]);
+    // O feito não entra nas partes: fica no fim do bloco sem hora, à parte.
+    expect(Object.values(partes).flat().some((item) => ("entry" in item ? item.entry : item).title === "Feita")).toBe(false);
   });
 
-  it("só tem pacote no dia de hoje e depois das 06:00", () => {
-    const agenda = dayAgenda(input({ google: [event("a", "2026-12-26", "Seminário", "16:00", "17:00")] }), "2026-12-26");
-    const outroDia = eixoDoDia(agenda, null);
-    expect(outroDia.agora).toBeNull();
-    expect(outroDia.trechos.map((trecho) => trecho.estado)).toEqual(["vem"]);
-    expect(eixoDoDia(agenda, 5 * 60).agora).toBeNull();
-    expect(eixoDoDia({ items: [], done: [] }, 600)).toEqual({ trechos: [], agora: fracaoDoEixo(600), feitos: 0, total: 0 });
+  it("marca o que passou e o que acontece só no dia de hoje", () => {
+    const revisao = { inicio: 870, fim: 930 };
+    expect(estadoNoTempo(revisao, 860)).toBe("vem");
+    expect(estadoNoTempo(revisao, 870)).toBe("agora");
+    expect(estadoNoTempo(revisao, 929)).toBe("agora");
+    expect(estadoNoTempo(revisao, 930)).toBe("passou");
+    expect(estadoNoTempo(revisao, null)).toBe("vem");
   });
 
-  it("diz o que acontece agora, até quando, e o próximo; em outro dia, só o intervalo", () => {
-    const google = [
-      event("a", "2026-12-23", "Reunião", "09:00", "10:00"),
-      event("b", "2026-12-23", "Revisão", "14:30", "15:30"),
-      event("c", "2026-12-23", "Academia", "18:30"),
+  it("põe a barra entre os itens na proporção do tempo e corta o que está acontecendo", () => {
+    const dia = [
+      { inicio: 540, fim: 600 }, // Reunião 09:00–10:00
+      { inicio: 870, fim: 930 }, // Revisão 14:30–15:30
+      { inicio: 1110, fim: 1170 }, // Academia 18:30–19:30
     ];
-    const agenda = dayAgenda(input({ google }), "2026-12-23");
-    expect(linhaDoAgora(eixoDoDia(agenda, 872), 872)).toEqual({
-      agora: "14:32",
-      atual: { titulo: "Revisão", ate: "15:30" },
-      proximo: { titulo: "Academia", hora: "18:30" },
-      resumo: null,
-    });
-    expect(linhaDoAgora(eixoDoDia(agenda, 20 * 60), 20 * 60)).toMatchObject({ atual: null, proximo: null });
-    expect(linhaDoAgora(eixoDoDia(agenda, null), null)?.resumo).toBe("3 compromissos · 09:00–19:30");
-    expect(linhaDoAgora({ trechos: [] }, null)).toBeNull();
+    // 14:32: dentro da Revisão, 2 de 60 minutos.
+    expect(posicaoDaBarra(dia, 872)).toEqual({ onde: "dentro", indice: 1, fracao: 2 / 60 });
+    // 15:00: metade da Revisão.
+    expect(posicaoDaBarra(dia, 900)).toEqual({ onde: "dentro", indice: 1, fracao: 0.5 });
+    // 17:00: entre o fim da Revisão (15:30) e a Academia (18:30), na metade.
+    expect(posicaoDaBarra(dia, 1020)).toEqual({ onde: "antes", indice: 2, fracao: 0.5 });
+    // 07:30: antes da Reunião, contando das 06:00.
+    expect(posicaoDaBarra(dia, 450)).toEqual({ onde: "antes", indice: 0, fracao: 0.5 });
+    expect(posicaoDaBarra(dia, 200)).toEqual({ onde: "antes", indice: 0, fracao: 0 });
+    // Depois de tudo: no fim do último.
+    expect(posicaoDaBarra(dia, 1300)).toEqual({ onde: "dentro", indice: 2, fracao: 1 });
+    // Começo cedo: conta de uma hora antes dele.
+    expect(posicaoDaBarra([{ inicio: 300, fim: 330 }], 270)).toEqual({ onde: "antes", indice: 0, fracao: 0.5 });
+    // Dois que se cruzam: o primeiro vai só até o começo do segundo.
+    expect(posicaoDaBarra([{ inicio: 600, fim: 720 }, { inicio: 630, fim: 660 }], 615)).toEqual({ onde: "dentro", indice: 0, fracao: 0.5 });
+    expect(posicaoDaBarra([{ inicio: 600, fim: 720 }, { inicio: 630, fim: 660 }], 645)).toEqual({ onde: "dentro", indice: 1, fracao: 0.5 });
+    expect(posicaoDaBarra([], 600)).toBeNull();
   });
-});
 
-describe("ordem para fazer", () => {
-  it("põe o atrasado e o que está acontecendo antes das tarefas, e o que já passou por último", () => {
-    const google = [
-      event("a", "2026-12-23", "Reunião", "09:00", "10:00"),
-      event("b", "2026-12-23", "Revisão", "14:30", "15:30"),
-      event("c", "2026-12-23", "Academia", "18:30"),
-      event("d", "2026-12-23", "Entrega"),
+  it("leva a posição para px: do topo ao ponto antes, do ponto à base dentro", () => {
+    const linhas = [
+      { topo: 0, ponto: 18, base: 36 },
+      { topo: 36, ponto: 58, base: 100 },
+      { topo: 100, ponto: 122, base: 144 },
     ];
-    const tasks = [task("1", { due_date: "2026-12-23", title: "Hoje" }), task("3", { due_date: "2026-12-21", title: "Vencida" })];
-    const agenda = dayAgenda(input({ google, tasks }), "2026-12-23");
-    const ordem = ordemParaFazer(agenda.items, 14 * 60 + 32).map(({ entry, grupo }) => [entry.title, grupo]);
-    expect(ordem).toEqual([
-      ["Vencida", "atrasado"],
-      ["Entrega", "agora"],
-      ["Revisão", "agora"],
-      ["Hoje", "fazer"],
-      ["Academia", "depois"],
-      ["Reunião", "passou"],
-    ]);
-    // Às 17:00, a academia (18:30) já entra no "agora".
-    expect(ordemParaFazer(agenda.items, 17 * 60).find(({ entry }) => entry.title === "Academia")?.grupo).toBe("agora");
-    // Em outro dia, a ordem do calendário fica como está.
-    expect(ordemParaFazer(agenda.items, null).map(({ entry }) => entry.title)).toEqual(agenda.items.map((e) => e.title));
+    expect(yDaBarra({ onde: "antes", indice: 0, fracao: 0.5 }, linhas)).toBe(9);
+    expect(yDaBarra({ onde: "dentro", indice: 1, fracao: 0.5 }, linhas)).toBe(79);
+    expect(yDaBarra({ onde: "antes", indice: 2, fracao: 0.5 }, linhas)).toBe(111);
+    expect(yDaBarra({ onde: "dentro", indice: 2, fracao: 1 }, linhas)).toBe(144);
+    // A barra desce com o tempo: 14:32 fica logo abaixo do ponto da Revisão, 15:00 mais baixo, 17:00 mais ainda.
+    const dia = [{ inicio: 540, fim: 600 }, { inicio: 870, fim: 930 }, { inicio: 1110, fim: 1170 }];
+    const ys = [872, 900, 929, 1020, 1100, 1200].map((now) => yDaBarra(posicaoDaBarra(dia, now)!, linhas));
+    expect(ys[0]).toBeGreaterThan(58);
+    expect(ys[0]).toBeLessThan(60);
+    for (let i = 1; i < ys.length; i += 1) expect(ys[i]).toBeGreaterThan(ys[i - 1]);
   });
 });
 

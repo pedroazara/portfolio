@@ -277,15 +277,15 @@
 }
 
 /* As linhas do dia entram em foco na ordem de leitura (só enquanto o painel entra). */
-.pn-tr-panel[data-entrando] .pn-eixo,
+.pn-tr-panel[data-entrando] .pn-sem-hora-rot,
 .pn-tr-panel[data-entrando] .pn-list > li,
 .pn-tr-panel[data-entrando] .pn-add-row {
   animation: pn-linha 240ms var(--pn-curva) backwards;
   animation-delay: calc(60ms + var(--i, 0) * 18ms);
 }
 
-.pn-tr-panel[data-entrando] .pn-eixo {
-  --i: 0;
+.pn-tr-panel[data-entrando] .pn-sem-hora-rot {
+  --i: 6;
 }
 
 .pn-tr-panel[data-entrando] .pn-list > li:nth-child(1) { --i: 1; }
@@ -318,61 +318,6 @@
 
 .pn-sinal-envelope {
   animation: sinal-envelope 500ms ease-out 900ms both;
-}
-
-/* No eixo de agora a onda está viva por uns segundos (o envelope corre e o ponto
-   pulsa três vezes) e depois sossega; volta ao apontar o eixo e ao voltar à aba. */
-.pn-eixo[data-today] .pn-sinal-envelope path {
-  animation: pn-marcha 1800ms linear 3;
-}
-
-.pn-eixo[data-today]:hover .pn-sinal-envelope path {
-  animation-name: pn-marcha-de-novo;
-}
-
-@keyframes pn-marcha {
-  to {
-    stroke-dashoffset: -9;
-  }
-}
-
-@keyframes pn-marcha-de-novo {
-  to {
-    stroke-dashoffset: -9;
-  }
-}
-
-.pn-sinal-live-ring {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: pn-pulso 2400ms ease-out 900ms 3;
-}
-
-.pn-eixo[data-today]:hover .pn-sinal-live-ring {
-  animation-name: pn-pulso-de-novo;
-  animation-delay: 0ms;
-}
-
-@keyframes pn-pulso {
-  0% {
-    opacity: 0.8;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(3.6);
-  }
-}
-
-@keyframes pn-pulso-de-novo {
-  0% {
-    opacity: 0.8;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(3.6);
-  }
 }
 
 /* ------------------------------------------------------------ marcar como feito */

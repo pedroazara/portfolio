@@ -7,7 +7,7 @@ import ItemRow from "./ItemRow";
 import DateMenu from "./DateMenu";
 import CalendarGrid, { CalendarBar, type CalendarView } from "./CalendarGrid";
 import Trilhos from "./Trilhos";
-import EixoAgora from "./EixoAgora";
+import LinhaDoTempo from "./LinhaDoTempo";
 import MapaSemanas from "./MapaSemanas";
 import Lead from "./Lead";
 import NewDayItemDialog from "./NewDayItemDialog";
@@ -20,7 +20,6 @@ import { useStudyToggle } from "./useStudyToggle";
 import { useToday } from "./useToday";
 import { useFocusRescue } from "./useFocusRescue";
 import { useTaskOverrides } from "./useTaskOverrides";
-import { useNowMinutes } from "./useNow";
 import { useGoogleAgenda } from "../../hooks/useGoogleAgenda";
 import type { StudyPlanState } from "../../hooks/useStudyPlan";
 import type { DailyTipsState } from "../../hooks/useDailyTips";
@@ -51,7 +50,7 @@ import {
 } from "../../lib/painelCalendar";
 import { formatarData, isoWeek } from "../../lib/painelDate";
 import { todayLead } from "../../lib/painelLead";
-import { eixoDoDia, minutosDe, ordemParaFazer, type GrupoDoDia } from "../../lib/painelEixo";
+import { partesDoDia, type EstadoNoTempo } from "../../lib/painelTempo";
 import { dueLabel, projectNickname } from "../../lib/painelTasks";
 import {
   dayPhrase,
@@ -99,7 +98,8 @@ function relativeDay(day: string, today: string): string {
 
 /**
  * Hoje: o título do dia com a frase de abertura, a captura e a semana em
- * trilhos — o dia aberto é a lista do dia, com o eixo de agora no topo.
+ * trilhos — o dia aberto é a lista do dia: as atrasadas, a linha do tempo
+ * (o que tem hora, com a barra de agora) e o que não tem hora.
  * Embaixo, o mapa das semanas (feito e por vir), as tarefas sem data e a
  * coluna de Estudo, Hábitos, Prazos e Dicas. "Mês" troca os trilhos pela
  * grade do mês em palavras, com a lista ao lado. Um dia escolhido só: as
@@ -126,7 +126,6 @@ export default function TodayPage({
   const [reading, setReading] = useState<DailyUpdate[] | null>(null);
   // Sem data: aberto por padrão quando é curto (até 5); depois, como a pessoa deixou.
   const [undatedChoice, setUndatedOpen] = useState<boolean | null>(null);
-  const now = useNowMinutes();
   const [newTask, setNewTask] = useState("");
   const [openTask, setOpenTask] = useState<AdminTask | null>(null);
   const [movingLate, setMovingLate] = useState(false);
@@ -399,7 +398,7 @@ export default function TodayPage({
   );
   const firstLate = agenda.items.find((entry) => entry.kind === "estudo" && entry.lateFrom);
 
-  const renderEntry = (entry: CalendarEntry, grupo?: GrupoDoDia) => {
+  const renderEntry = (entry: CalendarEntry, tempo?: EstadoNoTempo) => {
     const ref = entry.ref;
     if (ref.type === "schedule") {
       const late = entry.lateFrom && !entry.done;
@@ -435,19 +434,19 @@ export default function TodayPage({
     }
     if (ref.type === "google") {
       const { event } = ref;
-      // No dia de hoje, o compromisso que está acontecendo leva "agora" no acento.
-      const start = minutosDe(entry.time);
-      const end = start === null ? null : Math.max(start + 15, minutosDe(entry.endTime) ?? start + 60);
-      const happening = isToday && !entry.allDay && start !== null && end !== null && start <= now && now < end;
+      // Na linha do tempo: a hora na coluna da esquerda, com o fim embaixo; o
+      // de dia inteiro diz "dia". No dia de hoje, o que está acontecendo leva
+      // "agora" e o que já passou fica apagado.
       return (
         <ItemRow
           key={entry.key}
           kind={entry.kind}
-          dim={grupo === "passou"}
-          flag={happening ? <span className="pn-now-flag">agora</span> : undefined}
-          time={entry.allDay ? "dia" : entry.time}
-          timeAt="end"
-          timeEnd={!entry.allDay && entry.endTime ? `–${entry.endTime}` : undefined}
+          dim={tempo === "passou"}
+          tempo={tempo}
+          flag={tempo === "agora" ? <span className="pn-now-flag">agora</span> : undefined}
+          time={entry.allDay || !entry.time ? "dia" : entry.time}
+          timeAt="lead"
+          timeEnd={!entry.allDay && entry.endTime ? entry.endTime : undefined}
           title={
             event.link ? (
               <a className="pn-item-link" href={event.link} target="_blank" rel="noopener noreferrer">
@@ -499,7 +498,7 @@ export default function TodayPage({
         key={entry.key}
         kind={entry.kind}
         time="prazo"
-        timeAt="end"
+        timeAt="lead"
         title={
           <Link className="pn-item-link" to={projectHref(ref.project.id)}>
             {entry.title.replace(/^Prazo: /, "")}
@@ -540,15 +539,21 @@ export default function TodayPage({
       </p>
     ) : null;
 
-  // Em ordem de fazer: no dia de hoje, o atrasado e o que está acontecendo
-  // primeiro; o que já passou vai para o fim, apagado (ordemParaFazer).
-  const ordered = ordemParaFazer(agenda.items, isToday ? now : null);
-  const pendingRows = ordered.filter(({ grupo }) => grupo !== "passou").map(({ entry, grupo }) => renderEntry(entry, grupo));
-  const pastRows = ordered.filter(({ grupo }) => grupo === "passou").map(({ entry, grupo }) => renderEntry(entry, grupo));
-  // O que já passou e o que já foi feito vão juntos para o fim, depois de uma
-  // divisória que diz o que são ("já passou · feito", só as partes que existem).
-  const pastLabel = [pastRows.length ? "já passou" : "", agenda.done.length ? "feito" : ""].filter(Boolean).join(" · ");
-  const hasAbove = pendingRows.length > 0 || agenda.moreOverdue > 0 || agenda.moreDoing > 0;
+  // A lista do dia em partes: as atrasadas no topo (o que pede ação primeiro
+  // e precisa caber na dobra), a linha do tempo (dia inteiro e o que tem
+  // hora, com a barra de agora) e o bloco sem hora (estudo, a fazer, fazendo
+  // e, por último, o que já foi feito).
+  const partes = partesDoDia(agenda.items);
+  const freeRow = agenda.free && !agenda.items.length;
+  const pendingUntimed = partes.semHora.length + (agenda.moreDoing > 0 ? 1 : 0) + (freeRow ? 1 : 0);
+  const aboveUntimed = partes.atrasadas.length > 0 || agenda.moreOverdue > 0 || partes.diaInteiro.length > 0 || partes.comHora.length > 0;
+  const moreRow = (key: string, body: React.ReactNode) => (
+    <li key={key} className="pn-item pn-row pn-item-more">
+      <span className="pn-check pn-check-none" aria-hidden="true" />
+      <span className="pn-row-time pn-row-bar" aria-hidden="true" />
+      {body}
+    </li>
+  );
 
   const listLabel = isToday ? "Lista de hoje" : `Lista de ${formatDayTitle(selected, today)}`;
   const listBody = (
@@ -573,20 +578,12 @@ export default function TodayPage({
               </button>
             </p>
           )}
-          {(agenda.free || agenda.items.length > 0 || agenda.done.length > 0) && (
-            <ul className="pn-list">
-              {agenda.free && !agenda.items.length && (
-                <li className="pn-item pn-row pn-item-free">
-                  <span className="pn-check pn-check-none" aria-hidden="true" />
-                  <span className="pn-row-time pn-row-bar" aria-hidden="true" />
-                  <span className="pn-item-body pn-free-word">livre</span>
-                </li>
-              )}
-              {pendingRows}
-              {agenda.moreOverdue > 0 && (
-                <li className="pn-item pn-row pn-item-more">
-                  <span className="pn-check pn-check-none" aria-hidden="true" />
-                  <span className="pn-row-time pn-row-bar" aria-hidden="true" />
+          {(partes.atrasadas.length > 0 || agenda.moreOverdue > 0) && (
+            <ul className="pn-list pn-dia-atrasadas">
+              {partes.atrasadas.map((entry) => renderEntry(entry))}
+              {agenda.moreOverdue > 0 &&
+                moreRow(
+                  "mais-vencidas",
                   <span className="pn-item-body">
                     +{agenda.moreOverdue} {agenda.moreOverdue === 1 ? "vencida" : "vencidas"} ·{" "}
                     <button
@@ -597,26 +594,43 @@ export default function TodayPage({
                     >
                       Passar todas para hoje
                     </button>
-                  </span>
-                </li>
-              )}
-              {agenda.moreDoing > 0 && (
-                <li className="pn-item pn-row pn-item-more">
-                  <span className="pn-check pn-check-none" aria-hidden="true" />
-                  <span className="pn-row-time pn-row-bar" aria-hidden="true" />
-                  <Link className="pn-link pn-item-body" to={path("ideias")}>
-                    +{agenda.moreDoing} em andamento
-                  </Link>
-                </li>
-              )}
-              {pastLabel && hasAbove && (
-                <li className="pn-list-sep" aria-hidden="true">
-                  {pastLabel}
-                </li>
-              )}
-              {pastRows}
-              {agenda.done.map((entry) => renderEntry(entry))}
+                  </span>,
+                )}
             </ul>
+          )}
+          <LinhaDoTempo diaInteiro={partes.diaInteiro} comHora={partes.comHora} hoje={isToday} render={renderEntry} />
+          {(pendingUntimed > 0 || agenda.done.length > 0) && (
+            <div className="pn-sem-hora">
+              {/* Um rótulo só: "sem hora" antes do que falta, ou "feito" se só sobrou o feito. */}
+              {aboveUntimed && (
+                <p className="pn-list-sep pn-sem-hora-rot" data-so-feito={pendingUntimed === 0 || undefined} aria-hidden="true">
+                  {pendingUntimed > 0 ? "sem hora" : "feito"}
+                </p>
+              )}
+              <ul className="pn-list">
+                {freeRow && (
+                  <li className="pn-item pn-row pn-item-free">
+                    <span className="pn-check pn-check-none" aria-hidden="true" />
+                    <span className="pn-row-time pn-row-bar" aria-hidden="true" />
+                    <span className="pn-item-body pn-free-word">livre</span>
+                  </li>
+                )}
+                {partes.semHora.map((entry) => renderEntry(entry))}
+                {agenda.moreDoing > 0 &&
+                  moreRow(
+                    "mais-fazendo",
+                    <Link className="pn-link pn-item-body" to={path("ideias")}>
+                      +{agenda.moreDoing} em andamento
+                    </Link>,
+                  )}
+                {pendingUntimed > 0 && agenda.done.length > 0 && (
+                  <li className="pn-list-sep" aria-hidden="true">
+                    feito
+                  </li>
+                )}
+                {agenda.done.map((entry) => renderEntry(entry))}
+              </ul>
+            </div>
           )}
           {empty && <p className="pn-empty pn-free-word">livre</p>}
         </>
@@ -695,8 +709,6 @@ export default function TodayPage({
       </div>
   );
 
-  const eixo = useMemo(() => eixoDoDia(agenda, isToday ? now : null), [agenda, isToday, now]);
-  const eixoEl = !firstLoad ? <EixoAgora eixo={eixo} now={isToday ? now : null} /> : null;
   const headAside =
     checkable > 0 ? (
       <span className="pn-tr-count pn-mono">
@@ -705,13 +717,10 @@ export default function TodayPage({
     ) : null;
   /** A lista do dia: a mesma no dia aberto dos trilhos e no cartão embaixo do mês. */
   const dayContent = (
-    <>
-      {eixoEl}
-      <section className="pn-tr-list" aria-label={listLabel}>
-        {listBody}
-        {addRow}
-      </section>
-    </>
+    <section className="pn-tr-list" aria-label={listLabel}>
+      {listBody}
+      {addRow}
+    </section>
   );
 
   // Mês: o mesmo dia aberto, num cartão logo abaixo da grade.
@@ -773,12 +782,8 @@ export default function TodayPage({
             selected={selected}
             onSelect={(day) => pick(day, true)}
             headAside={headAside}
-            eixo={eixoEl}
           >
-            <section className="pn-tr-list" aria-label={listLabel}>
-              {listBody}
-              {addRow}
-            </section>
+            {dayContent}
           </Trilhos>
         ) : (
           <CalendarGrid

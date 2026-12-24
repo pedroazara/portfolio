@@ -245,10 +245,10 @@ test("the day arrows, the Google events of the day and the Month view move toget
   await page.goto("/admin/painel?dev");
   const list = dayList(page);
   await expect(list.getByText("Reunião do grupo de pesquisa", { exact: true })).toBeVisible();
-  // A hora do compromisso, à direita da linha: começo e fim.
+  // A hora do compromisso, na coluna da esquerda da linha do tempo: começo e, embaixo, o fim.
   await expect(
-    list.getByRole("listitem").filter({ hasText: "Reunião do grupo de pesquisa" }).locator(".pn-item-when"),
-  ).toHaveText("09:00–10:00");
+    list.getByRole("listitem").filter({ hasText: "Reunião do grupo de pesquisa" }).locator(".pn-row-hora"),
+  ).toHaveText(["09:00", "10:00"]);
   await expect(page.getByRole("heading", { level: 2, name: "21–27 dez" })).toBeVisible();
   // 25/12 tem a aula da prévia: não é "livre".
   await expect(page.getByRole("button", { name: /^Sexta, 25 de dezembro\./ })).toBeVisible();
@@ -333,6 +333,11 @@ for (const [width, dark] of [[390, false], [320, true]] as const) {
     expect(await fits()).toBe(true);
     await page.screenshot({ path: `test-results/hoje-${width}${dark ? "-dark" : ""}.png`, fullPage: true });
 
+    // A barra de agora também no celular, dentro do cartão do dia e sem passar da tela.
+    const nowBar = await page.locator(".pn-tr-col[data-open] .pn-agora-linha").boundingBox();
+    const dayCard = await page.locator(".pn-tr-col[data-open]").boundingBox();
+    expect(nowBar!.x).toBeGreaterThan(dayCard!.x);
+    expect(nowBar!.x + nowBar!.width).toBeLessThanOrEqual(Math.min(width, dayCard!.x + dayCard!.width));
     const check = dayList(page).getByRole("button", { name: /^Concluir Sessão 1 · / });
     const box = await check.boundingBox();
     expect(box!.width).toBeGreaterThanOrEqual(40);
@@ -457,7 +462,30 @@ test("every task of the day has Data, the menu works from the keyboard and the f
   await expect(list.getByRole("button", { name: "Concluir Mandar o resumo", exact: true })).toBeFocused();
 });
 
-test("the open rail has the now axis with what is happening and what comes next, and another day has the axis without the wave", async ({ page }) => {
+/** Posição vertical do centro de um elemento, em px da página. */
+const centerY = (page: Page, selector: string) =>
+  page.locator(selector).first().evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    return box.top + box.height / 2;
+  });
+
+/** O topo, o ponto (centro da hora de começo) e a base de cada linha com hora. */
+const timedRows = (page: Page) =>
+  page.locator(".pn-tr-col[data-open] .pn-tempo li[data-tempo]").evaluateAll((rows) =>
+    rows.map((row) => {
+      const box = row.getBoundingClientRect();
+      const hora = row.querySelector(".pn-row-hora")!.getBoundingClientRect();
+      return {
+        title: row.querySelector(".pn-item-title")!.textContent,
+        tempo: row.getAttribute("data-tempo"),
+        top: box.top,
+        node: hora.top + hora.height / 2,
+        bottom: box.bottom,
+      };
+    }),
+  );
+
+test("the timed part of the open day is the timeline itself, with the now bar between the items, and another day has no bar", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await seedTasks(page, [
     task("t-a", "Revisar a introdução", "todo", "2026-12-26"),
@@ -466,52 +494,110 @@ test("the open rail has the now axis with what is happening and what comes next,
   await page.goto("/admin/painel?dev");
   const openRail = page.locator(".pn-tr-col[data-open]");
   await expect(openRail).toHaveCount(1);
-  // O dia aberto é hoje: a cabeça do trilho é o botão do dia, marcado.
   await expect(openRail.getByRole("button", { name: "Sábado, 26 de dezembro, hoje.", exact: true })).toHaveAttribute("aria-pressed", "true");
-  const axis = openRail.locator(".pn-eixo");
-  // O único contador do dia fica na cabeça do dia aberto; o eixo diz o que o desenho mostra.
+  // Nada de eixo nem de linha "agora · próximo" no topo: o único contador fica na cabeça do dia.
+  await expect(page.locator(".pn-eixo")).toHaveCount(0);
+  await expect(openRail.getByText(/^próximo/)).toHaveCount(0);
   await expect(openRail.locator(".pn-tr-count")).toHaveText("1/2 feitos");
-  // Duas linhas fixas, rótulo e nome: o que acontece agora (ou "livre") e o que vem depois.
-  const linha = axis.locator(".pn-eixo-linha");
-  await expect(linha.locator(".pn-eixo-rot")).toHaveText([/^agora 10:00$/, /^próximo( \d\d:\d\d)?$/]);
-  await expect(linha.locator(".pn-eixo-txt").first()).toHaveText(/^(.+ até \d\d:\d\d|livre)$/);
-  await expect(linha.locator(".pn-eixo-txt").nth(1)).toHaveText(/^(.+|nada mais marcado hoje)$/);
-  // As duas linhas não quebram: cada uma tem a altura de uma linha de texto.
-  const rows = await linha.locator(".pn-eixo-txt").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-  expect(rows.every((h) => h < 24)).toBe(true);
-  // A onda é "agora": só no eixo de hoje, nunca sobre os trilhos.
+  // A onda é "agora" só no trilho do celular: nunca sobre os trilhos do largo.
   await expect(page.locator(".pn-tr-signal")).toHaveCount(0);
-  // Às 10:00 o pacote de onda está no eixo, depois das 06:00 e antes do meio-dia.
-  await expect(axis.locator(".pn-sinal-carrier")).toHaveCount(1);
-  // Os trechos vêm por cima do pacote: o compromisso de agora não fica coberto pela onda.
-  const order = await axis.evaluate((node) => {
-    const all = Array.from(node.querySelectorAll("svg *"));
-    const carrier = all.findIndex((el) => el.classList.contains("pn-sinal-carrier"));
-    const spans = all.map((el, i) => (el.classList.contains("pn-sinal-span") ? i : -1)).filter((i) => i >= 0);
-    return { carrier, firstSpan: Math.min(...spans) };
-  });
-  expect(order.firstSpan).toBeGreaterThan(order.carrier);
-  const where = await axis.evaluate((node) => {
-    const svg = node.querySelector("svg")!.getBoundingClientRect();
-    const dot = node.querySelector(".pn-sinal-live-dot")!.getBoundingClientRect();
-    return (dot.left + dot.width / 2 - svg.left) / svg.width;
-  });
-  // 10:00 no eixo de 06 a 24 h: (10 − 6) / 18.
-  expect(where).toBeCloseTo(4 / 18, 1);
-  // Os compromissos da prévia com hora viram trechos no eixo.
-  expect(await axis.locator(".pn-sinal-span").count()).toBeGreaterThan(0);
 
-  // Outro dia: o eixo continua (com os compromissos dele), sem o pacote de agora nem "hoje".
+  const list = dayList(page);
+  const tempo = list.locator(".pn-tempo");
+  // O de dia inteiro fica no topo, antes da régua, com "dia" na coluna das horas.
+  const allDay = tempo.getByRole("listitem").filter({ hasText: "Entrega do relatório de óptica" });
+  await expect(allDay.locator(".pn-row-hora")).toHaveText("dia");
+  await expect(allDay).not.toHaveAttribute("data-tempo");
+  // Os compromissos com hora, em ordem, com a hora em mono à esquerda (e o fim embaixo).
+  const timed = tempo.locator("li[data-tempo]");
+  await expect(timed.locator(".pn-item-title")).toHaveText([
+    "Reunião do grupo de pesquisa",
+    "Revisão do projeto do telescópio",
+    "Academia",
+  ]);
+  await expect(timed.locator(".pn-row-hora:not(.pn-row-hora-fim)")).toHaveText(["09:00", "14:30", "18:30"]);
+  await expect(timed.first().locator(".pn-row-hora-fim")).toHaveText("10:00");
+  const order = await tempo.evaluate((node) => {
+    const rows = Array.from(node.querySelectorAll("li"));
+    return rows.findIndex((row) => !row.hasAttribute("data-tempo")) < rows.findIndex((row) => row.hasAttribute("data-tempo"));
+  });
+  expect(order).toBe(true);
+  // Às 10:00 a reunião (09:00–10:00) já passou: apagada, acima da barra; o resto vem depois.
+  expect((await timedRows(page)).map((row) => row.tempo)).toEqual(["passou", "vem", "vem"]);
+  await expect(timed.first()).toHaveAttribute("data-dim", "true");
+  await expect(list.locator(".pn-now-flag")).toHaveCount(0);
+  // A régua corre do primeiro compromisso ao fim do último.
+  const rule = await tempo.locator(".pn-tempo-regua").boundingBox();
+  const rows = await timedRows(page);
+  expect(rule!.height).toBeGreaterThan(rows[2].bottom - rows[0].top - 2);
+  // A barra de agora: uma só, com a hora em mono, logo depois da reunião e antes do ponto da revisão.
+  const bar = tempo.locator(".pn-agora");
+  await expect(bar).toHaveCount(1);
+  await expect(bar.locator(".pn-agora-hora")).toHaveText("10:00");
+  const y = await centerY(page, ".pn-tr-col[data-open] .pn-agora-ponto");
+  expect(y).toBeGreaterThanOrEqual(rows[0].bottom - 1.5);
+  expect(y).toBeLessThan(rows[1].node);
+  // O que não tem hora vem depois, num bloco com rótulo mono; o feito, por último.
+  const untimed = list.locator(".pn-sem-hora");
+  await expect(untimed.locator(".pn-sem-hora-rot")).toHaveText("sem hora");
+  await expect(untimed.getByRole("listitem").first()).toContainText("Revisar a introdução");
+  await expect(untimed.locator("li.pn-list-sep")).toHaveText("feito");
+  await expect(untimed.getByRole("listitem").last()).toContainText("Mandar o resumo");
+
+  // Outro dia: a lista com hora em ordem, sem barra e sem nada apagado.
   await page.getByRole("button", { name: /^Domingo, 27 de dezembro\. / }).click();
-  const sundayAxis = page.locator(".pn-tr-col[data-open] .pn-eixo");
   await expect(page.getByRole("heading", { level: 1, name: "Domingo, 27 de dezembro" })).toBeVisible();
-  await expect(sundayAxis.locator(".pn-sinal-carrier")).toHaveCount(0);
-  await expect(sundayAxis.locator(".pn-sinal-live-dot")).toHaveCount(0);
-  await expect(sundayAxis.locator(".pn-eixo-linha")).toHaveText(/^\d+ compromissos? · \d\d:\d\d–\d\d:\d\d$/);
-  expect(await sundayAxis.locator(".pn-sinal-span").count()).toBeGreaterThan(0);
+  const sunday = dayList(page, "Lista de Domingo, 27 de dezembro").locator(".pn-tempo");
+  await expect(sunday.locator(".pn-agora")).toHaveCount(0);
+  await expect(sunday.locator("li[data-tempo] .pn-row-hora:not(.pn-row-hora-fim)")).toHaveText(["08:00", "11:00", "15:00", "19:30"]);
+  await expect(sunday.locator("li[data-dim]")).toHaveCount(0);
+  await expect(sunday.locator('li[data-tempo]:not([data-tempo="vem"])')).toHaveCount(0);
   // Só um trilho aberto, e o de hoje volta a ser um botão fechado com o que tem.
   await expect(page.locator(".pn-tr-col[data-open]")).toHaveCount(1);
   await expect(page.getByRole("button", { name: /^Sábado, 26 de dezembro, hoje\. / })).toContainText("Revisar a introdução");
+});
+
+test("the now bar goes down by itself as the clock moves, cutting the event that is happening", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // O relógio anda (o beforeEach o deixa parado): 14:32, dois minutos depois do começo da revisão.
+  await page.clock.install({ time: new Date("2026-12-26T14:32:00-03:00") });
+  await seedTasks(page, [task("t-a", "Revisar a introdução", "todo", "2026-12-26")]);
+  await page.goto("/admin/painel?dev");
+  const tempo = dayList(page).locator(".pn-tempo");
+  const hora = tempo.locator(".pn-agora-hora");
+  const barY = () => centerY(page, ".pn-tr-col[data-open] .pn-agora-ponto");
+  await expect(hora).toHaveText("14:32");
+  // A revisão está acontecendo: destaque, "agora", e a barra corta a linha logo abaixo do ponto dela.
+  const revisao = tempo.getByRole("listitem").filter({ hasText: "Revisão do projeto do telescópio" });
+  await expect(revisao).toHaveAttribute("data-tempo", "agora");
+  await expect(revisao.locator(".pn-now-flag")).toHaveText("agora");
+  let rows = await timedRows(page);
+  const at1432 = await barY();
+  expect(at1432).toBeGreaterThanOrEqual(rows[1].node);
+  expect(at1432).toBeLessThan(rows[1].node + (rows[1].bottom - rows[1].node) * 0.1);
+  // O rótulo de agora cobre o "14:30": ele sai da frente.
+  await expect(revisao.locator(".pn-row-hora").first()).toHaveAttribute("data-coberta", "");
+
+  // 15:00: metade da revisão. A barra desceu sem a lista se refazer (a mesma linha continua no DOM).
+  await revisao.evaluate((node) => ((node as HTMLElement & { marca?: number }).marca = 1));
+  await page.clock.runFor("28:00");
+  await expect(hora).toHaveText("15:00");
+  rows = await timedRows(page);
+  const at1500 = await barY();
+  expect(at1500).toBeGreaterThan(at1432);
+  expect(Math.abs(at1500 - (rows[1].node + (rows[1].bottom - rows[1].node) * 0.5))).toBeLessThan(1.5);
+  expect(await revisao.evaluate((node) => (node as HTMLElement & { marca?: number }).marca)).toBe(1);
+
+  // 17:00: a revisão passou (apagada, acima da barra) e a barra está entre ela e a academia, na metade.
+  await page.clock.runFor("02:00:00");
+  await expect(hora).toHaveText("17:00");
+  await expect(revisao).toHaveAttribute("data-tempo", "passou");
+  await expect(revisao.locator(".pn-now-flag")).toHaveCount(0);
+  rows = await timedRows(page);
+  const at1700 = await barY();
+  expect(at1700).toBeGreaterThan(rows[1].bottom - 1);
+  expect(Math.abs(at1700 - (rows[1].bottom + (rows[2].node - rows[1].bottom) * 0.5))).toBeLessThan(1.5);
+  expect(at1700).toBeLessThan(rows[2].node);
 });
 
 test("the rails: short cards on a 1 px rail, a wide open day with what to do first, and past days as a date with an amber dot", async ({ page }) => {
@@ -533,8 +619,8 @@ test("the rails: short cards on a 1 px rail, a wide open day with what to do fir
   expect(lateBox.y + lateBox.height).toBeLessThanOrEqual(768);
   // Tarefa sem hora não tem "—" na coluna de hora.
   await expect(lateRow.locator(".pn-row-time")).toHaveText("");
-  // A hora fica à direita; à esquerda só a barra do tipo, e todo título começa
-  // no mesmo x, colado nela (sem a coluna vazia de antes).
+  // Todo título começa no mesmo x, colado na barra do tipo (ou no ponto da
+  // régua, na linha do tempo), sem coluna vazia no meio.
   const lefts = await list.locator(".pn-item-title").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
   expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThan(1);
   const gap = await lateRow.evaluate((row) => {
@@ -542,24 +628,35 @@ test("the rails: short cards on a 1 px rail, a wide open day with what to do fir
     return row.querySelector(".pn-item-title")!.getBoundingClientRect().left - bar.right;
   });
   expect(gap).toBeLessThanOrEqual(16);
-  const timed = list.locator("li:has(.pn-item-when)").first();
-  await expect(timed.locator(".pn-item-when")).toHaveText(/^(\d\d:\d\d(–\d\d:\d\d)?|dia|\d+h\d*|\d+ min)$/);
-  const whenBox = (await timed.locator(".pn-item-when").boundingBox())!;
+  // Na linha do tempo a hora fica na coluna da esquerda, antes da régua e do título.
+  const timed = list.locator(".pn-tempo li[data-tempo]").first();
+  await expect(timed.locator(".pn-row-hora").first()).toHaveText(/^\d\d:\d\d$/);
+  const leadBox = (await timed.locator(".pn-row-lead").boundingBox())!;
   const titleBox = (await timed.locator(".pn-item-title").boundingBox())!;
-  expect(whenBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
-  // O que já foi feito vem no fim, depois de uma divisória que diz o que é.
-  const sep = list.locator(".pn-list-sep");
-  await expect(sep).toHaveText(/(^|· )feito$/);
-  const order = await list.evaluate((ul) => {
-    const kids = Array.from(ul.querySelector(".pn-list")!.children);
+  expect(leadBox.x + leadBox.width).toBeLessThanOrEqual(titleBox.x);
+  // A ordem: a atrasada no topo, a linha do tempo, "sem hora" e, por último, depois de "feito", o feito.
+  const order = await list.evaluate((section) => {
+    const all = Array.from(section.querySelectorAll("li, .pn-sem-hora-rot, .pn-tempo"));
+    const at = (test: (el: Element) => boolean) => all.findIndex(test);
     return {
-      sep: kids.findIndex((el) => el.classList.contains("pn-list-sep")),
-      done: kids.findIndex((el) => el.textContent?.includes("Mandar o resumo")),
-      late: kids.findIndex((el) => el.textContent?.includes("Pagar inscrição")),
+      late: at((el) => el.tagName === "LI" && Boolean(el.textContent?.includes("Pagar inscrição"))),
+      tempo: at((el) => el.classList.contains("pn-tempo")),
+      label: at((el) => el.classList.contains("pn-sem-hora-rot")),
+      todo: at((el) => el.tagName === "LI" && Boolean(el.textContent?.includes("Revisar a introdução"))),
+      sep: at((el) => el.classList.contains("pn-list-sep") && !el.classList.contains("pn-sem-hora-rot")),
+      done: at((el) => el.tagName === "LI" && Boolean(el.textContent?.includes("Mandar o resumo"))),
     };
   });
-  expect(order.late).toBeLessThan(order.sep);
+  expect(order.late).toBeGreaterThanOrEqual(0);
+  expect(order.late).toBeLessThan(order.tempo);
+  expect(order.tempo).toBeLessThan(order.label);
+  expect(order.label).toBeLessThan(order.todo);
+  expect(order.todo).toBeLessThan(order.sep);
   expect(order.sep).toBeLessThan(order.done);
+  await expect(list.locator(".pn-sem-hora-rot")).toHaveText("sem hora");
+  await expect(list.locator(".pn-list-sep:not(.pn-sem-hora-rot)")).toHaveText("feito");
+  // A barra de agora também cabe na dobra.
+  expect(await centerY(page, ".pn-tr-col[data-open] .pn-agora-ponto")).toBeLessThanOrEqual(768);
 
   // O dia aberto é largo (≥ 460 px) e a etiqueta fica na linha do título.
   const openBox = (await openRail.boundingBox())!;
@@ -698,11 +795,11 @@ for (const motion of ["reduce", "no-preference"] as const) {
     await expect(page.getByRole("heading", { level: 1, name: "Sábado, 26 de dezembro" })).toBeVisible();
 
     if (motion === "reduce") {
-      // Nada está em movimento: nenhuma animação nem transição rodando.
+      // Nada está em movimento: nenhuma animação nem transição rodando (nem o pulso do ponto de agora).
       const running = await page.evaluate(() =>
-        document.getAnimations().filter((animation) => animation.playState === "running").length,
+        document.getAnimations().filter((animation) => animation.playState === "running").map((a) => `${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty} ${(a.effect as KeyframeEffect)?.target?.className}`),
       );
-      expect(running).toBe(0);
+      expect(running).toEqual([]);
     } else {
       // Nenhuma animação é infinita: até o pulso e o envelope do eixo param depois de três voltas.
       const infinite = await page.evaluate(
@@ -726,7 +823,7 @@ for (const motion of ["reduce", "no-preference"] as const) {
         ".pn-palavra",
         ".pn-tr-panel",
         ".pn-tr-panel .pn-list > li:not(.pn-now)",
-        ".pn-eixo",
+        ".pn-tempo",
         ".pn-tr-board",
         ".pn-tr-col",
         ".pn-mapa-cell",
@@ -748,6 +845,21 @@ for (const motion of ["reduce", "no-preference"] as const) {
       return [...new Set(problems)];
     });
     expect(hidden).toEqual([]);
+    // A barra de agora em repouso: inteira à vista, o brilho que corre a linha já apagado e o
+    // pulso do ponto parado. Com movimento reduzido ela só se reposiciona, sem transição.
+    const bar = await page.locator(".pn-tr-col[data-open] .pn-agora").evaluate((node) => {
+      const style = (selector: string, pseudo?: string) => getComputedStyle(node.querySelector(selector)!, pseudo);
+      return {
+        line: style(".pn-agora-linha").opacity,
+        dot: style(".pn-agora-ponto").opacity,
+        label: style(".pn-agora-hora").opacity,
+        glow: style(".pn-agora-brilho").opacity,
+        pulse: style(".pn-agora-ponto", "::after").opacity,
+        transition: getComputedStyle(node).transitionDuration,
+      };
+    });
+    expect(bar).toMatchObject({ line: "1", dot: "1", label: "1", glow: "0", pulse: "0" });
+    if (motion === "reduce") expect(bar.transition).toBe("0s");
     // Marcar como feito: a linha feita leva a marca do ✓ que se desenha (com movimento) e fica marcada.
     await dayList(page).getByRole("button", { name: "Concluir Revisar a introdução", exact: true }).click();
     const doneRow = dayList(page).getByRole("listitem").filter({ hasText: "Revisar a introdução" });
