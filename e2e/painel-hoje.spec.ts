@@ -169,9 +169,6 @@ test("a late task moves with Data, a day picked in the grid takes a new task, an
   await expect(page.getByRole("status").filter({ hasText: "Tarefa para dom 27" })).toBeVisible();
   await expect(sunday.getByRole("button", { name: "Ligar para a gráfica", exact: true })).toBeVisible();
   await expect.poll(async () => (await storedTasks(page)).find(item => item.title === "Ligar para a gráfica")?.due_date).toBe("2026-12-27");
-  // Quatro compromissos de prévia em dom 27 e as duas tarefas.
-  // O nome do dia começa pela data e segue com o que está escrito nele (3 linhas e "+3").
-  await expect(page.getByRole("button", { name: /^Domingo, 27 de dezembro\. / })).toContainText("+3");
 
   // Sem data: recolhido, com o botão Data (domingo é "Amanhã", não aparece duas vezes).
   const undated = page.getByRole("button", { name: "Sem data (1)", exact: true });
@@ -189,6 +186,12 @@ test("a late task moves with Data, a day picked in the grid takes a new task, an
   await page.getByRole("button", { name: "Hoje", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Sábado, 26 de dezembro" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Hoje", exact: true })).toHaveCount(0);
+  // Fechado, o trilho de domingo mostra o que tem: quatro compromissos de prévia e as três
+  // tarefas. O nome do dia começa pela data e segue com o que está escrito nele (5 linhas e "+2").
+  const sundayRail = page.getByRole("button", { name: /^Domingo, 27 de dezembro\. / });
+  await expect(sundayRail).toHaveAttribute("aria-pressed", "false");
+  await expect(sundayRail).toContainText("Pagar inscrição");
+  await expect(sundayRail).toContainText("+2 itens");
   await list.getByRole("button", { name: "Concluir Slides da banca", exact: true }).click();
   const done = page.getByRole("status").filter({ hasText: "Tarefa feita" });
   await expect(done).toBeVisible();
@@ -431,3 +434,180 @@ test("every task of the day has Data, the menu works from the keyboard and the f
   // A tarefa saiu da lista; o foco foi para a linha que ficou, não para o começo da página.
   await expect(list.getByRole("button", { name: "Concluir Mandar o resumo", exact: true })).toBeFocused();
 });
+
+test("the open rail has the now axis with the day's count, and another day has the axis without the wave", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await seedTasks(page, [
+    task("t-a", "Revisar a introdução", "todo", "2026-12-26"),
+    task("t-b", "Mandar o resumo", "done", "2026-12-26"),
+  ]);
+  await page.goto("/admin/painel?dev");
+  const openRail = page.locator(".pn-tr-col[data-open]");
+  await expect(openRail).toHaveCount(1);
+  // O dia aberto é hoje: a cabeça do trilho é o botão do dia, marcado.
+  await expect(openRail.getByRole("button", { name: "Sábado, 26 de dezembro, hoje.", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const axis = openRail.locator(".pn-eixo");
+  await expect(axis.getByText("1/2 feitos hoje", { exact: true })).toBeVisible();
+  // Às 10:00 o pacote de onda está no eixo, depois das 06:00 e antes do meio-dia.
+  await expect(axis.locator(".pn-sinal-carrier")).toHaveCount(1);
+  const marks = axis.locator(".pn-eixo-marks i");
+  await expect(marks).toHaveCount(2);
+  await expect(axis.locator(".pn-eixo-marks i[data-done]")).toHaveCount(1);
+  const where = await axis.evaluate((node) => {
+    const svg = node.querySelector("svg")!.getBoundingClientRect();
+    const dot = node.querySelector(".pn-sinal-live-dot")!.getBoundingClientRect();
+    return (dot.left + dot.width / 2 - svg.left) / svg.width;
+  });
+  // 10:00 no eixo de 06 a 24 h: (10 − 6) / 18.
+  expect(where).toBeCloseTo(4 / 18, 1);
+  // Os compromissos da prévia com hora viram trechos no eixo.
+  expect(await axis.locator(".pn-sinal-span").count()).toBeGreaterThan(0);
+
+  // Outro dia: o eixo continua (com os compromissos dele), sem o pacote de agora nem "hoje".
+  await page.getByRole("button", { name: /^Domingo, 27 de dezembro\. / }).click();
+  const sundayAxis = page.locator(".pn-tr-col[data-open] .pn-eixo");
+  await expect(page.getByRole("heading", { level: 1, name: "Domingo, 27 de dezembro" })).toBeVisible();
+  await expect(sundayAxis.locator(".pn-sinal-carrier")).toHaveCount(0);
+  await expect(sundayAxis.getByText(/feitos hoje/)).toHaveCount(0);
+  expect(await sundayAxis.locator(".pn-sinal-span").count()).toBeGreaterThan(0);
+  // Só um trilho aberto, e o de hoje volta a ser um botão fechado com o que tem.
+  await expect(page.locator(".pn-tr-col[data-open]")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^Sábado, 26 de dezembro, hoje\. / })).toContainText("Revisar a introdução");
+});
+
+test("the weeks map shows done and planned days, opens a day on click and moves with the arrows", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await seedTasks(page, [
+    { ...task("d1", "Feita na terça", "done", null), updated_at: "2026-12-22T15:00:00.000Z" },
+    { ...task("d2", "Outra na terça", "done", null), updated_at: "2026-12-22T18:00:00.000Z" },
+    { ...task("d3", "Feita na sexta", "done", null), updated_at: "2026-12-25T15:00:00.000Z" },
+    task("p1", "Planejada para segunda", "todo", "2026-12-28"),
+  ]);
+  await page.goto("/admin/painel?dev");
+  const map = page.getByRole("region", { name: "Feito e por vir", exact: true });
+  await expect(map).toBeVisible();
+  // Feito: quadrado cheio, mais tom com mais coisas; planejado: vazado.
+  await expect(map.getByRole("button", { name: "ter 22 dez: 2 feitos", exact: true })).toHaveAttribute("data-nivel", "2");
+  await expect(map.getByRole("button", { name: "sex 25 dez: 1 feito", exact: true })).toHaveAttribute("data-nivel", "1");
+  await expect(map.getByRole("button", { name: "seg 28 dez: 1 planejado", exact: true })).toHaveAttribute("data-plano", "1");
+  const today = map.getByRole("button", { name: /^sáb 26 dez, hoje: / });
+  await expect(today).toHaveAttribute("aria-pressed", "true");
+  // Três feitos em dezembro; ontem teve, anteontem não: sem "dias seguidos".
+  await expect(map.getByText("3 feitos em dez", { exact: true })).toBeVisible();
+
+  // Um só ponto de parada no Tab (o dia escolhido); as setas andam por dia e por semana.
+  await expect(map.locator('.pn-mapa-cell[tabindex="0"]')).toHaveCount(1);
+  await today.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(map.getByRole("button", { name: /^dom 27 dez: / })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(map.getByRole("button", { name: /^dom 3 jan 2027: / })).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+  await expect(map.getByRole("button", { name: /^sáb 26 dez, hoje: / })).toBeFocused();
+
+  // Tocar num dia de outra semana abre aquele dia: o título, os trilhos e o mapa acompanham.
+  await map.getByRole("button", { name: "seg 28 dez: 1 planejado", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Segunda, 28 de dezembro" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "28 dez – 3 jan" })).toBeVisible();
+  await expect(dayList(page, "Lista de Segunda, 28 de dezembro").getByText("Planejada para segunda", { exact: true })).toBeVisible();
+  await expect(map.getByRole("button", { name: "seg 28 dez: 1 planejado", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // O título está à vista: a página subiu até ele.
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+});
+
+test("the opening sentence is the day in words, word by word, and changes with the day", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await seedTasks(page, [
+    task("t-late", "Pagar inscrição", "todo", "2026-12-21"),
+    task("t-a", "Revisar a introdução", "todo", "2026-12-26"),
+    task("t-b", "Mandar o resumo", "done", "2026-12-26"),
+  ]);
+  await page.goto("/admin/painel?dev");
+  const lead = page.locator(".pn-day-head .pn-lead");
+  // Compromissos da prévia no sábado, as duas tarefas (uma atrasada) e o feito.
+  await expect(lead).toHaveText("Quatro compromissos e duas tarefas (uma atrasada). Um item feito.");
+  // Cada palavra é um pedaço que entra em foco; o texto lido continua uma frase só.
+  const words = lead.locator("[data-palavra]");
+  expect(await words.count()).toBe(((await lead.textContent()) ?? "").trim().split(/\s+/).length);
+  await expect(lead.locator(".pn-palavra").first()).toHaveAttribute("style", /--atraso: \d+ms/);
+
+  await page.getByRole("button", { name: "Próximo dia", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Domingo, 27 de dezembro" })).toBeVisible();
+  await expect(lead).not.toContainText("Um item feito");
+  await expect(lead).not.toContainText("atrasada");
+});
+
+for (const motion of ["reduce", "no-preference"] as const) {
+  test(`with ${motion === "reduce" ? "reduced motion nothing is hidden or moving" : "motion every animation ends visible"}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await seedTasks(page, [task("t-a", "Revisar a introdução", "todo", "2026-12-26")]);
+    await page.goto("/admin/painel?dev");
+    await expect(page.locator(".pn-tr-col[data-open]")).toHaveCount(1);
+    // Abrir outro dia e trocar de semana disparam as animações do trilho.
+    await page.getByRole("button", { name: /^Quinta, 24 de dezembro\. / }).click();
+    await page.getByRole("button", { name: "Próxima semana", exact: true }).click();
+    // De volta à semana de hoje, a lista volta para hoje.
+    await page.getByRole("button", { name: "Semana anterior", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Sábado, 26 de dezembro" })).toBeVisible();
+
+    if (motion === "reduce") {
+      // Nada está em movimento: nenhuma animação nem transição rodando.
+      const running = await page.evaluate(() =>
+        document.getAnimations().filter((animation) => animation.playState === "running").length,
+      );
+      expect(running).toBe(0);
+    } else {
+      // Tudo termina (as infinitas, o pulso e o envelope do eixo, são só decoração).
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              document
+                .getAnimations()
+                .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime ?? 0))
+                .length,
+          ),
+        )
+        .toBe(0);
+    }
+
+    // O que se lê está inteiro: palavras, painel, linhas, eixo, mapa e cartões.
+    const hidden = await page.evaluate(() => {
+      const selectors = [
+        ".pn-palavra",
+        ".pn-tr-panel",
+        ".pn-tr-panel .pn-list > li:not(.pn-now)",
+        ".pn-eixo",
+        ".pn-tr-board",
+        ".pn-tr-col",
+        ".pn-mapa-cell",
+        ".pn-sinal-carrier",
+        ".pn-tab",
+        ".pn-vista",
+      ];
+      const problems: string[] = [];
+      for (const selector of selectors) {
+        for (const node of Array.from(document.querySelectorAll<HTMLElement | SVGElement>(selector))) {
+          const style = getComputedStyle(node);
+          if (Number(style.opacity) < 1) problems.push(`${selector} opacity ${style.opacity}`);
+          if (style.filter !== "none") problems.push(`${selector} filter ${style.filter}`);
+          if (style.transform !== "none") problems.push(`${selector} transform ${style.transform}`);
+          if (selector === ".pn-sinal-carrier" && parseFloat(style.strokeDashoffset) !== 0)
+            problems.push(`${selector} dashoffset ${style.strokeDashoffset}`);
+        }
+      }
+      return [...new Set(problems)];
+    });
+    expect(hidden).toEqual([]);
+    // Marcar como feito: a linha feita leva a marca do ✓ que se desenha (com movimento) e fica marcada.
+    await dayList(page).getByRole("button", { name: "Concluir Revisar a introdução", exact: true }).click();
+    const doneRow = dayList(page).getByRole("listitem").filter({ hasText: "Revisar a introdução" });
+    await expect(doneRow).toHaveAttribute("data-done", "true");
+    await expect(doneRow).toHaveAttribute("data-just-done", "true");
+    await expect(doneRow.locator(".pn-check-mark")).toHaveCSS("opacity", "1");
+    // As peças de luz são decoração: em repouso ficam apagadas, sem cobrir nada.
+    expect(await page.locator(".pn-tr-traco").evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).opacity))).toEqual(["0"]);
+  });
+}

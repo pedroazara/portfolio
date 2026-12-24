@@ -5,7 +5,11 @@ import WorkspaceDialog from "../admin/WorkspaceDialog";
 import MarkdownRenderer from "../MarkdownRenderer";
 import ItemRow from "./ItemRow";
 import DateMenu from "./DateMenu";
-import CalendarGrid, { type CalendarView } from "./CalendarGrid";
+import CalendarGrid, { CalendarBar, type CalendarView } from "./CalendarGrid";
+import Trilhos from "./Trilhos";
+import EixoAgora from "./EixoAgora";
+import MapaSemanas from "./MapaSemanas";
+import Lead from "./Lead";
 import NewDayItemDialog from "./NewDayItemDialog";
 import QuietLine from "./QuietLine";
 import TaskDialog from "./TaskDialog";
@@ -47,6 +51,7 @@ import {
 } from "../../lib/painelCalendar";
 import { formatarData, isoWeek } from "../../lib/painelDate";
 import { todayLead } from "../../lib/painelLead";
+import { eixoDoDia } from "../../lib/painelEixo";
 import { dueLabel, shortProjectName } from "../../lib/painelTasks";
 import {
   dayPhrase,
@@ -93,10 +98,12 @@ function relativeDay(day: string, today: string): string {
 }
 
 /**
- * Hoje: a captura, a lista do dia escolhido, o campo de tarefa, a linha
- * discreta, o calendário e as tarefas sem data. Um dia escolhido só: as
- * setas do título, o "Hoje" e um clique na grade o trocam, e a grade
- * acompanha.
+ * Hoje: o título do dia com a frase de abertura, a captura e a semana em
+ * trilhos — o dia aberto é a lista do dia, com o eixo de agora no topo.
+ * Embaixo, o mapa das semanas (feito e por vir), as tarefas sem data e a
+ * coluna de Estudo, Hábitos, Prazos e Dicas. "Mês" troca os trilhos pela
+ * grade do mês em palavras, com a lista ao lado. Um dia escolhido só: as
+ * setas do título, o "Hoje", os trilhos, o mês e o mapa o trocam.
  */
 export default function TodayPage({
   tasks,
@@ -351,12 +358,14 @@ export default function TodayPage({
   // ------------------------------------------------------------ navegação
 
   const select = (day: string) => setSelected(day);
-  const selectFromGrid = (day: string) => {
+  /**
+   * Um dia escolhido fora do título. `inPlace`: a lista nova aparece ali
+   * mesmo (o trilho que abre, o dia embaixo do mês) e nada rola; senão
+   * (o mapa, lá embaixo), a página sobe até o título.
+   */
+  const pick = (day: string, inPlace: boolean) => {
     // O mesmo dia não muda `selected` e o efeito não rodaria: a flag ficaria
     // ligada para a próxima troca. Aqui só rola.
-    // Largo, a lista está logo abaixo da semana; no mês estreito o dia
-    // escolhido aparece embaixo da grade. Nos dois casos, não rola.
-    const inPlace = wide || view === "mes";
     if (day === selected) {
       if (!inPlace) revealHead();
       return;
@@ -539,18 +548,9 @@ export default function TodayPage({
     return [row];
   });
 
-  const dayList = (
-    <section className="pn-day" aria-label={isToday ? "Lista de hoje" : `Lista de ${formatDayTitle(selected, today)}`}>
-      <div className="pn-card-head" aria-hidden="true">
-        <span className="pn-kicker">
-          Agenda
-          {checkable > 0 && (
-            <span className="pn-kicker-aside">
-              {agenda.done.length}/{checkable} feitos
-            </span>
-          )}
-        </span>
-      </div>
+  const listLabel = isToday ? "Lista de hoje" : `Lista de ${formatDayTitle(selected, today)}`;
+  const listBody = (
+    <>
       {firstLoad ? (
         <p className="pn-quiet pn-empty">Carregando…</p>
       ) : (
@@ -613,8 +613,11 @@ export default function TodayPage({
           {empty && <p className="pn-quiet pn-empty">{isToday ? "Nada para hoje." : "Nada neste dia."}</p>}
         </>
       )}
+    </>
+  );
 
-      {undated.length > 0 && (
+  const undatedBlock =
+    undated.length > 0 ? (
         <div className="pn-undated">
           <button
             type="button"
@@ -651,8 +654,9 @@ export default function TodayPage({
             </ul>
           )}
         </div>
-      )}
+    ) : null;
 
+  const addRow = (
       <div className="pn-add-row">
         {datesSupported && !isPast && (
           <form className="pn-add" onSubmit={(event) => void submitNewTask(event)}>
@@ -672,6 +676,24 @@ export default function TodayPage({
           </button>
         )}
       </div>
+  );
+
+  // Mês: a lista é um cartão ao lado da grade, como antes.
+  const dayList = (
+    <section className="pn-day" aria-label={listLabel}>
+      <div className="pn-card-head" aria-hidden="true">
+        <span className="pn-kicker">
+          Agenda
+          {checkable > 0 && (
+            <span className="pn-kicker-aside">
+              {agenda.done.length}/{checkable} feitos
+            </span>
+          )}
+        </span>
+      </div>
+      {listBody}
+      {undatedBlock}
+      {addRow}
     </section>
   );
 
@@ -695,21 +717,44 @@ export default function TodayPage({
     />
   );
 
+  const eixo = useMemo(() => eixoDoDia(agenda, isToday ? now : null), [agenda, isToday, now]);
+  const week = view === "semana";
+
   const calendar = (
-    <CalendarGrid
-      view={view}
-      onView={setView}
-      days={days}
-      month={month}
-      today={today}
-      selected={selected}
-      onSelect={selectFromGrid}
-      rangeLabel={view === "semana" ? formatRange(range.from, range.to) : formatMonth(year, month)}
-      onPrev={() => shiftRange(-1)}
-      onNext={() => shiftRange(1)}
-      notice={googleNotice}
-      now={now}
-    />
+    <section className="pn-calendar" aria-labelledby="pn-cal-range">
+      <CalendarBar
+        week={week}
+        onView={setView}
+        rangeLabel={week ? formatRange(range.from, range.to) : formatMonth(year, month)}
+        onPrev={() => shiftRange(-1)}
+        onNext={() => shiftRange(1)}
+      />
+      {googleNotice}
+      <div className="pn-vista" key={view}>
+        {week ? (
+          <Trilhos
+            days={days}
+            today={today}
+            selected={selected}
+            onSelect={(day) => pick(day, true)}
+            eixo={!firstLoad && <EixoAgora eixo={eixo} isToday={isToday} />}
+          >
+            <section className="pn-tr-list" aria-label={listLabel}>
+              {listBody}
+              {addRow}
+            </section>
+          </Trilhos>
+        ) : (
+          <CalendarGrid
+            days={days}
+            month={month}
+            today={today}
+            selected={selected}
+            onSelect={(day) => pick(day, true)}
+          />
+        )}
+      </div>
+    </section>
   );
 
   return (
@@ -736,19 +781,30 @@ export default function TodayPage({
             <ChevronRight size={18} aria-hidden="true" />
           </button>
         </div>
-        {!firstLoad && <p className="pn-lead">{todayLead(agenda)}</p>}
+        {!firstLoad && <Lead text={todayLead(agenda)} />}
       </div>
 
       <IdeaField shortcutHint />
 
-      {wide && calendar}
-
-      <div className="pn-today-grid">
-        {dayList}
-        {side}
-      </div>
-
-      {!wide && calendar}
+      {week ? (
+        <>
+          {calendar}
+          <div className="pn-today-below">
+            <MapaSemanas input={input} selected={selected} onSelect={(day) => pick(day, false)} />
+            {undatedBlock && <div className="pn-today-undated">{undatedBlock}</div>}
+            {side}
+          </div>
+        </>
+      ) : (
+        <>
+          {wide && calendar}
+          <div className="pn-today-grid">
+            {dayList}
+            {side}
+          </div>
+          {!wide && calendar}
+        </>
+      )}
 
       {eventOpen && (
         <NewDayItemDialog

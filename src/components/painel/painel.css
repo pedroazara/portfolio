@@ -2040,57 +2040,6 @@ button.pn-check:hover .pn-check-mark {
   font-size: 13px;
 }
 
-/* O eixo da semana: neutro, graduado nos dias; só o pacote e o pino de agora levam o acento. */
-.pn-cal-pulse {
-  display: none;
-  height: 32px;
-  margin: -4px 0 -6px;
-}
-
-.pn-cal-pulse svg {
-  display: block;
-  overflow: visible;
-}
-
-.pn-cal-pulse-axis {
-  stroke: var(--borda-forte);
-  stroke-width: 1;
-}
-
-.pn-cal-pulse-ticks {
-  stroke: var(--borda-forte);
-  stroke-width: 1;
-}
-
-.pn-cal-pulse-ticks [data-noon] {
-  stroke: var(--tinta-fraca);
-}
-
-.pn-cal-pulse-envelope {
-  fill: none;
-  stroke: var(--acento);
-  stroke-dasharray: 2 3;
-  stroke-opacity: 0.45;
-  stroke-width: 1;
-}
-
-.pn-cal-pulse-carrier {
-  fill: none;
-  stroke: var(--acento);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.5;
-}
-
-.pn-cal-pulse-now line {
-  stroke: var(--acento-tinta);
-  stroke-width: 1;
-}
-
-.pn-cal-pulse-now circle {
-  fill: var(--acento-tinta);
-}
-
 .pn-cal-head,
 .pn-cal-grid[data-view="mes"] {
   display: grid;
@@ -2114,18 +2063,6 @@ button.pn-check:hover .pn-check-mark {
   list-style: none;
 }
 
-/* Estreito (semana): uma linha por dia, a data numa coluna. */
-.pn-cal-grid[data-view="semana"] {
-  overflow: hidden;
-  border: 1px solid var(--borda);
-  border-radius: 14px;
-  background: var(--superficie);
-}
-
-.pn-cal-grid[data-view="semana"] > li + li {
-  border-top: 1px solid var(--borda-suave);
-}
-
 .pn-cal-day {
   position: relative;
   display: grid;
@@ -2146,18 +2083,6 @@ button.pn-check:hover .pn-check-mark {
 
 .pn-cal-day[aria-pressed="true"] {
   background: color-mix(in srgb, var(--acento-suave) 70%, var(--superficie));
-}
-
-/* Estreito, o escolhido ganha um traço violeta à esquerda. */
-.pn-cal-grid[data-view="semana"] .pn-cal-day[aria-pressed="true"]::before {
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: 0;
-  width: 2px;
-  border-radius: 0 2px 2px 0;
-  background: var(--acento);
-  content: "";
 }
 
 .pn-cal-date {
@@ -2187,8 +2112,7 @@ button.pn-check:hover .pn-check-mark {
   letter-spacing: -0.01em;
 }
 
-.pn-cal-today,
-.pn-cal-dayfill {
+.pn-cal-today {
   display: none;
 }
 
@@ -2391,131 +2315,9 @@ button.pn-check:hover .pn-check-mark {
 }
 
 @container (min-width: 640px) {
-  .pn-cal-pulse {
-    display: block;
-  }
 
   .pn-cal-picked {
     display: none;
-  }
-
-  /* Semana larga: sete colunas, cada dia um cartão. */
-  .pn-cal-grid[data-view="semana"] {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 8px;
-    overflow: visible;
-    border: 0;
-    border-radius: 0;
-    background: none;
-  }
-
-  .pn-cal-grid[data-view="semana"] > li + li {
-    border-top: 0;
-  }
-
-  .pn-cal-grid[data-view="semana"] .pn-cal-day {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    height: 100%;
-    min-height: 140px;
-    padding: 0 0 10px;
-    overflow: hidden;
-    border: 1px solid var(--borda);
-    border-radius: 12px;
-    background: var(--superficie);
-  }
-
-  .pn-cal-grid[data-view="semana"] .pn-cal-day:hover {
-    border-color: var(--borda-forte);
-    background: var(--superficie);
-  }
-
-  /* Escolhido: só a borda, 1 px. Hoje: a faixa lavanda e "HOJE". Os dois juntos: faixa e borda. */
-  .pn-cal-grid[data-view="semana"] .pn-cal-day[aria-pressed="true"] {
-    border-color: var(--acento);
-    background: var(--superficie);
-  }
-
-  .pn-cal-grid[data-view="semana"] .pn-cal-day[aria-pressed="true"]::before {
-    display: none;
-  }
-
-  /* Dia vazio: a grade de pontos dos vazios do painel, a meia força. */
-  .pn-cal-grid[data-view="semana"] .pn-cal-day[data-empty] .pn-cal-entries {
-    flex: 1;
-    margin: -10px 0 -10px;
-    padding: 10px 10px;
-    background-image: radial-gradient(color-mix(in srgb, var(--borda-forte) 55%, transparent) 0.8px, transparent 0.8px);
-    background-size: 12px 12px;
-    background-position: 6px 6px;
-  }
-
-  .pn-cal-grid[data-view="semana"] .pn-cal-day[data-empty] .pn-cal-free {
-    align-self: flex-start;
-    padding: 0 4px;
-    border-radius: 4px;
-    background: var(--superficie);
-  }
-
-  /* O topo do cartão: dia da semana em mono e o número grande. */
-  .pn-cal-grid[data-view="semana"] .pn-cal-date {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-    padding: 10px 12px 8px;
-    border-bottom: 1px solid var(--borda-suave);
-  }
-
-  .pn-cal-grid[data-view="semana"] .pn-cal-num {
-    font-size: 24px;
-    line-height: 30px;
-  }
-
-  .pn-cal-grid[data-view="semana"] .pn-cal-day[aria-current="date"] .pn-cal-date {
-    background: var(--acento-suave);
-  }
-
-  .pn-cal-grid[data-view="semana"] .pn-cal-day[aria-current="date"] .pn-cal-num {
-    color: var(--tinta);
-  }
-
-  .pn-cal-grid[data-view="semana"] .pn-cal-today {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    display: block;
-    color: var(--acento-tinta);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  /* Quanto do dia de hoje já passou: um fio violeta na base da faixa. */
-  .pn-cal-grid[data-view="semana"] .pn-cal-dayfill {
-    position: absolute;
-    bottom: -1px;
-    left: 0;
-    display: block;
-    width: var(--pn-fill, 0%);
-    height: 2px;
-    background: var(--acento);
-  }
-
-  .pn-cal-grid[data-view="semana"] .pn-cal-entries {
-    gap: 6px;
-    padding: 0 10px;
-  }
-
-  .pn-cal-grid[data-view="semana"] .pn-cal-entry {
-    display: -webkit-box;
-    white-space: normal;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
 
   /* Mês largo: células de verdade, mais baixas; vazias só com o número. */
@@ -2955,7 +2757,6 @@ button.pn-check:hover .pn-check-mark {
   padding: 0 16px 4px 4px;
 }
 
-
 .pn-week-late {
   color: var(--tinta-suave);
   font-size: 13px;
@@ -2980,9 +2781,6 @@ button.pn-check:hover .pn-check-mark {
   font-size: 12px;
   font-weight: 400;
 }
-
-
-
 
 .pn-item-detail {
   margin: 4px 0 0;

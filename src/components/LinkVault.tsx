@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Lead from "./painel/Lead";
 import { Plus, Trash2, Pencil, Copy, Check, Loader2 } from "lucide-react";
 import WorkspaceDialog from "./admin/WorkspaceDialog";
 import ConfirmDialog from "./painel/ConfirmDialog";
@@ -123,7 +124,7 @@ export default function LinkVault({ requestedId }: { requestedId?: string | null
         <Plus size={16} aria-hidden="true" />
         Salvar link
       </button>
-      {!isLoading && <p className="pn-lead">{linksLead(links.length, tagCount)}</p>}
+      {!isLoading && <Lead text={linksLead(links.length, tagCount)} />}
     </header>
   );
 

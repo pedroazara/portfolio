@@ -9,6 +9,8 @@ import { estimateReadTime } from "../utils/readTime";
 import { formatPostDate } from "../utils/postDate";
 import { useExpansao } from "../hooks/useExpansao";
 import LocalImage from "./LocalImage";
+import Contorno from "./fx/Contorno";
+import Palavras from "./fx/Palavras";
 import "./blogCard.css";
 
 interface BlogCardProps {
@@ -49,10 +51,7 @@ export default function BlogCard({ post, category, language, isEditMode, dragHan
       <div className="relative isolate grid min-w-0 gap-5 py-8 sm:grid-cols-[minmax(0,1fr)_8.5rem] sm:gap-8">
       <div className="blog-entry-painel" aria-hidden="true">
         <div className="blog-entry-luz" />
-        <svg className="blog-entry-contorno">
-          <rect className="blog-entry-traco" width="100%" height="100%" rx="18" pathLength={1} />
-          <rect className="blog-entry-cometa" width="100%" height="100%" rx="18" pathLength={1} />
-        </svg>
+        <Contorno prefixo="blog-entry" rx={18} />
       </div>
       <div className="min-w-0">
         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-tinta-fraca">
@@ -81,7 +80,7 @@ export default function BlogCard({ post, category, language, isEditMode, dragHan
             className={`blog-entry-resumo mt-2.5 break-words font-serif text-[1.0625rem] leading-relaxed text-tinta-suave ${montado ? "" : "line-clamp-3"}`}
             style={medidas ? { height: aberto ? medidas.textoAberto : medidas.textoFechado } : undefined}
           >
-            {montado ? <Palavras texto={summary} primeiraOculta={medidas?.primeiraOculta} /> : summary}
+            {montado ? <Palavras texto={summary} classe="blog-entry-palavra" desde={medidas?.primeiraOculta ?? Infinity} /> : summary}
           </p>
         )}
 
@@ -107,26 +106,4 @@ export default function BlogCard({ post, category, language, isEditMode, dragHan
       </div>
     </article>
   );
-}
-
-/** Texto separado em palavras; as que estavam cortadas aparecem em sequência. */
-function Palavras({ texto, primeiraOculta = Infinity }: { texto: string; primeiraOculta?: number }) {
-  const palavras = texto.trim().split(/\s+/);
-  // Resumo longo não alonga a animação: o intervalo encolhe para caber em meio segundo.
-  const intervalo = Math.min(18, 500 / Math.max(1, palavras.length - primeiraOculta));
-  return palavras.map((palavra, i) => {
-    const oculta = i >= primeiraOculta;
-    return (
-      // A chave muda junto com `oculta`: um elemento novo já nasce invisível, em
-      // vez de fazer a transição de visível para escondido antes de aparecer.
-      <React.Fragment key={oculta ? `oculta-${i}` : i}>
-        {i > 0 && " "}
-        <span
-          data-palavra
-          className={oculta ? "blog-entry-palavra" : undefined}
-          style={oculta ? { "--atraso": `${Math.round(120 + (i - primeiraOculta) * intervalo)}ms` } as React.CSSProperties : undefined}
-        >{palavra}</span>
-      </React.Fragment>
-    );
-  });
 }

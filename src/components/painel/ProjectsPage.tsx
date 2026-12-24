@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Lead from "./Lead";
+import { seguirLuz, tocarLuz } from "../fx/luz";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, CalendarDays, Check, ChevronDown, Pencil, Plus, Trash2, Unlink } from "lucide-react";
 import WorkspaceDialog from "../admin/WorkspaceDialog";
@@ -327,15 +329,20 @@ export default function ProjectsPage({
         <li key={project.id}>
           <button
             type="button"
-            className="pn-project-row"
+            className="pn-project-row pn-luz-host"
             data-status={project.status}
+            onPointerMove={seguirLuz}
+            onPointerDown={tocarLuz}
             ref={(node) => {
               if (node) rowRefs.current.set(project.id, node);
               else rowRefs.current.delete(project.id);
             }}
             onClick={() => openProject(project.id)}
           >
-            <span className="pn-project-name">{project.title}</span>
+            <span className="pn-luz" aria-hidden="true" />
+            <span className="pn-project-name">
+              <span className="pn-sublinha">{project.title}</span>
+            </span>
             <span className="pn-project-state" data-status={project.status}>
               <span className="pn-sr-only">, </span>
               {statusLabel(project.status).toLowerCase()}
@@ -391,7 +398,7 @@ export default function ProjectsPage({
             <Plus size={16} aria-hidden="true" />
             Novo projeto
           </button>
-          {!loading && !error && <p className="pn-lead">{lead}</p>}
+          {!loading && !error && <Lead text={lead} />}
         </div>
         {(error || actionError) && (
           <div className="pn-alert" role="alert">

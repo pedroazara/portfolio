@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Lead from "./painel/Lead";
 import { Plus, Trash2, Download, Loader2 } from "lucide-react";
 import { useToday } from "./painel/useToday";
 import { formatarInstante } from "../lib/painelDate";
@@ -230,7 +231,7 @@ export default function DraftsPanel({ requestedId }: { requestedId?: string | nu
         {isCreating ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
         Novo rascunho
       </button>
-      {!isLoading && !loadFailed && <p className="pn-lead">{draftsLead(drafts.length, latest ? formatarInstante(latest, today) : null)}</p>}
+      {!isLoading && !loadFailed && <Lead text={draftsLead(drafts.length, latest ? formatarInstante(latest, today) : null)} />}
     </header>
   );
 

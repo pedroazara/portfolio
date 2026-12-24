@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
+import Lead from "../painel/Lead";
 import { ChevronDown, Loader2, Plus, X } from "lucide-react";
 import WorkspaceDialog from "./WorkspaceDialog";
 import ItemRow from "../painel/ItemRow";
@@ -109,7 +110,7 @@ export default function StudyPanel({ study }: { study: StudyPlanState }) {
           Registrar estudo fora do plano
         </button>
       )}
-      {status.length > 0 && <p className="pn-lead">{planLead(status)}</p>}
+      {status.length > 0 && <Lead text={planLead(status)} />}
     </header>
   );
 

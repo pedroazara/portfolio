@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Lead from "./Lead";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, MoreHorizontal } from "lucide-react";
 import TasksBoard from "../TasksBoard";
@@ -335,13 +336,13 @@ export default function IdeasPage({ notes, tasks, loading, error, onRetry, proje
     <div className="pn-page pn-ideas">
       <header className="pn-page-head">
         <h1 className="pn-title">Ideias e tarefas</h1>
-        <p className="pn-lead">
-          {ideasLead(
+        <Lead
+          text={ideasLead(
             visible.length,
             store.tasks.filter((task) => task.status === "todo").length,
             store.tasks.filter((task) => task.status === "doing").length,
           )}
-        </p>
+        />
       </header>
       <IdeaField shortcutHint />
       <TasksBoard

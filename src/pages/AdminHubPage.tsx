@@ -24,7 +24,10 @@ import { useToday } from "../components/painel/useToday";
 import { isDevPreview } from "../lib/devPreview";
 import { useLocalePath } from "../lib/routes";
 import type { Project } from "../types";
+import Lead from "../components/painel/Lead";
 import "../components/painel/painel.css";
+import "../components/painel/trilhos.css";
+import "../components/painel/painelFx.css";
 
 // Backups, tradução e companhia só são baixados quando a tela abre.
 const PortfolioAdminPanel = lazy(() => import("../components/admin/PortfolioAdminPanel"));
@@ -275,6 +278,7 @@ function Hub({
       <PainelHeader {...navProps} />
       <div className="pn-main">
         <div className="pn-content">
+          <div key={tab} className="pn-tab">
           {tab === "estudos" && (
             <Link className="pn-back" to={path("hoje")}>
               ← Hoje
@@ -283,10 +287,9 @@ function Hub({
           {PAGE_TITLE[tab] && (
             <header className="pn-page-head pn-page-head-solo">
               <h1 className="pn-title">{PAGE_TITLE[tab]}</h1>
-              {PAGE_LEAD[tab] && <p className="pn-lead">{PAGE_LEAD[tab]}</p>}
+              {PAGE_LEAD[tab] && <Lead text={PAGE_LEAD[tab]} />}
             </header>
           )}
-          <div key={tab}>
             {tab === "hoje" && (
               <TodayPage
                 tasks={data.tasks}

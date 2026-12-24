@@ -80,22 +80,3 @@ export function tracarPacote(
   }
   return { portadora, superior, inferior };
 }
-
-/**
- * Marcas de uma semana de 7 colunas com vão `vao`: uma maior no centro de
- * cada dia (meio-dia) e menores a cada 4 horas. Cada marca sabe a coluna e
- * a hora, para o eixo medir o tempo de verdade.
- */
-export function marcasDaSemana(largura: number, vao: number) {
-  const celula = (largura - 6 * vao) / 7;
-  const marcas: { x: number; meia: number; coluna: number; hora: number }[] = [];
-  for (let coluna = 0; coluna < 7; coluna++) {
-    const esquerda = coluna * (celula + vao);
-    for (let hora = 0; hora <= 24; hora += 4) {
-      if (hora === 24 && coluna < 6) continue;
-      const x = Math.round(esquerda + (celula * hora) / 24) + 0.5;
-      marcas.push({ x, meia: hora === 12 ? 5 : hora === 0 || hora === 24 ? 3 : 2, coluna, hora });
-    }
-  }
-  return marcas;
-}

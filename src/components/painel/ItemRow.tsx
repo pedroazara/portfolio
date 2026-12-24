@@ -1,5 +1,13 @@
-import React from "react";
+import React, { useState } from "react";
 import { Check } from "lucide-react";
+
+/**
+ * Quem acabou de ser marcado: a linha feita costuma nascer de novo (sai da
+ * lista dos pendentes e entra na dos feitos), então a marca fica aqui, pelo
+ * nome, por um instante, e a linha nova faz o ✓ se desenhar.
+ */
+const justToggled = new Map<string, number>();
+const JUST_MS = 2500;
 
 interface ItemRowProps {
   done?: boolean;
@@ -61,10 +69,15 @@ export default function ItemRow({
   kind,
   status,
 }: ItemRowProps) {
+  const name = toggleLabel?.replace(/^(Concluir|Desmarcar) /, "");
+  // Lido uma vez, ao nascer: a animação não volta a cada nova renderização.
+  const [fresh] = useState(() => Boolean(name && (justToggled.get(name) ?? 0) > Date.now() - JUST_MS));
+  const [toggledHere, setToggledHere] = useState(false);
   return (
     <li
       className="pn-item pn-row"
       data-done={done || undefined}
+      data-just-done={(done && (fresh || toggledHere)) || undefined}
       data-late={late || undefined}
       data-kind={kind}
       data-status={!done && status ? status : undefined}
@@ -79,7 +92,14 @@ export default function ItemRow({
           // aria-disabled em vez de disabled: o foco fica no botão enquanto grava.
           aria-disabled={busy || undefined}
           onClick={() => {
-            if (!busy) onToggle();
+            if (busy) return;
+            if (name) {
+              const now = Date.now();
+              justToggled.forEach((at, key) => at < now - JUST_MS && justToggled.delete(key));
+              justToggled.set(name, now);
+            }
+            setToggledHere(true);
+            onToggle();
           }}
         >
           <span className="pn-check-mark" aria-hidden="true">

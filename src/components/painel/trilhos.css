@@ -1,0 +1,741 @@
+/*
+ * Hoje em trilhos: a semana como sete trilhos, o dia aberto largo (a lista
+ * do dia com o eixo de agora no topo), o mapa de semanas embaixo. As
+ * animações (painel que surge, traço no contorno, luz de malha) estão em
+ * painelFx.css.
+ */
+
+/* ------------------------------------------------------------ o traço (Sinal) */
+
+.pn-sinal {
+  display: block;
+  line-height: 0;
+}
+
+.pn-sinal svg {
+  display: block;
+  overflow: visible;
+}
+
+.pn-sinal-axis {
+  stroke: var(--borda-forte);
+  stroke-width: 1;
+}
+
+.pn-sinal-past {
+  stroke: var(--tinta-fraca);
+  stroke-width: 1.5;
+}
+
+.pn-sinal-ticks line {
+  stroke: var(--borda-forte);
+  stroke-width: 1;
+}
+
+.pn-sinal-ticks line[data-strong] {
+  stroke: var(--tinta-fraca);
+}
+
+.pn-sinal-ticks text {
+  fill: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+
+.pn-sinal-span {
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.pn-sinal-span[data-tone="faint"] {
+  stroke: var(--borda-forte);
+  opacity: 0.7;
+}
+
+.pn-sinal-span[data-tone="ink"] {
+  stroke: var(--tinta-fraca);
+  opacity: 0.55;
+}
+
+.pn-sinal-span[data-tone="accent"] {
+  stroke: var(--acento);
+  opacity: 0.45;
+}
+
+.pn-sinal-envelope path {
+  fill: none;
+  stroke: var(--acento);
+  stroke-width: 1;
+  stroke-dasharray: 1.5 3;
+  opacity: 0.55;
+}
+
+.pn-sinal-carrier {
+  fill: none;
+  stroke: var(--acento);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pn-sinal-live-dot {
+  fill: var(--acento-tinta);
+}
+
+.pn-sinal-live-ring {
+  fill: none;
+  stroke: var(--acento);
+  stroke-width: 1;
+  opacity: 0;
+}
+
+/* ------------------------------------------------------------ trilhos */
+
+.pn-vista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pn-tr {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pn-tr-signal {
+  height: 30px;
+  margin: -6px 0 4px;
+}
+
+.pn-tr-rail-wrap {
+  position: relative;
+}
+
+.pn-tr-rail {
+  display: none;
+}
+
+.pn-tr-board {
+  --pn-curva: cubic-bezier(0.22, 1, 0.36, 1);
+  display: grid;
+  grid-template-columns: var(--pn-tr-cols);
+  gap: 8px;
+  /* Os trilhos correm até o fim do dia aberto: o quadro fecha num retângulo. */
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: grid-template-columns 700ms var(--pn-curva);
+}
+
+.pn-tr-col {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 248px;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--superficie);
+  transition:
+    opacity 420ms ease,
+    border-color 300ms ease;
+}
+
+.pn-tr-col[data-past] {
+  border-style: dashed;
+  background: transparent;
+}
+
+.pn-tr-col[data-open] {
+  /* As linhas do dia aberto se medem pela coluna (a etiqueta desce quando ela é estreita). */
+  container-type: inline-size;
+  border-color: color-mix(in srgb, var(--acento) 45%, var(--borda));
+}
+
+/* --- dia fechado: um botão com o que o dia tem, em palavras */
+
+.pn-tr-day {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 12px;
+  border-radius: 13px;
+  color: var(--tinta);
+  text-align: left;
+}
+
+.pn-tr-day:focus-visible {
+  outline-offset: -2px;
+}
+
+.pn-tr-day-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.pn-tr-wd {
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pn-tr-num {
+  color: var(--tinta);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 30px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.pn-tr-col[data-past] .pn-tr-num {
+  color: var(--tinta-fraca);
+}
+
+.pn-tr-col[data-today] .pn-tr-wd,
+.pn-tr-col[data-today] .pn-tr-num {
+  color: var(--acento-tinta);
+}
+
+.pn-tr-today {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--acento-suave);
+  color: var(--acento-tinta);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pn-tr-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Tipo de item: a mesma barra de 2 px da lista e da legenda. */
+.pn-tr-mini,
+.pn-tr-bars > span {
+  --kind: var(--borda-forte);
+}
+
+.pn-tr [data-kind="estudo"] {
+  --kind: var(--acento);
+}
+
+.pn-tr [data-kind="compromisso"] {
+  --kind: var(--tinta-fraca);
+}
+
+.pn-tr [data-kind="prazo"] {
+  --kind: var(--pn-alerta);
+}
+
+.pn-tr-mini {
+  display: block;
+  padding: 1px 0 1px 8px;
+  border-left: 2px solid var(--kind);
+  color: var(--tinta-suave);
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.pn-tr-mini .pn-mono {
+  color: var(--tinta-fraca);
+  font-size: 11px;
+}
+
+.pn-tr-mini[data-kind="estudo"] {
+  color: var(--acento-tinta);
+}
+
+.pn-tr-mini[data-done] {
+  color: var(--tinta-fraca);
+  text-decoration: line-through;
+  text-decoration-color: var(--borda-forte);
+}
+
+.pn-tr-mini[data-late] {
+  color: var(--pn-alerta-tinta);
+}
+
+.pn-tr-more,
+.pn-tr-free {
+  padding-left: 10px;
+  color: var(--tinta-fraca);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.pn-tr-past {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--tinta-fraca);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.pn-tr-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.pn-tr-bars > span {
+  width: 3px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--kind);
+}
+
+.pn-tr-bars > span[data-done] {
+  height: 6px;
+  opacity: 0.6;
+}
+
+/* --- dia aberto: a lista do dia */
+
+.pn-tr-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pn-tr-head {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 14px 16px 4px;
+  border-radius: 13px 13px 0 0;
+  text-align: left;
+}
+
+.pn-tr-head:focus-visible {
+  outline-offset: -2px;
+}
+
+.pn-tr-head .pn-tr-day-head {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.pn-tr-head .pn-tr-num {
+  /* O sublinhado que se estende (painelFx.css) desenha embaixo do número. */
+  padding-bottom: 1px;
+  color: var(--acento-tinta);
+  font-size: 28px;
+  line-height: 32px;
+  background: linear-gradient(90deg, var(--acento), var(--acento-forte)) 0 100% / 100% 2px no-repeat;
+}
+
+.pn-tr-head .pn-tr-wd {
+  color: var(--acento-tinta);
+}
+
+.pn-tr-head .pn-tr-today {
+  align-self: center;
+}
+
+/* O eixo de agora: 06–24 h, os compromissos e o pacote na hora de agora. */
+.pn-eixo {
+  padding: 2px 16px 10px;
+  border-bottom: 1px solid var(--borda-suave);
+}
+
+.pn-eixo-sinal {
+  height: 50px;
+}
+
+.pn-eixo-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 4px 0 0;
+  color: var(--tinta-suave);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.pn-eixo-marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.pn-eixo-marks i {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--borda);
+}
+
+.pn-eixo-marks i[data-done] {
+  background: var(--acento-solido);
+}
+
+.pn-tr-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pn-tr-list > .pn-list {
+  flex: 1;
+  padding: 4px 12px 4px 4px;
+}
+
+.pn-tr-list .pn-item {
+  position: relative;
+  border-bottom: 0;
+}
+
+.pn-tr-list .pn-item + .pn-item::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 40px;
+  height: 1px;
+  background: var(--borda-suave);
+  content: "";
+}
+
+.pn-tr-list > .pn-day-notice,
+.pn-tr-list > .pn-empty {
+  padding-right: 16px;
+}
+
+.pn-tr-list .pn-add-row {
+  padding: 8px 12px 8px 8px;
+}
+
+.pn-tr-list .pn-add input,
+.dark .pn-tr-list .pn-add input {
+  border-color: transparent !important;
+}
+
+.pn-tr-list .pn-add input:hover,
+.dark .pn-tr-list .pn-add input:hover {
+  border-color: var(--borda) !important;
+}
+
+.pn-tr-list .pn-add input:focus,
+.dark .pn-tr-list .pn-add input:focus {
+  border-color: var(--acento) !important;
+}
+
+/* ------------------------------------------------------------ embaixo dos trilhos */
+
+.pn-today-below {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "undated"
+    "side"
+    "mapa";
+  gap: 32px;
+  align-items: start;
+}
+
+.pn-today-below > .pn-mapa {
+  grid-area: mapa;
+}
+
+.pn-today-below > .pn-today-undated {
+  grid-area: undated;
+}
+
+.pn-today-below > .pn-side {
+  grid-area: side;
+}
+
+@media (min-width: 960px) {
+  .pn-today-below {
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "mapa side"
+      "undated side";
+    gap: 24px 40px;
+    margin-top: 8px;
+  }
+}
+
+.pn-today-undated > .pn-undated {
+  padding: 0;
+  border-top: 0;
+}
+
+.pn-today-undated > .pn-undated > .pn-disclosure {
+  padding-left: 0;
+}
+
+.pn-today-undated .pn-list {
+  border-top: 1px solid var(--borda-suave);
+}
+
+/* ------------------------------------------------------------ mapa de semanas */
+
+.pn-mapa {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pn-mapa-body {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  grid-template-rows: 16px auto;
+  grid-template-areas:
+    ". meses"
+    "dias cells";
+  column-gap: 4px;
+  row-gap: 4px;
+  min-width: 0;
+}
+
+.pn-mapa-dias {
+  grid-area: dias;
+  display: grid;
+  grid-template-rows: repeat(7, 14px);
+  gap: 3px;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.pn-mapa-meses {
+  grid-area: meses;
+  display: grid;
+  grid-auto-columns: 14px;
+  grid-auto-flow: column;
+  gap: 3px;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.pn-mapa-cells {
+  grid-area: cells;
+  display: grid;
+  grid-template-rows: repeat(7, 14px);
+  grid-auto-columns: 14px;
+  grid-auto-flow: column;
+  gap: 3px;
+}
+
+.pn-mapa-cell,
+.pn-mapa-legend i {
+  --cell: var(--borda-suave);
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--cell);
+}
+
+.dark .pn-mapa-cell,
+.dark .pn-mapa-legend i {
+  --cell: color-mix(in srgb, var(--borda-suave) 70%, var(--superficie));
+}
+
+.pn-mapa [data-nivel="1"] {
+  --cell: color-mix(in srgb, var(--acento) 28%, var(--superficie));
+}
+
+.pn-mapa [data-nivel="2"] {
+  --cell: color-mix(in srgb, var(--acento) 50%, var(--superficie));
+}
+
+.pn-mapa [data-nivel="3"] {
+  --cell: color-mix(in srgb, var(--acento) 74%, var(--superficie));
+}
+
+.pn-mapa [data-nivel="4"] {
+  --cell: var(--acento-solido);
+}
+
+.pn-mapa-cell[data-plano],
+.pn-mapa-legend i[data-plano] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--borda-forte);
+}
+
+.pn-mapa-cell[data-plano="2"],
+.pn-mapa-legend i[data-plano="2"] {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acento) 60%, var(--borda));
+}
+
+.pn-mapa-cell[data-plano="3"] {
+  box-shadow: inset 0 0 0 1.5px var(--acento);
+}
+
+.pn-mapa-cell[data-today] {
+  outline: 1.5px solid var(--tinta);
+  outline-offset: 1px;
+}
+
+.pn-mapa-cell[aria-pressed="true"]:not([data-today]) {
+  outline: 1.5px solid var(--acento);
+  outline-offset: 1px;
+}
+
+.pn-mapa-cell:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) {
+  .pn-mapa-cell:hover {
+    box-shadow: inset 0 0 0 1.5px var(--acento-tinta);
+  }
+}
+
+.pn-mapa-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  color: var(--tinta-suave);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.pn-mapa[data-vazio] .pn-mapa-cells {
+  opacity: 0.6;
+}
+
+.pn-mapa-vazio {
+  color: var(--tinta-fraca);
+  font-family: var(--font-serif);
+  font-size: 14px;
+}
+
+.pn-mapa-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.pn-mapa-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.pn-mapa-legend i:first-of-type {
+  margin-left: 3px;
+}
+
+.pn-mapa-legend .pn-mapa-legend-plano {
+  margin: 0 3px 0 10px;
+}
+
+/* ------------------------------------------------------------ estreito: os trilhos deitam */
+
+/* Um trilho vertical à esquerda liga os dias, com o pacote no dia aberto. */
+@container (max-width: 760px) {
+  .pn-tr-signal {
+    display: none;
+  }
+
+  .pn-tr-rail-wrap {
+    padding-left: 26px;
+  }
+
+  .pn-tr-rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    display: block;
+    width: 24px;
+  }
+
+  .pn-tr-board {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 6px;
+    align-items: start;
+  }
+
+  .pn-tr-col {
+    min-height: 0;
+    scroll-margin-top: 72px;
+  }
+
+  .pn-tr-day {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 12px;
+  }
+
+  .pn-tr-day > .pn-tr-day-head {
+    flex: none;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    width: 60px;
+  }
+
+  .pn-tr-day .pn-tr-num {
+    font-size: 16px;
+    line-height: 20px;
+  }
+
+  .pn-tr-day .pn-tr-today {
+    display: none;
+  }
+
+  .pn-tr-entries {
+    flex: 1;
+    gap: 4px;
+    padding-top: 2px;
+  }
+
+  .pn-tr-past {
+    flex: 1;
+    flex-direction: row;
+    align-items: center;
+    padding-top: 3px;
+  }
+
+  .pn-tr-head {
+    padding: 12px 12px 2px;
+  }
+
+  .pn-eixo {
+    padding: 0 12px 10px;
+  }
+}
