@@ -1,16 +1,19 @@
 # Google Agenda no painel
 
-Em **Meu espaço → Agenda**, o botão **Conectar com Google** liga o painel à
-sua agenda principal. Depois disso:
+No **Hoje** do painel (`/admin/painel`), a linha **Google Agenda desconectado ·
+Conectar** (acima do calendário, ou em **Ajustes → Site**) liga o painel à sua
+agenda principal. Depois disso:
 
-- o card de hoje e a prévia de amanhã mostram os compromissos ao vivo;
-- a lista **Sua semana** mostra os próximos 7 (ou 14) dias e se atualiza a
-  cada 5 minutos;
-- **Novo compromisso** salva direto na agenda, sem abrir outra aba.
+- a lista do dia e o calendário (Semana ou Mês) mostram os compromissos ao
+  vivo, e se atualizam a cada 5 minutos;
+- **Criar no Google** salva direto na agenda, sem abrir outra aba (sem hora,
+  o compromisso fica o dia inteiro).
 
 A conexão fica guardada neste navegador, num cookie cifrado que só o servidor
-consegue abrir. Em outro navegador ou no celular, basta clicar em **Conectar
-com Google** uma vez lá também. **Desconectar** revoga o acesso no Google.
+consegue abrir. Em outro navegador ou no celular, basta clicar em **Conectar**
+uma vez lá também. Em **Ajustes → Site**, **Google Agenda conectado ·
+Desconectar** (depois de confirmar) revoga o acesso no Google e apaga a
+conexão deste navegador.
 
 ## Configuração (uma vez só)
 
@@ -49,7 +52,7 @@ O Google exige que o site tenha a própria "chave" de acesso. Ela é gratuita.
    Depois, em **Deployments**, faça **Redeploy** do último deploy para as
    variáveis valerem. A chave secreta é só sua: não a cole em chats nem no
    código.
-7. Abra **Meu espaço → Agenda** e clique em **Conectar com Google**. Como o app
+7. Abra o **Hoje** do painel e clique em **Conectar**. Como o app
    é seu e não passou pela verificação do Google, ele avisa "O Google não
    verificou este app": clique em **Avançado → Acessar Painel** e permita o
    acesso à agenda.

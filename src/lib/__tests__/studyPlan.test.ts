@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyReschedule,
   daysUntil,
+  rescheduleFrom,
   formatMinutes,
   newChecklistItemId,
   normalizeScheduleItem,
@@ -232,5 +234,122 @@ describe("tema no calendário", () => {
     expect(topicSpanLabel(topicScheduleSpan(6, one)!)).toBe("Sessão 30 · 23/01");
     const noDay = one.map((item) => ({ ...item, day: null }));
     expect(topicSpanLabel(topicScheduleSpan(6, noDay)!)).toBe("Sessão 30");
+  });
+});
+
+describe("rescheduleFrom", () => {
+  const items: StudyScheduleItem[] = SAPE_SCHEDULE.map((seed, index) => ({ ...seed, id: index + 1, plan: "sape" }));
+  const idOf = (kind: "sessao" | "leitura", number: number) => items.find((item) => item.kind === kind && item.number === number)!.id;
+  const doneOn = (kind: "sessao" | "leitura", number: number, day: string, id = idOf(kind, number)): StudySession => ({
+    id, topic_id: null, schedule_id: idOf(kind, number), studied_on: day, minutes: 90, notes: null, created_at: "",
+  });
+  const moved = (result: ReturnType<typeof rescheduleFrom>, kind: "sessao" | "leitura") =>
+    Object.fromEntries(result.changes.filter((item) => item.kind === kind).map((item) => [item.number, item.to]));
+
+  it("sem nada atrasado, não muda nada", () => {
+    expect(rescheduleFrom(items, [], "2026-12-23")).toEqual({ changes: [], overflow: [], late: { sessions: 0, readings: 0 } });
+    // A sessão 2 é de hoje (24/12): ainda não é atraso.
+    expect(rescheduleFrom(items, [doneOn("sessao", 1, "2026-12-23")], "2026-12-24").changes).toEqual([]);
+  });
+
+  it("uma atrasada empurra o resto um dia, pulando 01/01, e gasta um dia da reserva", () => {
+    const sessions = [doneOn("sessao", 1, "2026-12-23")];
+    const result = rescheduleFrom(items, sessions, "2026-12-26");
+    expect(result.late).toEqual({ sessions: 1, readings: 0 });
+    const days = moved(result, "sessao");
+    expect(Object.keys(days)).toHaveLength(29);
+    expect(days[2]).toBe("2026-12-26");
+    expect(days[3]).toBe("2026-12-27");
+    expect(days[8]).toBe("2027-01-02");
+    expect(days[9]).toBe("2027-01-03");
+    expect(days[30]).toBe("2027-01-24");
+    expect(result.changes.find((item) => item.number === 2)).toMatchObject({ from: "2026-12-24", to: "2026-12-26" });
+    // A leitura 1 é de hoje: as leituras não mudam.
+    expect(moved(result, "leitura")).toEqual({});
+    expect(result.overflow).toEqual([]);
+    expect(scheduleOverview(items, sessions, "2026-12-26").reserveDaysFree).toBe(8);
+    expect(scheduleOverview(applyReschedule(items, result.changes), sessions, "2026-12-26").reserveDaysFree).toBe(7);
+  });
+
+  it("dentro da reserva, as leituras seguem em ordem (o dia livre da reserva não passa à frente)", () => {
+    // 25/01, já na reserva: L10 atrasada (20/01) e L11 pendente em 28/01, todo o resto feito.
+    const custom = items.map((item) =>
+      item.kind === "leitura" && item.number === 10
+        ? { ...item, day: "2027-01-20" }
+        : item.kind === "leitura" && item.number === 11
+          ? { ...item, day: "2027-01-28" }
+          : item,
+    );
+    const sessions = custom
+      .filter((item) => !(item.kind === "leitura" && item.number >= 10))
+      .map((item) => doneOn(item.kind, item.number, item.day ?? "2027-01-01", 1000 + item.id));
+    const result = rescheduleFrom(custom, sessions, "2027-01-25");
+    expect(result.late).toEqual({ sessions: 0, readings: 1 });
+    const days = moved(result, "leitura");
+    expect(days[10]).toBe("2027-01-25");
+    // L11 fica em 28/01 (não anda para trás).
+    expect(days[11]).toBeUndefined();
+    expect(result.changes.every((item) => item.to === null || item.from === null || item.to >= item.from)).toBe(true);
+  });
+
+  it("num dia livre (25/12), o primeiro dia disponível é 26/12", () => {
+    const result = rescheduleFrom(items, [], "2026-12-25");
+    const days = moved(result, "sessao");
+    expect(days[1]).toBe("2026-12-26");
+    expect(days[2]).toBe("2026-12-27");
+    expect(days[30]).toBe("2027-01-25");
+    expect(Object.values(days)).not.toContain("2027-01-01");
+  });
+
+  it("uma sessão feita adiantada fica onde está, e quem vem depois só anda o quanto precisa", () => {
+    const sessions = [doneOn("sessao", 1, "2026-12-23"), doneOn("sessao", 4, "2026-12-23", 99)];
+    const result = rescheduleFrom(items, sessions, "2026-12-26");
+    expect(moved(result, "sessao")).toEqual({ 2: "2026-12-26", 3: "2026-12-27" });
+  });
+
+  it("atrasos maiores que a reserva: recusar devolve o que não cabe; reserva tira o dia", () => {
+    const refused = rescheduleFrom(items, [], "2027-01-05");
+    expect(refused.late.sessions).toBe(11);
+    expect(refused.overflow.map((item) => item.number)).toEqual([28, 29, 30]);
+    expect(refused.changes.some((item) => item.to === null)).toBe(false);
+    expect(moved(refused, "sessao")[27]).toBe("2027-01-31");
+
+    const reserve = rescheduleFrom(items, [], "2027-01-05", { overflow: "reserva", readings: "manter" });
+    expect(reserve.changes.filter((item) => item.to === null).map((item) => item.number)).toEqual([28, 29, 30]);
+    expect(reserve.changes.every((item) => item.kind === "sessao")).toBe(true);
+  });
+
+  it("leituras atrasadas andam em cascata nas vagas das seguintes, e as que sobram vão para a reserva", () => {
+    const result = rescheduleFrom(items, [], "2026-12-31");
+    expect(result.late.readings).toBe(2);
+    expect(moved(result, "leitura")).toEqual({
+      1: "2027-01-02",
+      2: "2027-01-06",
+      3: "2027-01-09",
+      4: "2027-01-13",
+      5: "2027-01-16",
+      6: "2027-01-20",
+      7: "2027-01-23",
+      8: "2027-01-24",
+      9: "2027-01-25",
+    });
+    // As leituras 10 e 11, sem dia, ficam como estão.
+    expect(result.changes.some((item) => item.kind === "leitura" && item.number >= 10)).toBe(false);
+    expect(moved(rescheduleFrom(items, [], "2026-12-31", { readings: "manter" }), "leitura")).toEqual({});
+  });
+
+  it("depois de 31/01 não há dia disponível", () => {
+    const result = rescheduleFrom(items, [], "2027-02-02");
+    expect(result.changes).toEqual([]);
+    expect(result.overflow).toHaveLength(39);
+  });
+
+  it("nunca marca dia livre nem dia a partir do estágio", () => {
+    const result = rescheduleFrom(items, [], "2027-01-10", { overflow: "reserva" });
+    for (const item of result.changes) {
+      if (item.to === null) continue;
+      expect(SAPE_FREE_DAYS).not.toContain(item.to);
+      expect(item.to <= SAPE_RESERVE.to).toBe(true);
+    }
   });
 });

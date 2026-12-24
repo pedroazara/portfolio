@@ -14,6 +14,7 @@ import {
   type AdminLink,
   type AdminDraft,
 } from "../lib/adminToolsService";
+import { coalesce } from "../lib/coalesce";
 
 export interface PersonalWorkspaceData {
   tasks: AdminTask[];
@@ -55,7 +56,7 @@ export function usePersonalWorkspace() {
     } catch {
       if (request.current === id)
         setError(
-          "Não foi possível atualizar seu espaço. Verifique a conexão e tente novamente.",
+          "Não deu para atualizar seu espaço. Verifique a conexão e tente de novo.",
         );
     } finally {
       if (request.current === id) setLoading(false);
@@ -66,8 +67,11 @@ export function usePersonalWorkspace() {
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
     };
-    window.addEventListener("admin-workspace-changed", refresh);
-    window.addEventListener("storage", refresh);
+    // Uma escrita em lote (arrastar N cartões, mover N itens) avisa N vezes:
+    // relê as seis tabelas uma vez só, logo depois da última.
+    const changed = coalesce(() => void refresh());
+    window.addEventListener("admin-workspace-changed", changed);
+    window.addEventListener("storage", changed);
     document.addEventListener("visibilitychange", onVisible);
     // Refresh at local midnight so the daily habit summary never shows yesterday.
     let currentDay = todayKey();
@@ -81,8 +85,9 @@ export function usePersonalWorkspace() {
     return () => {
       request.current++;
       clearInterval(dayCheck);
-      window.removeEventListener("admin-workspace-changed", refresh);
-      window.removeEventListener("storage", refresh);
+      changed.cancel();
+      window.removeEventListener("admin-workspace-changed", changed);
+      window.removeEventListener("storage", changed);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [refresh]);

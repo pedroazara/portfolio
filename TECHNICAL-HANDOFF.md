@@ -44,7 +44,8 @@ Implementação interrompida a pedido do usuário para revisão local antes do c
 
 - Revisar e executar manualmente `supabase/technical-upgrade.sql` para histórico e validação no banco. A migração NÃO foi aplicada.
 - Aba Estudos do painel: executar `supabase/study_plan.sql` no SQL Editor. Sem as tabelas, a aba mostra o aviso e não grava nada.
-- Google Agenda (Meu espaço → Agenda): configurar `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` no servidor; passo a passo em `docs/google-agenda.md`. Sem eles, o painel mostra que falta configurar e segue com o resumo da manhã.
+- Datas nas tarefas do painel: executar `supabase/tasks_due_date.sql` no SQL Editor (acrescenta `admin_tasks.due_date` e recarrega o cache do PostgREST). Sem a coluna, o painel esconde tudo de data de tarefa e Ajustes mostra "Rode supabase/tasks_due_date.sql para ter datas nas tarefas".
+- Google Agenda (compromissos no Hoje do painel): configurar `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` no servidor; passo a passo em `docs/google-agenda.md`. Sem eles, o Hoje não mostra compromissos e Ajustes diz "Google Agenda não configurado no servidor".
 - Tradução: configurar `ADMIN_USER_IDS`, `GEMINI_API_KEY` e Supabase no servidor. Em produção também requer `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN`; sem configuração falha de forma fechada.
 - Monitoramento opcional: `VITE_SENTRY_DSN`.
 - Analytics opcional: `VITE_UMAMI_SCRIPT_URL` (HTTPS) e `VITE_UMAMI_WEBSITE_ID`.

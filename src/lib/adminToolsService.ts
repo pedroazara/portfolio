@@ -18,6 +18,8 @@ export interface AdminTask {
   notes: string | null;
   status: TaskStatus;
   position: number;
+  /** Dia da tarefa no calendário (`AAAA-MM-DD`), ou nulo. */
+  due_date: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -94,7 +96,7 @@ function readPreviewWorkspace(): PreviewWorkspace {
     return stored as PreviewWorkspace;
   } catch {
     // Não sobrescreve silenciosamente um armazenamento danificado.
-    throw new Error("Não foi possível ler os dados locais do painel de teste.");
+    throw new Error("Não deu para ler os dados locais do painel de teste.");
   }
 }
 
@@ -130,11 +132,102 @@ export function todayKey(date = new Date()): string {
 
 // ---------------------------------------------------------------- tarefas
 
+/**
+ * A coluna `due_date` chegou depois (supabase/tasks_due_date.sql). Enquanto
+ * o banco não a tiver, a leitura com `select("*")` funciona e só a escrita
+ * falha; por isso a presença é descoberta por uma sonda ou pela própria
+ * escrita, e a tela esconde as datas até lá.
+ */
+export type DueDateSupport = "unknown" | "yes" | "no";
+let dueDateSupport: DueDateSupport = "unknown";
+
+/** Avisa quando se descobre se a coluna existe. */
+export const TASKS_DUE_DATE_SUPPORT_EVENT = "admin-tasks-due-date-support";
+
+const dueDateListeners = new Set<() => void>();
+
+/** Para `useSyncExternalStore`: chama `listener` a cada mudança, inclusive para "no". */
+export function subscribeTaskDueDateSupport(listener: () => void): () => void {
+  dueDateListeners.add(listener);
+  return () => {
+    dueDateListeners.delete(listener);
+  };
+}
+
+function setDueDateSupport(next: DueDateSupport) {
+  if (next === dueDateSupport) return;
+  dueDateSupport = next;
+  dueDateListeners.forEach((listener) => listener());
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(TASKS_DUE_DATE_SUPPORT_EVENT));
+}
+
+export const TASKS_DUE_DATE_SQL_MESSAGE =
+  "Para usar datas nas tarefas, rode supabase/tasks_due_date.sql no Supabase.";
+
+/** Se as tarefas aceitam data. A prévia local sempre aceita. */
+export function tasksDueDateSupported(): boolean {
+  return isDevPreview() || dueDateSupport === "yes";
+}
+
+/** `"no"` só quando o banco confirmou que falta a coluna; `"unknown"` antes da sonda ou após falha de rede. */
+export function taskDueDateSupport(): DueDateSupport {
+  return isDevPreview() ? "yes" : dueDateSupport;
+}
+
+/** Só para testes: volta ao estado de antes da primeira sonda. */
+export function resetTaskDueDateSupport() {
+  dueDateSupport = "unknown";
+  probing = null;
+}
+
+function isMissingDueDateColumn(error: { code?: string; message?: string } | null | undefined) {
+  if (!error) return false;
+  if (error.code === "42703") return /due_date/.test(error.message ?? "") || !error.message;
+  return error.code === "PGRST204" && /due_date/.test(error.message ?? "");
+}
+
+let probing: Promise<boolean> | null = null;
+
+/**
+ * Consulta se a coluna existe enquanto a resposta for "não sei". Chamadas
+ * simultâneas dividem a mesma consulta. Nunca lança.
+ */
+export function probeTaskDueDate(): Promise<boolean> {
+  if (isDevPreview()) return Promise.resolve(true);
+  if (dueDateSupport !== "unknown") return Promise.resolve(dueDateSupport === "yes");
+  if (!isSupabaseConfigured) return Promise.resolve(false);
+  if (probing) return probing;
+  probing = (async () => {
+    try {
+      const { error } = await supabase.from("admin_tasks").select("id,due_date").limit(1);
+      if (!error) setDueDateSupport("yes");
+      else if (isMissingDueDateColumn(error)) setDueDateSupport("no");
+    } catch {
+      // Rede: continua desconhecido; quem chamar de novo sonda de novo.
+    } finally {
+      probing = null;
+    }
+    return tasksDueDateSupported();
+  })();
+  return probing;
+}
+
+function normalizeTask(row: AdminTask): AdminTask {
+  if (Object.prototype.hasOwnProperty.call(row, "due_date")) setDueDateSupport("yes");
+  return { ...row, due_date: row.due_date ?? null };
+}
+
+function dueDateWriteError(error: { code?: string; message?: string }): Error | null {
+  if (!isMissingDueDateColumn(error)) return null;
+  setDueDateSupport("no");
+  return new Error(TASKS_DUE_DATE_SQL_MESSAGE);
+}
+
 export async function listTasks(): Promise<AdminTask[]> {
   if (isDevPreview()) {
-    return readPreviewWorkspace().tasks.sort((a, b) =>
-      a.position - b.position || a.created_at.localeCompare(b.created_at)
-    );
+    return readPreviewWorkspace().tasks
+      .map((task) => ({ ...task, due_date: task.due_date ?? null }))
+      .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at));
   }
   assertConfigured();
   const { data, error } = await supabase
@@ -143,7 +236,7 @@ export async function listTasks(): Promise<AdminTask[]> {
     .order("position", { ascending: true })
     .order("created_at", { ascending: true });
   if (error) throw error;
-  return (data as AdminTask[]) ?? [];
+  return ((data as AdminTask[]) ?? []).map(normalizeTask);
 }
 
 export async function createTask(input: {
@@ -151,51 +244,61 @@ export async function createTask(input: {
   notes?: string | null;
   status?: TaskStatus;
   position?: number;
+  due_date?: string | null;
 }): Promise<AdminTask> {
   if (isDevPreview()) return mutatePreview((workspace) => {
     const record = newPreviewRecord();
     const task: AdminTask = {
       ...record, updated_at: record.created_at, title: input.title,
       notes: input.notes ?? null, status: input.status ?? "todo", position: input.position ?? 0,
+      due_date: input.due_date ?? null,
     };
     workspace.tasks.push(task);
     return task;
   });
   assertConfigured();
+  const row: Record<string, unknown> = {
+    title: input.title,
+    notes: input.notes ?? null,
+    status: input.status ?? "todo",
+    position: input.position ?? 0,
+  };
+  // Sem data (null é o padrão da coluna), o corpo não cita a coluna e
+  // funciona em bancos antigos.
+  if (input.due_date != null) row.due_date = input.due_date;
   const { data, error } = await supabase
     .from("admin_tasks")
-    .insert({
-      title: input.title,
-      notes: input.notes ?? null,
-      status: input.status ?? "todo",
-      position: input.position ?? 0,
-    })
+    .insert(row)
     .select("*")
     .single();
-  if (error) throw error;
+  if (error) throw dueDateWriteError(error) ?? error;
   notifyWorkspaceChanged();
-  return data as AdminTask;
+  return normalizeTask(data as AdminTask);
 }
 
 export async function updateTask(
   id: string,
-  patch: Partial<Pick<AdminTask, "title" | "notes" | "status" | "position">>
+  patch: Partial<Pick<AdminTask, "title" | "notes" | "status" | "position" | "due_date">>
 ): Promise<AdminTask> {
   if (isDevPreview()) return mutatePreview((workspace) => {
     const task = findPreviewRecord(workspace.tasks, id);
     Object.assign(task, patch, { updated_at: new Date().toISOString() });
-    return task;
+    return { ...task, due_date: task.due_date ?? null };
   });
   assertConfigured();
+  const body: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value !== undefined) body[key] = value;
+  }
   const { data, error } = await supabase
     .from("admin_tasks")
-    .update({ ...patch, updated_at: new Date().toISOString() })
+    .update(body)
     .eq("id", id)
     .select("*")
     .single();
-  if (error) throw error;
+  if (error) throw dueDateWriteError(error) ?? error;
   notifyWorkspaceChanged();
-  return data as AdminTask;
+  return normalizeTask(data as AdminTask);
 }
 
 export async function deleteTask(id: string): Promise<void> {

@@ -2,20 +2,32 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   connectGoogleAgenda,
   createGoogleAgendaEvent,
-  disconnectGoogleAgenda,
   fetchGoogleAgendaEvents,
   fetchGoogleAgendaStatus,
   GoogleAgendaError,
   LiveEvent,
   NewLiveEvent,
 } from "../lib/googleAgendaService";
-import { shiftDay, todayKey } from "../lib/dailyUpdates";
 
 export type GoogleAgendaState = "loading" | "unconfigured" | "disconnected" | "connected" | "error";
 
-/** Quantos dias, a partir de hoje, a agenda ao vivo carrega. */
-export const LIVE_AGENDA_DAYS = 14;
+export interface AgendaRange {
+  from: string;
+  to: string;
+}
+
 const REFRESH_MS = 5 * 60_000;
+
+/**
+ * O último estado visto, para o Hoje montar de novo já com os compromissos
+ * (e recarregar por trás) em vez de piscar "carregando" a cada volta.
+ */
+let lastSeen: { state: GoogleAgendaState; events: LiveEvent[] } | null = null;
+
+/** Depois de desconectar: o Hoje não deve montar com os compromissos de antes. */
+export function forgetGoogleAgenda() {
+  lastSeen = null;
+}
 
 /** Por dia; no dia, os de dia inteiro primeiro e depois por horário. */
 const sortEvents = (events: LiveEvent[]) =>
@@ -24,23 +36,33 @@ const sortEvents = (events: LiveEvent[]) =>
   );
 
 /**
- * Google Agenda ao vivo em Meu espaço: a conexão e os compromissos das
- * próximas duas semanas. Recarrega a cada 5 minutos e quando a aba volta a
- * ficar visível. Com `enabled` falso (outra área aberta), não consulta nada.
+ * Google Agenda ao vivo para a faixa de dias que o calendário mostra (no
+ * máximo 63 dias, o limite do servidor). Recarrega a cada 5 minutos, quando
+ * a aba volta a ficar visível e quando a faixa muda. Os dias já carregados
+ * de outras faixas ficam guardados, para voltar uma semana sem piscar.
+ * Com `range` nulo, não consulta nada.
  */
-export function useGoogleAgenda(enabled = true) {
-  const [state, setState] = useState<GoogleAgendaState>("loading");
-  const [events, setEvents] = useState<LiveEvent[]>([]);
+export function useGoogleAgenda(range: AgendaRange | null) {
+  const [state, setState] = useState<GoogleAgendaState>(() => lastSeen?.state ?? "loading");
+  const [events, setEvents] = useState<LiveEvent[]>(() => lastSeen?.events ?? []);
+  useEffect(() => {
+    if (state !== "loading") lastSeen = { state, events };
+  }, [state, events]);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
-  const loading = useRef(false);
+  // Cada carga tem um número; só a mais recente grava. Uma carga antiga que
+  // termina depois (a semana mudou no meio) é descartada, nunca a nova.
+  const request = useRef(0);
+  const from = range?.from ?? null;
+  const to = range?.to ?? null;
 
   const load = useCallback(async () => {
-    if (loading.current) return;
-    loading.current = true;
+    if (!from || !to) return;
+    const id = ++request.current;
     setRefreshing(true);
     try {
       const status = await fetchGoogleAgendaStatus();
+      if (id !== request.current) return;
       if (!status.configured) {
         setState("unconfigured");
         return;
@@ -50,11 +72,13 @@ export function useGoogleAgenda(enabled = true) {
         setEvents([]);
         return;
       }
-      const from = todayKey();
-      setEvents(sortEvents(await fetchGoogleAgendaEvents(from, shiftDay(from, LIVE_AGENDA_DAYS - 1))));
+      const loaded = await fetchGoogleAgendaEvents(from, to);
+      if (id !== request.current) return;
+      setEvents((current) => sortEvents([...current.filter((event) => event.day < from || event.day > to), ...loaded]));
       setState("connected");
       setError("");
     } catch (err) {
+      if (id !== request.current) return;
       if (err instanceof GoogleAgendaError && err.disconnected) {
         setState("disconnected");
         setEvents([]);
@@ -65,13 +89,12 @@ export function useGoogleAgenda(enabled = true) {
         setState((current) => (current === "connected" ? current : "error"));
       }
     } finally {
-      loading.current = false;
-      setRefreshing(false);
+      if (id === request.current) setRefreshing(false);
     }
-  }, []);
+  }, [from, to]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!from || !to) return;
     void load();
     const timer = window.setInterval(() => void load(), REFRESH_MS);
     const onVisible = () => {
@@ -82,7 +105,10 @@ export function useGoogleAgenda(enabled = true) {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [enabled, load]);
+  }, [from, to, load]);
+
+  // Ao desmontar, nenhuma carga em voo grava mais nada.
+  useEffect(() => () => void ++request.current, []);
 
   const create = async (input: NewLiveEvent) => {
     const event = await createGoogleAgendaEvent(input);
@@ -90,11 +116,5 @@ export function useGoogleAgenda(enabled = true) {
     void load();
   };
 
-  const disconnect = async () => {
-    await disconnectGoogleAgenda();
-    setEvents([]);
-    setState("disconnected");
-  };
-
-  return { state, events, error, refreshing, refresh: load, connect: connectGoogleAgenda, disconnect, create };
+  return { state, events, error, refreshing, refresh: load, connect: connectGoogleAgenda, create };
 }

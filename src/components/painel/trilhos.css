@@ -1,0 +1,1172 @@
+/*
+ * Hoje em trilhos: a semana como sete trilhos, o dia aberto largo (a lista
+ * do dia, com a linha do tempo nos próprios horários), o mapa de semanas embaixo. As
+ * animações (painel que surge, traço no contorno, luz de malha) estão em
+ * painelFx.css.
+ */
+
+/* ------------------------------------------------------------ o traço (Sinal) */
+
+.pn-sinal {
+  display: block;
+  line-height: 0;
+}
+
+.pn-sinal svg {
+  display: block;
+  overflow: visible;
+}
+
+.pn-sinal-axis {
+  stroke: var(--borda-forte);
+  stroke-width: 1;
+}
+
+.pn-sinal-ticks line {
+  stroke: var(--borda-forte);
+  stroke-width: 1;
+}
+
+.pn-sinal-ticks line[data-strong] {
+  stroke: var(--tinta-fraca);
+}
+
+.pn-sinal-ticks text {
+  fill: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+
+.pn-sinal-envelope path {
+  fill: none;
+  stroke: var(--acento);
+  stroke-width: 1;
+  stroke-dasharray: 1.5 3;
+  opacity: 0.55;
+}
+
+.pn-sinal-carrier {
+  fill: none;
+  stroke: var(--acento);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ------------------------------------------------------------ trilhos */
+
+.pn-vista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pn-tr {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pn-tr-rail-wrap {
+  position: relative;
+  /* A semana que entra deslizando não passa da borda (nem cria rolagem). */
+  overflow-x: clip;
+  overflow-clip-margin: 48px;
+}
+
+.pn-tr-rail {
+  display: none;
+}
+
+.pn-tr-board {
+  --pn-curva: cubic-bezier(0.22, 1, 0.36, 1);
+  display: grid;
+  grid-template-columns: var(--pn-tr-cols);
+  gap: 8px;
+  /* Os trilhos correm até o fim do dia aberto; os cartões ficam do tamanho do que têm. */
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pn-tr-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  transition: opacity 320ms ease;
+}
+
+/* Dia fechado: o cartão no topo e, embaixo dele, um trilho de 1 px até o fim
+   do quadro, com um ponto no fim — literalmente o nome do formato. */
+.pn-tr-col:not([data-open]) {
+  background: linear-gradient(var(--borda), var(--borda)) 50% 0 / 1px 100% no-repeat;
+}
+
+.pn-tr-col:not([data-open])::after {
+  align-self: center;
+  width: 5px;
+  height: 5px;
+  margin-top: auto;
+  border-radius: 50%;
+  background: var(--borda-forte);
+  content: "";
+}
+
+.pn-tr-col[data-open] {
+  /* As linhas do dia aberto se medem pela coluna (a etiqueta desce quando ela é estreita). */
+  container-type: inline-size;
+  border: 1px solid color-mix(in srgb, var(--acento) 45%, var(--borda));
+  border-radius: 14px;
+  background: var(--superficie);
+}
+
+/* --- dia fechado: um botão com o que o dia tem, em palavras */
+
+.pn-tr-day {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--superficie);
+  color: var(--tinta);
+  text-align: left;
+  transition: border-color 300ms ease;
+}
+
+/* Passado: só o dia, tracejado e sem fundo (um ponto âmbar se ficou algo por fazer). */
+.pn-tr-col[data-past] > .pn-tr-day {
+  gap: 0;
+  padding: 14px 0;
+  align-items: center;
+  border-style: dashed;
+  border-color: var(--borda-forte);
+  background: var(--papel);
+}
+
+.pn-tr-col[data-past] .pn-tr-day-head {
+  align-items: center;
+}
+
+.pn-tr-pend {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--pn-alerta);
+  vertical-align: 0.6em;
+}
+
+.pn-tr-day:focus-visible {
+  outline-offset: -2px;
+}
+
+.pn-tr-day-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.pn-tr-wd {
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pn-tr-num {
+  position: relative;
+  color: var(--tinta);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 30px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.pn-tr-col[data-past] .pn-tr-num {
+  color: var(--tinta-fraca);
+}
+
+.pn-tr-col[data-today] .pn-tr-wd,
+.pn-tr-col[data-today] .pn-tr-num {
+  color: var(--acento-tinta);
+}
+
+.pn-tr-today {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--acento-suave);
+  color: var(--acento-tinta);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pn-tr-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Tipo de item: a mesma barra de 2 px da lista e da legenda. */
+.pn-tr-mini {
+  --kind: var(--borda-forte);
+}
+
+.pn-tr [data-kind="estudo"] {
+  --kind: var(--acento);
+}
+
+.pn-tr [data-kind="compromisso"] {
+  --kind: var(--tinta-fraca);
+}
+
+.pn-tr [data-kind="prazo"] {
+  --kind: var(--pn-alerta);
+}
+
+.pn-tr-mini {
+  display: block;
+  padding: 1px 0 1px 8px;
+  border-left: 2px solid var(--kind);
+  color: var(--tinta-suave);
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.pn-tr-mini .pn-mono {
+  color: var(--tinta-fraca);
+  font-size: 11px;
+}
+
+.pn-tr-mini[data-kind="estudo"] {
+  color: var(--acento-tinta);
+}
+
+.pn-tr-mini[data-done] {
+  color: var(--tinta-fraca);
+  text-decoration: line-through;
+  text-decoration-color: var(--borda-forte);
+}
+
+.pn-tr-mini[data-late] {
+  color: var(--pn-alerta-tinta);
+}
+
+.pn-tr-more {
+  padding-left: 10px;
+  color: var(--tinta-fraca);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* Dia sem nada: "livre", a mesma palavra em todo o painel. */
+.pn-tr-free,
+.pn-free-word {
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* --- dia aberto: a lista do dia */
+
+.pn-tr-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pn-tr-headrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 16px;
+}
+
+.pn-tr-head {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px 4px;
+  border-radius: 13px 13px 0 0;
+  text-align: left;
+}
+
+/* Quantos do dia já foram feitos: o único contador do dia. */
+.pn-tr-count {
+  flex-shrink: 0;
+  padding-top: 10px;
+  color: var(--tinta-fraca);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.pn-tr-head:focus-visible {
+  outline-offset: -2px;
+}
+
+.pn-tr-head .pn-tr-day-head {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.pn-tr-head .pn-tr-num {
+  /* O sublinhado que se estende (painelFx.css) desenha embaixo do número. */
+  padding-bottom: 1px;
+  color: var(--acento-tinta);
+  font-size: 28px;
+  line-height: 32px;
+  background: linear-gradient(90deg, var(--acento), var(--acento-forte)) 0 100% / 100% 2px no-repeat;
+}
+
+.pn-tr-head .pn-tr-wd {
+  color: var(--acento-tinta);
+}
+
+.pn-tr-head .pn-tr-today {
+  align-self: center;
+}
+
+.pn-tr-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pn-tr-list {
+  /* Onde as linhas começam: a coluna do ○ (e das horas) vem logo depois. */
+  --pn-lista-esq: 8px;
+  /* A coluna do ○ e das horas, um pouco mais larga que no resto do painel:
+     "14:30" cabe centrado como os círculos, com folga até a régua. */
+  --pn-col-marca: 48px;
+  /* O centro da coluna da barra do tipo, que é também a régua da linha do tempo. */
+  --pn-regua-x: calc(var(--pn-lista-esq) + var(--pn-col-marca) + 2px);
+  /* Onde todo título começa, a partir da borda da linha. */
+  --pn-titulo-x: calc(var(--pn-col-marca) + 12px);
+}
+
+.pn-tr-list .pn-check,
+.pn-tr-list .pn-row-lead {
+  flex: 0 0 var(--pn-col-marca);
+  width: var(--pn-col-marca);
+}
+
+.pn-tr-list .pn-list {
+  padding: 0 12px 0 var(--pn-lista-esq);
+}
+
+.pn-tr-list {
+  padding-top: 4px;
+}
+
+/* A coluna da barra deixa o ponto da régua passar das bordas. */
+.pn-tr-list .pn-row-bar {
+  overflow: visible;
+}
+
+/* O "+ Tarefa" fica no fim do dia aberto, mesmo quando a coluna estica. */
+.pn-tr-list > .pn-add-row {
+  margin-top: auto;
+}
+
+/* A barra do tipo centrada na régua. */
+.pn-tr-list .pn-row-time::before {
+  left: 1px;
+}
+
+/* Entre os grupos (atrasadas → linha do tempo), a mesma divisória das linhas. */
+.pn-tr-list .pn-dia-atrasadas + .pn-tempo > .pn-list > .pn-item:first-child::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--pn-col-marca);
+  height: 1px;
+  background: var(--borda-suave);
+  content: "";
+}
+
+/* ------------------------------------------------------------ a linha do tempo do dia */
+
+/* O que tem hora é a própria linha do tempo: as horas em mono na coluna do ○
+   (centradas como os círculos), uma régua fina com um ponto por compromisso
+   e, hoje, a barra de agora entre os itens. A barra passa por trás dos
+   títulos: cada título tem o fundo da linha, e a barra some atrás dele. */
+.pn-tempo {
+  position: relative;
+  isolation: isolate;
+  --pn-fundo-linha: var(--superficie);
+}
+
+.pn-row-lead {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-right: -8px;
+  padding-top: 12px;
+  color: var(--tinta-suave);
+  font-size: 11px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.pn-row-hora {
+  transition: opacity 200ms ease;
+}
+
+.pn-row-hora-fim {
+  margin-top: -3px;
+  color: var(--tinta-fraca);
+  font-size: 10.5px;
+  line-height: 14px;
+}
+
+/* O rótulo de agora passa por cima: a hora que ele cobre sai da frente. */
+.pn-row-hora[data-coberta] {
+  opacity: 0;
+}
+
+.pn-row[data-lead]:not([data-tempo]) .pn-row-lead {
+  color: var(--tinta-fraca);
+}
+
+.pn-row[data-kind="prazo"] .pn-row-lead {
+  color: var(--pn-alerta-tinta);
+}
+
+.pn-tempo .pn-row[data-tempo] .pn-item-title,
+.pn-tempo .pn-row[data-tempo] .pn-item-flag {
+  position: relative;
+  z-index: 2;
+}
+
+/* O fundo da linha em volta das letras (sem mexer no lugar do título): a barra some atrás dele. */
+.pn-tempo .pn-row[data-tempo] .pn-item-title {
+  border-radius: 4px;
+  background: var(--pn-fundo-linha);
+  box-shadow:
+    -6px 0 0 var(--pn-fundo-linha),
+    9px 0 0 var(--pn-fundo-linha);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* A régua: 1 px, do primeiro compromisso ao fim do último. */
+.pn-tempo-regua,
+.pn-tempo-passou {
+  position: absolute;
+  top: 0;
+  left: calc(var(--pn-regua-x) - 0.5px);
+  width: 1px;
+  pointer-events: none;
+}
+
+.pn-tempo-regua {
+  z-index: 0;
+  background: var(--borda-forte);
+}
+
+/* O trecho da régua que já passou, no acento, até a barra. */
+.pn-tempo-passou {
+  z-index: 0;
+  background: color-mix(in srgb, var(--acento) 55%, transparent);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 900ms var(--pn-curva);
+}
+
+/* O ponto de cada compromisso na régua (no lugar da barra do tipo). */
+.pn-tempo .pn-row[data-tempo] .pn-row-time::before {
+  top: 18.5px;
+  left: -1.5px;
+  z-index: 1;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--tinta-fraca);
+  border-radius: 50%;
+  background: var(--superficie);
+  box-sizing: border-box;
+}
+
+/* O que já passou: apagado e mais baixo, acima da barra. */
+.pn-tempo .pn-row[data-tempo="passou"] {
+  min-height: 36px;
+}
+
+.pn-tempo .pn-row[data-tempo="passou"] .pn-row-lead,
+.pn-tempo .pn-row[data-tempo="passou"] .pn-item-body {
+  padding-top: 8px;
+}
+
+.pn-tempo .pn-row[data-tempo="passou"] .pn-item-body {
+  padding-bottom: 8px;
+}
+
+.pn-tempo .pn-row[data-tempo="passou"] .pn-row-time::before {
+  top: 14.5px;
+  border-color: var(--borda-forte);
+  background: var(--borda-forte);
+}
+
+.pn-tempo .pn-row[data-tempo="passou"] .pn-row-lead {
+  color: var(--tinta-fraca);
+}
+
+/* O que está acontecendo: fundo violeta sutil, o ponto no acento e "agora". */
+.pn-tempo .pn-row[data-tempo="agora"] {
+  --pn-fundo-linha: color-mix(in srgb, var(--acento-suave) 80%, var(--superficie));
+  border-radius: 10px;
+  background: var(--pn-fundo-linha);
+}
+
+.pn-tempo .pn-row[data-tempo="agora"]::before,
+.pn-tempo .pn-row[data-tempo="agora"] + .pn-row::before {
+  display: none;
+}
+
+.pn-tempo .pn-row[data-tempo="agora"] .pn-row-lead {
+  color: var(--acento-tinta);
+}
+
+.pn-tempo .pn-row[data-tempo="agora"] .pn-row-time::before {
+  border-color: var(--acento);
+  background: var(--acento);
+}
+
+.pn-tempo .pn-row[data-tempo="agora"] .pn-now-flag {
+  background: var(--superficie);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acento) 35%, transparent);
+}
+
+/* A barra de agora: o ponto na régua, a linha violeta com um brilho leve e
+   a hora em mono na coluna das horas. Desce com transform (900 ms, a curva
+   do site); o ponto pulsa três vezes ao aparecer e fica quieto; o brilho
+   corre a linha uma vez, como o cometa da prévia de post do blog. */
+.pn-agora {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 0;
+  pointer-events: none;
+  transition: transform 900ms var(--pn-curva);
+}
+
+.pn-agora-linha {
+  position: absolute;
+  top: -1px;
+  right: 12px;
+  left: var(--pn-regua-x);
+  height: 2px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: linear-gradient(
+    90deg,
+    var(--acento) 0%,
+    color-mix(in srgb, var(--acento) 70%, transparent) 45%,
+    color-mix(in srgb, var(--acento) 0%, transparent) 100%
+  );
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--acento) 80%, transparent));
+}
+
+.pn-agora-brilho {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -25%;
+  width: 25%;
+  background: linear-gradient(90deg, transparent, var(--acento-forte) 70%, #fff);
+  opacity: 0;
+  animation: pn-agora-cometa 1100ms var(--pn-varre) 250ms;
+}
+
+@keyframes pn-agora-cometa {
+  0% {
+    left: -25%;
+    opacity: 0;
+  }
+  15%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+.pn-agora-ponto {
+  position: absolute;
+  top: -4.5px;
+  left: calc(var(--pn-regua-x) - 4.5px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--acento);
+  box-shadow:
+    0 0 0 2px var(--superficie),
+    0 0 10px 1px color-mix(in srgb, var(--acento) 70%, transparent);
+}
+
+.pn-agora-ponto::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--acento);
+  opacity: 0;
+  content: "";
+  animation: pn-agora-pulso 1800ms ease-out 300ms 3;
+}
+
+@keyframes pn-agora-pulso {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+
+.pn-agora-hora {
+  position: absolute;
+  top: 0;
+  left: calc(var(--pn-lista-esq) + var(--pn-col-marca) / 2 - 19px);
+  width: 38px;
+  padding: 1px 0;
+  border-radius: 5px;
+  background: var(--acento-solido);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  transform: translateY(-50%);
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--acento) 60%, transparent);
+}
+
+/* Movimento reduzido: nada pulsa nem corre; a barra só se reposiciona. (O
+   painel.css já desliga as animações das peças; o pulso é um ::after.) */
+@media (prefers-reduced-motion: reduce) {
+  .pn-agora-ponto::after,
+  .pn-agora-brilho {
+    animation: none !important;
+  }
+
+  .pn-agora,
+  .pn-tempo-passou,
+  .pn-row-hora {
+    transition: none !important;
+  }
+}
+
+/* ------------------------------------------------------------ sem hora */
+
+/* O que não tem hora vem depois da linha do tempo, com um rótulo mono e uma
+   régua tracejada no lugar da régua das horas. */
+.pn-sem-hora {
+  position: relative;
+}
+
+.pn-tr-list .pn-list-sep {
+  padding-left: var(--pn-titulo-x);
+}
+
+/* Estreito: a etiqueta que desce para baixo do título fica alinhada a ele. */
+@container (max-width: 400px) {
+  .pn-tr-list .pn-row:has(> .pn-row-bar) > .pn-item-meta {
+    max-width: calc(100% - var(--pn-titulo-x));
+    margin-left: var(--pn-titulo-x);
+  }
+}
+
+.pn-sem-hora:has(> .pn-sem-hora-rot:not([data-so-feito]))::before {
+  position: absolute;
+  top: 36px;
+  bottom: 10px;
+  left: calc(var(--pn-regua-x) - 0.5px);
+  border-left: 1px dashed var(--borda-forte);
+  content: "";
+  pointer-events: none;
+}
+
+.pn-tr-list .pn-sem-hora-rot {
+  margin: 0;
+  padding: 14px 12px 6px calc(var(--pn-lista-esq) + var(--pn-titulo-x));
+}
+
+.pn-tr-list .pn-item {
+  position: relative;
+  border-bottom: 0;
+}
+
+.pn-tr-list .pn-item + .pn-item::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--pn-col-marca);
+  height: 1px;
+  background: var(--borda-suave);
+  content: "";
+}
+
+.pn-tr-list > .pn-day-notice,
+.pn-tr-list > .pn-empty {
+  padding-right: 16px;
+}
+
+.pn-tr-list .pn-add-row {
+  padding: 8px 12px 8px 8px;
+}
+
+.pn-tr-list .pn-add input,
+.dark .pn-tr-list .pn-add input {
+  border-color: transparent !important;
+}
+
+.pn-tr-list .pn-add input:hover,
+.dark .pn-tr-list .pn-add input:hover {
+  border-color: var(--borda) !important;
+}
+
+.pn-tr-list .pn-add input:focus,
+.dark .pn-tr-list .pn-add input:focus {
+  border-color: var(--acento) !important;
+}
+
+/* ------------------------------------------------------------ embaixo dos trilhos */
+
+/* Estreito: o dia (no mês), Sem data, a coluna de Estudo/Hábitos/Prazos/Dicas e o mapa.
+   Largo: o que se faz à esquerda (o dia no mês, Sem data e só então o mapa), a coluna ao lado. */
+.pn-today-below {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "day"
+    "undated"
+    "side"
+    "mapa";
+  gap: 32px;
+  align-items: start;
+}
+
+.pn-today-below > .pn-today-day {
+  grid-area: day;
+}
+
+.pn-today-below > .pn-mapa {
+  grid-area: mapa;
+}
+
+.pn-today-below > .pn-today-undated {
+  grid-area: undated;
+}
+
+.pn-today-below > .pn-side {
+  grid-area: side;
+}
+
+@media (min-width: 960px) {
+  .pn-today-below {
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "day side"
+      "undated side"
+      "mapa side";
+    gap: 28px 40px;
+    margin-top: 8px;
+  }
+
+  .pn-today-below[data-view="semana"] {
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "undated side"
+      "mapa side";
+  }
+}
+
+/* Mês: o dia escolhido, o mesmo dia aberto dos trilhos, num cartão. */
+.pn-day-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  container-type: inline-size;
+  border: 1px solid color-mix(in srgb, var(--acento) 45%, var(--borda));
+  border-radius: 14px;
+  background: var(--superficie);
+  box-shadow: 0 24px 48px -36px color-mix(in srgb, var(--acento) 50%, transparent);
+}
+
+.pn-day-card .pn-tr-day-head {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.pn-day-card .pn-tr-num {
+  color: var(--acento-tinta);
+  font-size: 28px;
+  line-height: 32px;
+}
+
+.pn-day-card .pn-tr-wd {
+  color: var(--acento-tinta);
+}
+
+.pn-day-card .pn-tr-today {
+  align-self: center;
+}
+
+.pn-today-undated > .pn-undated {
+  padding: 0;
+  border-top: 0;
+}
+
+.pn-today-undated > .pn-undated > .pn-disclosure {
+  padding-left: 0;
+}
+
+.pn-today-undated .pn-list {
+  border-top: 1px solid var(--borda-suave);
+}
+
+/* ------------------------------------------------------------ mapa de semanas */
+
+.pn-mapa {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* O mapa do tamanho das semanas que mostra e, ao lado, os números que ele
+   resume; o rótulo corre a largura do bloco. No estreito, os números descem. */
+.pn-mapa-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 18px 36px;
+}
+
+.pn-mapa-main > .pn-mapa-body {
+  flex: 0 1 auto;
+  width: min(100%, calc(30px + var(--semanas, 20) * 17px));
+}
+
+.pn-mapa-side {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 300px;
+  padding-top: 20px;
+}
+
+.pn-mapa-nums {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 0;
+}
+
+.pn-mapa-nums > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 1px solid var(--borda);
+}
+
+.pn-mapa-nums > div:first-child {
+  border-left-color: var(--acento);
+}
+
+.pn-mapa-nums dt {
+  color: var(--tinta-suave);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.pn-mapa-nums dd {
+  margin: 0;
+  color: var(--tinta);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 26px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 560px) {
+  .pn-mapa-side {
+    max-width: none;
+    padding-top: 0;
+  }
+
+  .pn-mapa-nums {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 12px;
+  }
+
+  .pn-mapa-nums dt {
+    white-space: normal;
+  }
+}
+
+.pn-mapa-body {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  grid-template-rows: 16px auto;
+  grid-template-areas:
+    ". meses"
+    "dias cells";
+  column-gap: 4px;
+  row-gap: 4px;
+  min-width: 0;
+}
+
+.pn-mapa-dias {
+  grid-area: dias;
+  display: grid;
+  grid-template-rows: repeat(7, 14px);
+  gap: 3px;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.pn-mapa-meses {
+  grid-area: meses;
+  display: grid;
+  grid-auto-columns: 14px;
+  grid-auto-flow: column;
+  gap: 3px;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.pn-mapa-cells {
+  grid-area: cells;
+  display: grid;
+  grid-template-rows: repeat(7, 14px);
+  grid-auto-columns: 14px;
+  grid-auto-flow: column;
+  gap: 3px;
+}
+
+.pn-mapa-cell,
+.pn-mapa-legend i {
+  --cell: var(--borda-suave);
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--cell);
+}
+
+.dark .pn-mapa-cell,
+.dark .pn-mapa-legend i[data-nivel="0"] {
+  --cell: color-mix(in srgb, var(--borda-suave) 70%, var(--superficie));
+}
+
+.pn-mapa [data-nivel="1"] {
+  --cell: color-mix(in srgb, var(--acento) 28%, var(--superficie));
+}
+
+.pn-mapa [data-nivel="2"] {
+  --cell: color-mix(in srgb, var(--acento) 50%, var(--superficie));
+}
+
+.pn-mapa [data-nivel="3"] {
+  --cell: color-mix(in srgb, var(--acento) 74%, var(--superficie));
+}
+
+.pn-mapa [data-nivel="4"] {
+  --cell: var(--acento-solido);
+}
+
+.pn-mapa-cell[data-plano],
+.pn-mapa-legend i[data-plano] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--borda-forte);
+}
+
+.pn-mapa-cell[data-plano="2"],
+.pn-mapa-legend i[data-plano="2"] {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acento) 60%, var(--borda));
+}
+
+.pn-mapa-cell[data-plano="3"] {
+  box-shadow: inset 0 0 0 1.5px var(--acento);
+}
+
+/* Hoje é violeta em todo o painel, no mapa também. */
+.pn-mapa-cell[data-today] {
+  outline: 1.5px solid var(--acento);
+  outline-offset: 1px;
+}
+
+.pn-mapa-cell[aria-pressed="true"]:not([data-today]) {
+  outline: 1.5px solid var(--acento);
+  outline-offset: 1px;
+}
+
+.pn-mapa-cell:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) {
+  .pn-mapa-cell:hover {
+    box-shadow: inset 0 0 0 1.5px var(--acento-tinta);
+  }
+}
+
+.pn-mapa[data-vazio] .pn-mapa-cells {
+  opacity: 0.6;
+}
+
+.pn-mapa-vazio {
+  color: var(--tinta-fraca);
+  font-family: var(--font-serif);
+  font-size: 14px;
+}
+
+.pn-mapa-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.pn-mapa-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.pn-mapa-legend i:first-of-type {
+  margin-left: 3px;
+}
+
+.pn-mapa-legend .pn-mapa-legend-plano {
+  margin: 0 3px 0 10px;
+}
+
+/* ------------------------------------------------------------ estreito: os trilhos deitam */
+
+/* Um trilho vertical à esquerda liga os dias, com o pacote no dia de hoje. */
+@container (max-width: 880px) {
+  .pn-tr-rail-wrap {
+    padding-left: 26px;
+  }
+
+  .pn-tr-rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    display: block;
+    width: 24px;
+  }
+
+  .pn-tr-board {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 6px;
+    align-items: start;
+  }
+
+  .pn-tr-col {
+    min-height: 0;
+    scroll-margin-top: 72px;
+  }
+
+  .pn-tr-col:not([data-open]) {
+    background: none;
+  }
+
+  .pn-tr-col:not([data-open])::after {
+    display: none;
+  }
+
+  .pn-tr-day,
+  .pn-tr-col[data-past] > .pn-tr-day {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 12px;
+  }
+
+  .pn-tr-day > .pn-tr-day-head,
+  .pn-tr-col[data-past] .pn-tr-day-head {
+    flex: none;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    width: 60px;
+  }
+
+  .pn-tr-day .pn-tr-num {
+    font-size: 16px;
+    line-height: 20px;
+  }
+
+  .pn-tr-day .pn-tr-today {
+    display: none;
+  }
+
+  .pn-tr-entries {
+    flex: 1;
+    gap: 4px;
+    padding-top: 2px;
+  }
+
+  .pn-tr-head {
+    padding: 12px 12px 2px;
+  }
+
+  .pn-tr-headrow {
+    padding-right: 12px;
+  }
+}

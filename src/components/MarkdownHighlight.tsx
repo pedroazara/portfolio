@@ -14,7 +14,7 @@ import React from "react";
 
 /** Tipografia e quebra de linha usadas pelas duas camadas. */
 export const EDITOR_TEXT_CLASS =
-  "px-4 py-3 font-mono text-sm leading-relaxed whitespace-pre-wrap break-words";
+  "px-4 py-3 font-mono text-base leading-relaxed whitespace-pre-wrap break-words sm:text-sm";
 
 interface Token {
   text: string;

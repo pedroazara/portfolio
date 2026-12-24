@@ -50,3 +50,33 @@ export function marcasDoEixo(largura: number) {
   for (let x = 0, i = 0; x <= largura; x += 16, i++) marcas.push({ x: x + 0.5, meia: i % 5 === 0 ? 6 : 3 });
   return marcas;
 }
+
+/**
+ * O pacote do calendário: a mesma onda, com largura e altura dadas (uma
+ * coluna de dia), e a portadora só onde o envelope existe — fora dele o
+ * eixo fica neutro, sem uma linha violeta por cima.
+ */
+export function tracarPacote(
+  largura: number,
+  altura: number,
+  centro: number,
+  { sigma, amplitude, lambda }: { sigma: number; amplitude: number; lambda: number },
+) {
+  const meio = altura / 2;
+  const envelope = (x: number) => Math.exp(-((x - centro) ** 2) / (2 * sigma * sigma));
+  const inicio = Math.max(0, Math.floor(centro - 3.5 * sigma));
+  const fim = Math.min(largura, Math.ceil(centro + 3.5 * sigma));
+  let portadora = "";
+  let superior = "";
+  let inferior = "";
+  for (let x = inicio; ; x = Math.min(x + 1, fim)) {
+    const a = amplitude * envelope(x);
+    const y = meio - a * Math.cos((2 * Math.PI * (x - FASE_POR_GRUPO * centro)) / lambda);
+    const comando = x === inicio ? "M" : "L";
+    portadora += `${comando}${x} ${y.toFixed(2)}`;
+    superior += `${comando}${x} ${(meio - a).toFixed(2)}`;
+    inferior += `${comando}${x} ${(meio + a).toFixed(2)}`;
+    if (x >= fim) break;
+  }
+  return { portadora, superior, inferior };
+}

@@ -4,7 +4,7 @@
  *   node <caminho-do-portfolio>/mcp/run.mjs projects   (projetos)
  *   node <caminho-do-portfolio>/mcp/run.mjs media      (imagens)
  *   node <caminho-do-portfolio>/mcp/run.mjs blog       (posts do blog)
- *   node <caminho-do-portfolio>/mcp/run.mjs painel     (atualizações diárias)
+ *   node <caminho-do-portfolio>/mcp/run.mjs painel     (dicas do dia e plano de estudo)
  *
  * O cliente MCP (Claude Code, Claude Desktop...) inicia o servidor com o
  * diretório do projeto que está sendo editado como pasta atual — não o do

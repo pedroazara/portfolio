@@ -108,12 +108,24 @@ function previewList(): DailyUpdate[] {
   return previewUpdates;
 }
 
-export async function fetchDailyUpdates(limit = 1000): Promise<DailyUpdate[]> {
-  if (isDevPreview()) return previewList().map((update) => ({ ...update }));
+export interface DailyUpdatesFilter {
+  /** Deixa de fora um tipo (o Hoje não quer a agenda, que vem do Google). */
+  excludeKind?: string;
+  /** Só até este dia: o que um agente gravou para o futuro não ocupa o limite. */
+  upTo?: string;
+}
+
+export async function fetchDailyUpdates(limit = 1000, filter: DailyUpdatesFilter = {}): Promise<DailyUpdate[]> {
+  const keep = (update: Pick<DailyUpdate, "kind" | "day">) =>
+    update.kind !== filter.excludeKind && (!filter.upTo || update.day <= filter.upTo);
+  if (isDevPreview()) return previewList().filter(keep).map((update) => ({ ...update }));
   if (!isSupabaseConfigured) throw new Error("Supabase não configurado.");
-  const { data, error } = await supabase
+  let query = supabase
     .from("admin_daily_updates")
-    .select("id,kind,day,title,content,source,read_at,created_at,updated_at")
+    .select("id,kind,day,title,content,source,read_at,created_at,updated_at");
+  if (filter.excludeKind) query = query.neq("kind", filter.excludeKind);
+  if (filter.upTo) query = query.lte("day", filter.upTo);
+  const { data, error } = await query
     .order("day", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -138,18 +150,4 @@ export async function setDailyUpdatesDone(ids: string[], done: boolean): Promise
     if (error) throw new Error(`Não foi possível ${done ? "guardar" : "devolver à caixa de entrada"}: ${error.message}`);
   }
   window.dispatchEvent(new Event(DAILY_UPDATES_CHANGED_EVENT));
-}
-
-/** Quantas estão na caixa de entrada — o número ao lado da aba. */
-export async function countInboxDailyUpdates(): Promise<number> {
-  const today = todayKey();
-  if (isDevPreview()) return previewList().filter((update) => !update.read_at && update.day <= today).length;
-  if (!isSupabaseConfigured) return 0;
-  const { count, error } = await supabase
-    .from("admin_daily_updates")
-    .select("id", { count: "exact", head: true })
-    .is("read_at", null)
-    .lte("day", today);
-  // Sem a tabela (SQL ainda não rodado) a aba só fica sem número.
-  return error ? 0 : count ?? 0;
 }

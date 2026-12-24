@@ -1,0 +1,383 @@
+/*
+ * Movimento do painel, no estilo da prévia de post do blog (blogCard.css):
+ * a mesma curva, o painel que surge com a sombra violeta, o traço de luz que
+ * percorre o contorno uma vez com um cometa na frente, a luz radial com
+ * malha de pontos que segue o ponteiro, o sublinhado que se estende e as
+ * palavras que entram em foco em ordem de leitura.
+ *
+ * Regras: nada espera a animação (um clique responde na hora). A entrada
+ * rica (palavras em foco, traço com cometa, quadrados acendendo) toca uma
+ * vez, quando a tela aparece — como no blog, onde cada peça toca quando o
+ * leitor decide. Navegar (trocar de dia, de semana) fica em até ~300 ms,
+ * sem desfoque e sem mexer no layout. Nada se repete para sempre. O estado
+ * final de cada peça é o estilo normal; com movimento reduzido, painel.css
+ * desliga tudo (`animation: none`) e nada fica escondido.
+ */
+
+.pn-root {
+  /* Duas larguras no painel: a das telas de quadro (a do cabeçalho, 72rem) e esta,
+     de leitura e formulário (Plano, detalhe do projeto, Ajustes), alinhada à esquerda. */
+  --pn-col-leitura: 56rem;
+  --pn-curva: cubic-bezier(0.22, 1, 0.36, 1);
+  --pn-varre: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* ------------------------------------------------------------ telas */
+
+/* Trocar de aba: o page-enter do site. */
+.pn-tab {
+  animation: page-enter 380ms var(--pn-curva);
+}
+
+/* Trocar Semana | Mês. */
+.pn-vista {
+  animation: pn-vista 260ms var(--pn-curva);
+}
+
+@keyframes pn-vista {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* A frase trocada (outro dia): um crossfade curto do texto inteiro, sem palavras nem violeta. */
+.pn-lead-troca {
+  animation: pn-lead-troca 180ms ease;
+}
+
+@keyframes pn-lead-troca {
+  from {
+    opacity: 0.35;
+  }
+}
+
+/* A frase de abertura: palavras em foco, do desfoque ao nítido, saindo do violeta. */
+.pn-palavra {
+  animation:
+    pn-palavra-foco 520ms var(--pn-curva) backwards,
+    pn-palavra-cor 900ms ease backwards;
+  animation-delay: var(--atraso, 0ms);
+}
+
+@keyframes pn-palavra-foco {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+
+@keyframes pn-palavra-cor {
+  from {
+    color: var(--acento);
+  }
+}
+
+/* ------------------------------------------------------------ luz de malha */
+
+/* Luz radial com uma malha de pontos visível só dentro dela, seguindo o ponteiro. */
+.pn-luz-host {
+  position: relative;
+  isolation: isolate;
+}
+
+.pn-luz {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--acento) 48%, transparent) 0.8px, transparent 1.3px) 0 0 / 14px 14px,
+    color-mix(in srgb, var(--acento) 11%, transparent);
+  --foco: radial-gradient(220px circle at var(--luz-x, 50%) var(--luz-y, 0px), rgb(0 0 0 / 0.8), transparent);
+  -webkit-mask-image: var(--foco);
+  mask-image: var(--foco);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 500ms ease;
+}
+
+@media (hover: hover) {
+  .pn-luz-host:hover > .pn-luz {
+    opacity: 1;
+  }
+}
+
+/* No toque: acende onde o dedo encostou e se apaga sozinha (luz.ts). */
+.pn-luz-host[data-toque] > .pn-luz {
+  opacity: 1;
+  transition-duration: 150ms;
+}
+
+/* Cartões de dia (trilhos): a borda acende e os vizinhos recuam um pouco, só
+   depois de o ponteiro parar (120 ms), para atravessar a semana sem piscar. */
+@media (hover: hover) {
+  .pn-tr-day:hover {
+    border-color: color-mix(in srgb, var(--acento) 40%, var(--borda));
+  }
+
+  .pn-tr-board:has(.pn-tr-day:hover) > .pn-tr-col:not([data-open]):not(:has(> .pn-tr-day:hover)) {
+    opacity: 0.82;
+    transition-delay: 120ms;
+  }
+}
+
+/* Cartões de projeto: luz, borda e o sublinhado que se estende no nome. */
+.pn-project-row {
+  transition:
+    border-color 300ms ease,
+    box-shadow 420ms ease;
+}
+
+.pn-sublinha {
+  padding-bottom: 1px;
+  background: linear-gradient(90deg, var(--acento), var(--acento-forte)) 0 100% / 0 2px no-repeat;
+  transition: background-size 500ms var(--pn-curva);
+}
+
+@media (hover: hover) {
+  .pn-project-row:hover {
+    border-color: color-mix(in srgb, var(--acento) 45%, var(--borda));
+    box-shadow: 0 24px 48px -32px color-mix(in srgb, var(--acento) 45%, transparent);
+  }
+
+  .pn-project-row:hover .pn-sublinha {
+    background-size: 100% 2px;
+  }
+}
+
+.pn-project-row:focus-visible .pn-sublinha,
+.pn-project-row[data-toque] .pn-sublinha {
+  background-size: 100% 2px;
+}
+
+/* ------------------------------------------------------------ trilhos */
+
+/* Trocar de semana: o quadro entra do lado de onde veio. */
+.pn-tr-board[data-slide="next"] {
+  animation: pn-desliza-prox 360ms var(--pn-curva);
+}
+
+.pn-tr-board[data-slide="prev"] {
+  animation: pn-desliza-ant 360ms var(--pn-curva);
+}
+
+@keyframes pn-desliza-prox {
+  from {
+    opacity: 0.4;
+    transform: translateX(16px);
+  }
+}
+
+@keyframes pn-desliza-ant {
+  from {
+    opacity: 0.4;
+    transform: translateX(-16px);
+  }
+}
+
+/* O dia aberto flutua de leve, com a sombra violeta do painel do blog. */
+.pn-tr-col[data-open] {
+  box-shadow: 0 24px 48px -36px color-mix(in srgb, var(--acento) 50%, transparent);
+  animation: pn-brilho 600ms ease-out;
+}
+
+@keyframes pn-brilho {
+  35% {
+    box-shadow:
+      0 28px 60px -28px color-mix(in srgb, var(--acento) 45%, transparent),
+      0 10px 28px -18px color-mix(in srgb, var(--tinta) 30%, transparent);
+  }
+}
+
+/* O painel surge (0,985 → 1, como a prévia de post), sem nunca começar invisível:
+   o cabeçalho do dia está lá desde o primeiro quadro. */
+.pn-tr-panel {
+  transform-origin: 50% 0;
+  animation: pn-surge 320ms var(--pn-curva) backwards;
+}
+
+@keyframes pn-surge {
+  from {
+    opacity: 0.4;
+    transform: scale(0.985);
+  }
+}
+
+/* O traço de luz percorre o contorno uma vez, com o cometa na frente; depois some e fica a borda. */
+.pn-tr-contorno {
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  overflow: visible;
+  fill: none;
+  stroke: var(--acento);
+  pointer-events: none;
+}
+
+.pn-tr-traco {
+  stroke-width: 1.5;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  animation: pn-traco 800ms var(--pn-varre) 40ms;
+}
+
+@keyframes pn-traco {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0.9;
+  }
+  78% {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+.pn-tr-cometa {
+  stroke: var(--acento-forte);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.05 0.95;
+  filter: drop-shadow(0 0 5px var(--acento));
+  opacity: 0;
+  animation: pn-cometa 800ms var(--pn-varre) 40ms;
+}
+
+@keyframes pn-cometa {
+  0% {
+    stroke-dashoffset: 0.05;
+    opacity: 0;
+  }
+  12%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -0.95;
+    opacity: 0;
+  }
+}
+
+/* O número do dia ganha o sublinhado que se estende. */
+.pn-tr-panel .pn-tr-head .pn-tr-num {
+  animation: pn-sublinhar 420ms var(--pn-curva) 80ms backwards;
+}
+
+@keyframes pn-sublinhar {
+  from {
+    background-size: 0 2px;
+  }
+}
+
+/* As linhas do dia entram em foco na ordem de leitura (só enquanto o painel entra). */
+.pn-tr-panel[data-entrando] .pn-sem-hora-rot,
+.pn-tr-panel[data-entrando] .pn-list > li,
+.pn-tr-panel[data-entrando] .pn-add-row {
+  animation: pn-linha 240ms var(--pn-curva) backwards;
+  animation-delay: calc(60ms + var(--i, 0) * 18ms);
+}
+
+.pn-tr-panel[data-entrando] .pn-sem-hora-rot {
+  --i: 6;
+}
+
+.pn-tr-panel[data-entrando] .pn-list > li:nth-child(1) { --i: 1; }
+.pn-tr-panel[data-entrando] .pn-list > li:nth-child(2) { --i: 2; }
+.pn-tr-panel[data-entrando] .pn-list > li:nth-child(3) { --i: 3; }
+.pn-tr-panel[data-entrando] .pn-list > li:nth-child(4) { --i: 4; }
+.pn-tr-panel[data-entrando] .pn-list > li:nth-child(5) { --i: 5; }
+.pn-tr-panel[data-entrando] .pn-list > li:nth-child(6) { --i: 6; }
+.pn-tr-panel[data-entrando] .pn-list > li:nth-child(7) { --i: 7; }
+.pn-tr-panel[data-entrando] .pn-list > li:nth-child(8) { --i: 8; }
+.pn-tr-panel[data-entrando] .pn-list > li:nth-child(9) { --i: 9; }
+.pn-tr-panel[data-entrando] .pn-list > li:nth-child(10) { --i: 10; }
+.pn-tr-panel[data-entrando] .pn-list > li:nth-child(n + 11),
+.pn-tr-panel[data-entrando] .pn-add-row { --i: 11; }
+
+@keyframes pn-linha {
+  from {
+    opacity: 0.4;
+    transform: translateY(3px);
+  }
+}
+
+/* ------------------------------------------------------------ o traço */
+
+/* A portadora é varrida ao aparecer, como no osciloscópio da abertura; o envelope vem depois. */
+.pn-sinal-carrier {
+  stroke-dasharray: 1000;
+  animation: sinal-varredura 1100ms var(--pn-varre) 150ms both;
+}
+
+.pn-sinal-envelope {
+  animation: sinal-envelope 500ms ease-out 900ms both;
+}
+
+/* ------------------------------------------------------------ marcar como feito */
+
+/* O ✓ se desenha, o círculo dá um pequeno salto com um anel violeta, e o risco do título passa do violeta ao cinza. */
+.pn-row[data-just-done] .pn-check-mark {
+  animation: pn-marca 520ms var(--pn-curva);
+}
+
+@keyframes pn-marca {
+  0% {
+    transform: scale(0.7);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 40%, transparent);
+  }
+  55% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+
+.pn-row[data-just-done] .pn-check-mark svg path,
+.pn-row[data-just-done] .pn-check-mark svg polyline {
+  stroke-dasharray: 24;
+  animation: pn-tique 420ms var(--pn-curva) 110ms backwards;
+}
+
+@keyframes pn-tique {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+
+.pn-row[data-just-done] .pn-item-title,
+.pn-row[data-just-done] .pn-item-title > :is(button, a) {
+  animation: pn-risco 600ms ease;
+}
+
+/* Só o risco passa do violeta ao cinza; o texto já sai em cinza. */
+@keyframes pn-risco {
+  from {
+    color: var(--tinta-suave);
+    text-decoration-color: var(--acento);
+  }
+}
+
+/* ------------------------------------------------------------ mapa de semanas */
+
+/* Os quadrados acendem coluna a coluna, como um registro sendo escrito —
+   só na primeira vez que o mapa aparece na sessão (até ~280 ms de atraso). */
+.pn-mapa[data-primeira] .pn-mapa-cell {
+  animation: pn-celula 360ms var(--pn-curva) backwards;
+  animation-delay: calc(var(--c, 0) * 14ms);
+}
+
+@keyframes pn-celula {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}

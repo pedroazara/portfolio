@@ -2,6 +2,13 @@ import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
+/**
+ * Diálogos abertos, do mais antigo para o mais novo. Só o de cima responde
+ * a Esc e Tab: uma confirmação aberta dentro de outro diálogo (excluir um
+ * hábito no diálogo Hábitos) não fecha os dois de uma vez.
+ */
+const openDialogs: symbol[] = [];
+
 export default function WorkspaceDialog({
   title,
   onClose,
@@ -15,6 +22,8 @@ export default function WorkspaceDialog({
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
+    const me = Symbol("dialog");
+    openDialogs.push(me);
     const previous = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -29,6 +38,7 @@ export default function WorkspaceDialog({
       elements()[0]
     )?.focus();
     const key = (event: KeyboardEvent) => {
+      if (openDialogs[openDialogs.length - 1] !== me) return;
       if (event.key === "Escape") {
         event.preventDefault();
         close.current();
@@ -45,6 +55,7 @@ export default function WorkspaceDialog({
     };
     document.addEventListener("keydown", key);
     return () => {
+      openDialogs.splice(openDialogs.indexOf(me), 1);
       document.body.style.overflow = overflow;
       document.removeEventListener("keydown", key);
       previous?.focus();
@@ -68,7 +79,7 @@ export default function WorkspaceDialog({
           <h2>{title}</h2>
           <button
             type="button"
-            className="ws-icon-button"
+            className="pn-icon-button"
             onClick={onClose}
             aria-label="Fechar janela"
           >

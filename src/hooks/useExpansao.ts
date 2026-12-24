@@ -1,4 +1,5 @@
 import React from "react";
+import { seguirLuz } from "../components/fx/luz";
 
 /** Espera curta: atravessar a lista com o mouse não sai abrindo tudo. */
 const INTENCAO_MS = 80;
@@ -95,11 +96,7 @@ export function useExpansao(resumo: string | undefined) {
       if (event.pointerType !== "touch" && event.buttons === 0) abrir();
     },
     onPointerLeave: fechar,
-    onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
-      const caixa = event.currentTarget.getBoundingClientRect();
-      event.currentTarget.style.setProperty("--luz-x", `${event.clientX - caixa.left}px`);
-      event.currentTarget.style.setProperty("--luz-y", `${event.clientY - caixa.top}px`);
-    },
+    onPointerMove: seguirLuz,
     onFocus: (event: React.FocusEvent) => {
       if (event.target.matches(":focus-visible")) abrir(0);
     },

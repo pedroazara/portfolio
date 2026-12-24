@@ -33,6 +33,14 @@ create table if not exists public.admin_tasks (
 create index if not exists admin_tasks_status_position_idx
   on public.admin_tasks (status, position);
 
+-- Data opcional (o dia da tarefa no calendário). Bancos antigos recebem a
+-- coluna pelo mesmo comando, que também está em tasks_due_date.sql.
+alter table public.admin_tasks add column if not exists due_date date;
+
+create index if not exists admin_tasks_due_date_idx
+  on public.admin_tasks (due_date)
+  where due_date is not null;
+
 
 -- ---------------------------------------------------------------------
 -- 2. Hábitos e o registro diário
@@ -137,3 +145,5 @@ drop policy if exists "admin_drafts_authenticated_all" on public.admin_drafts;
 create policy "admin_drafts_authenticated_all"
   on public.admin_drafts for all to authenticated
   using (true) with check (true);
+
+notify pgrst, 'reload schema';

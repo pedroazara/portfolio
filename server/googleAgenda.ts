@@ -26,7 +26,7 @@ const STATE_COOKIE = "painel_google_state";
 const COOKIE_PATH = "/api";
 const TOKEN_MAX_AGE = 400 * 24 * 60 * 60; // o máximo que os navegadores aceitam
 const STATE_MAX_AGE = 10 * 60;
-export const PANEL_PATH = "/admin/painel/meu-espaco?area=agenda";
+export const PANEL_PATH = "/admin/painel";
 
 class HttpError extends Error {
   constructor(public status: number, message: string, public extra: Record<string, unknown> = {}) {
@@ -351,7 +351,7 @@ export default async function googleAgenda(req: any, res: any) {
 export async function googleAgendaCallback(req: any, res: any) {
   const back = (result: "conectado" | "erro" | "cancelado") => {
     res.statusCode = 302;
-    res.setHeader("Location", `${PANEL_PATH}&google=${result}`);
+    res.setHeader("Location", `${PANEL_PATH}?google=${result}`);
     res.setHeader("Cache-Control", "no-store");
     return res.end();
   };

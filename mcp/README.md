@@ -10,7 +10,7 @@ reorganizar o banco de imagens.
 | `portfolio-projects` | `node mcp/run.mjs projects` | Projetos: listar, ler, criar, alterar campos, editar trechos do Markdown, enviar imagens do projeto |
 | `portfolio-blog` | `node mcp/run.mjs blog` | Posts do blog: listar, ler, criar, alterar campos, editar trechos do Markdown, enviar imagens do post |
 | `portfolio-media` | `node mcp/run.mjs media` | Imagens do site inteiro: listar, ver, enviar, editar, recortar capa, mover, apagar, colocar em qualquer lugar do conteúdo |
-| `portfolio-painel` | `node mcp/run.mjs painel` | Atualizações diárias do painel pessoal (a dica de inglês e outras séries) e o plano de estudo da aba Estudos |
+| `portfolio-painel` | `node mcp/run.mjs painel` | Dicas do dia no Hoje do painel pessoal (inglês e outras séries) e o Plano da Sapê: ver, registrar estudo, marcar temas e remarcar o atrasado |
 
 ## Como funciona
 
@@ -161,14 +161,24 @@ Abre uma página onde dá para chamar cada ferramenta à mão.
 
 | Ferramenta | Uso |
 | --- | --- |
-| `list_daily_updates` | Atualizações já publicadas, por série; serve para não repetir um tema recente |
-| `publish_daily_update` | Publica a atualização do dia de uma série (`ingles` para a dica de inglês, `agenda` para o resumo do Google Agenda). Uma por série e por dia: publicar de novo substitui |
-| `get_study_plan` | Plano de estudo da aba Estudos: o item de hoje no calendário, o próximo, os atrasados, os dias livres da reserva, o ritmo e o progresso por tema. `includeCalendar: true` devolve o calendário inteiro |
+| `list_daily_updates` | Dicas já publicadas, por série; serve para não repetir um tema recente |
+| `publish_daily_update` | Publica a dica do dia de uma série (`ingles`, `alemao` ou outra). Uma por série e por dia: publicar de novo substitui. `quiet: true` corrige sem marcar como não lida |
+| `get_study_plan` | Plano da Sapê: o item de hoje no calendário, o próximo, os atrasados, os dias livres da reserva, o ritmo e o progresso por tema. `includeCalendar: true` devolve o calendário inteiro |
+| `log_study_session` | Registra estudo: um item (`"sessão 5"`, `"leitura 3"`, `"hoje"`) ou um tema (estudo fora do calendário, com `minutes`). Recusa dia futuro e item já registrado (a não ser com `allowDuplicate`). Devolve o resumo novo do plano |
+| `update_study_topic` | Muda a situação de um tema (`a_fazer`, `fazendo`, `feito`) e marca, desmarca ou acrescenta itens do checklist, por id (`"s3"`) ou texto. Relê o tema antes de gravar; tudo ou nada |
+| `reschedule_study_sessions` | Empurra o que está atrasado para frente, na ordem, pulando 25/12 e 01/01 e gastando a reserva até 31/01. **Só simula por padrão** (`dryRun: true`); com `dryRun: false` grava (sempre a partir de hoje: `day` de outro dia só vale na simulação) e deixa no Hoje o aviso "Plano remarcado". `overflow: "reserva"` deixa sem dia o que não couber |
 
-As atualizações chegam na **caixa de entrada** da aba Meu espaço do painel
-(`/admin/painel/meu-espaco`). O OK guarda cada uma na área da série, e o
-calendário da aba mostra o que chegou em cada dia. Rode
-**uma vez** `supabase/daily_updates.sql` no SQL Editor para criar a tabela.
+Onde cada coisa aparece no painel (`/admin/painel`):
+
+- **Dicas**: no Hoje, no bloco "Dicas do dia" da coluna ao lado da semana.
+  Só as de hoje aparecem; abrir uma marca como lida. Rode **uma vez**
+  `supabase/daily_updates.sql` no SQL Editor para criar a tabela.
+- **Compromissos**: o Hoje lê o Google Agenda direto. A série `agenda` não é
+  mais mostrada.
+- **Plano de estudo**: as sessões e leituras do dia na lista do dia do Hoje,
+  "Sapê: 12 de 30 sessões" no bloco Estudo ao lado e o Plano da Sapê
+  (`/admin/painel/estudos`). A remarcação grava uma linha `kind = "plano"` em
+  `admin_daily_updates`, que aparece no Hoje como "Plano remarcado".
 
 As ferramentas de estudo leem as tabelas de `supabase/study_plan.sql`, que têm
 dono por linha. Com o login do administrador, o dono é o usuário logado. Com
@@ -213,8 +223,9 @@ Claude Code ou no Claude Desktop do computador onde eles foram registrados.
 
 ## Registro de edições ("quem mexeu")
 
-A aba **Atividade** do painel (`/admin/painel/atividade`) mostra cada edição
-do portfólio com o autor:
+O **Histórico de edições**, em **Ajustes** do painel
+(`/admin/painel/ajustes#historico`), mostra cada edição do portfólio com o
+autor:
 
 - **Você** — gravações pelo painel do site. O salvamento automático grava a
   cada pausa na digitação; gravações seguidas nos mesmos itens, com menos de
@@ -225,9 +236,10 @@ do portfólio com o autor:
   recortar, apagar imagem) também entram.
 - **Sistema** — scripts com a chave de serviço ou o SQL Editor.
 
-Cartões no topo resumem por autor (edições, sessões, última atividade) e
-filtram a lista. Cada linha diz o que mudou — "alterou projeto “YOLOcraft” —
-texto da página, título (EN)" — com link para a página.
+O filtro Todos · Você · Agentes separa a lista (scripts e o SQL Editor só
+aparecem em Todos), agrupada por dia, 10 linhas por vez. Cada linha diz o que
+mudou — "14:02 · Claude Code · alterou projeto “YOLOcraft” — texto da página,
+título (EN)" — com link para a página.
 
 Como funciona: um gatilho no banco (`supabase/edit_log.sql`) anota toda
 gravação na tabela `portfolio`, venha de onde vier, comparando a versão
@@ -256,10 +268,10 @@ fixo a um agente (ex.: "Claude no notebook"), defina `PORTFOLIO_MCP_AGENT` no
 
 - **Vercel:** nada a configurar. Os servidores não são publicados — o SDK do
   MCP é dependência de desenvolvimento e nenhum arquivo de `mcp/` entra no
-  build. A aba Atividade vai junto com o próximo deploy do site.
+  build. O Histórico de edições vai junto com o próximo deploy do site.
 - **Supabase:** rode **uma vez** `supabase/edit_log.sql` no SQL Editor (cria a
   tabela do registro e o gatilho; pode rodar de novo sem problema). Sem ele,
-  os MCPs funcionam normalmente e a aba Atividade mostra como ativar. O resto
+  os MCPs funcionam normalmente e o Histórico de edições mostra como ativar. O resto
   usa o que já existe: tabela `portfolio`, bucket `images` e o usuário do
   painel para o login do administrador.
 

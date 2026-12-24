@@ -25,6 +25,13 @@ interface ArticleContentEditorProps {
    * seria brigar com quem está escrevendo.
    */
   focusLine?: number;
+  /**
+   * Barra do painel: o editor entra na barra única de quem o usa (Rascunhos).
+   * `toolbarStart` vai à esquerda, `toolbarEnd` depois de Imagem e
+   * Fluxograma; a prévia ao lado é controlada por `sideBySide` e o contador
+   * de caracteres some.
+   */
+  toolbar?: { start?: React.ReactNode; end?: React.ReactNode; sideBySide: boolean };
 }
 
 /** Imagens já referenciadas no texto, para a lista de remoção. */
@@ -74,6 +81,7 @@ export default function ArticleContentEditor({
   required = false,
   rows = 12,
   focusLine,
+  toolbar,
 }: ArticleContentEditorProps) {
   const [isBusy, setIsBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -81,7 +89,10 @@ export default function ArticleContentEditor({
   const [images, setImages] = useState<StoredImage[]>([]);
   const [search, setSearch] = useState("");
   const [isDragging, setIsDragging] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
+  const [ownPreview, setShowPreview] = useState(false);
+  const showPreview = toolbar ? toolbar.sideBySide : ownPreview;
+  // No painel os botões seguem o botão do painel; no editor de post, o de sempre.
+  const toolClass = (base: string) => (toolbar ? "pn-button" : base);
   const [isBaking, setIsBaking] = useState(false);
   const [runningLine, setRunningLine] = useState<number | null>(null);
 
@@ -353,8 +364,9 @@ export default function ArticleContentEditor({
       />
 
       {/* Cabeçalho: rótulo (quando houver) e a única ação de imagem */}
-      <div className="flex items-end justify-between gap-2">
-        <div>
+      <div className={toolbar ? "pn-editor-bar" : "flex items-end justify-between gap-2"}>
+        {toolbar?.start}
+        <div className={toolbar && !label && !helpText ? "hidden" : undefined}>
           {label && (
             <label className="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               {label} {required && "*"}
@@ -363,7 +375,7 @@ export default function ArticleContentEditor({
           {helpText && <p className="text-[11px] text-slate-500">{helpText}</p>}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+        <div className={toolbar ? "pn-editor-tools" : "flex shrink-0 flex-wrap items-center gap-1.5"}>
           {pythonBlockCount > 0 && (
             <>
               <button
@@ -385,7 +397,7 @@ export default function ArticleContentEditor({
             </>
           )}
 
-          <button
+          {!toolbar && <button
             type="button"
             onClick={() => setShowPreview((v) => !v)}
             aria-pressed={showPreview}
@@ -397,13 +409,13 @@ export default function ArticleContentEditor({
           >
             <Columns2 className="h-3.5 w-3.5" />
             {language === "en" ? "Preview" : "Prévia ao lado"}
-          </button>
+          </button>}
 
           <button
             type="button"
             onClick={() => setIsPicking(true)}
             disabled={isBusy}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className={toolClass("flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800")}
           >
             {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
             {language === "en" ? "Image" : "Imagem"}
@@ -413,11 +425,12 @@ export default function ArticleContentEditor({
             type="button"
             onClick={insertFlow}
             title={language === "en" ? "Insert flowchart" : "Inserir fluxograma"}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className={toolClass("flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800")}
           >
             <Workflow className="h-3.5 w-3.5" />
             {language === "en" ? "Flowchart" : "Fluxograma"}
           </button>
+          {toolbar?.end}
         </div>
       </div>
 
@@ -493,9 +506,11 @@ export default function ArticleContentEditor({
           )}
         </div>
 
-        <span className="pointer-events-none absolute bottom-2.5 right-3 font-mono text-[10px] text-slate-400 dark:text-slate-500">
-          {value.length}
-        </span>
+        {!toolbar && (
+          <span className="pointer-events-none absolute bottom-2.5 right-3 font-mono text-[10px] text-slate-400 dark:text-slate-500">
+            {value.length}
+          </span>
+        )}
       </div>
 
       {showPreview && (

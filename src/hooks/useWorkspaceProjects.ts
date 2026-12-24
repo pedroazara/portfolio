@@ -24,7 +24,7 @@ export function useWorkspaceProjects() {
       setError(
         cause instanceof Error
           ? cause.message
-          : "Não foi possível atualizar seus projetos.",
+          : "Não deu para atualizar seus projetos.",
       );
       if (options?.throwOnError) throw cause;
     } finally {

@@ -93,12 +93,15 @@ function cloudError(
   if (error.code === "23505") return duplicatePortfolioError();
   if (error.code === "PGRST116") return conflictError();
   return new Error(
-    `Não foi possível ${action}. ${error.message || "Tente novamente."}`,
+    `Não deu para ${action}. ${error.message || "Tente de novo."}`,
   );
 }
 
+/** O projeto mudou (ou sumiu) desde a leitura: a escrita com `updated_at` velho não entrou. */
+export class WorkspaceProjectConflictError extends Error {}
+
 function conflictError() {
-  return new Error(
+  return new WorkspaceProjectConflictError(
     "Este projeto foi alterado ou removido em outra aba. Atualize os projetos antes de salvar novamente para preservar as alterações.",
   );
 }
@@ -342,7 +345,7 @@ function readPreview(): AdminWorkspaceProject[] {
     raw = window.localStorage.getItem(STORAGE_KEY);
   } catch {
     throw new Error(
-      "Não foi possível acessar os projetos locais. Verifique o armazenamento do navegador.",
+      "Não deu para acessar os projetos locais. Verifique o armazenamento do navegador.",
     );
   }
   if (raw === null) return [];
@@ -392,7 +395,7 @@ function readPreview(): AdminWorkspaceProject[] {
     return normalized;
   } catch {
     throw new Error(
-      "Não foi possível ler os projetos locais. Os dados salvos foram preservados.",
+      "Não deu para ler os projetos locais. Os dados salvos foram preservados.",
     );
   }
 }
@@ -404,7 +407,7 @@ function mutatePreview<T>(change: (projects: AdminWorkspaceProject[]) => T): T {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
   } catch {
     throw new Error(
-      "Não foi possível salvar o projeto no navegador. Os dados anteriores foram preservados.",
+      "Não deu para salvar o projeto no navegador. Os dados anteriores foram preservados.",
     );
   }
   notifyChanged();
@@ -415,7 +418,7 @@ function findPreview(projects: AdminWorkspaceProject[], id: string) {
   const project = projects.find((item) => item.id === id);
   if (!project)
     throw new Error(
-      "Projeto não encontrado. Atualize a lista e tente novamente.",
+      "Projeto não encontrado. Atualize a lista e tente de novo.",
     );
   return project;
 }

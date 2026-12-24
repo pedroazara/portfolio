@@ -650,22 +650,132 @@ export function topicSpanLabel(span: TopicScheduleSpan): string {
   return `${sessions} · ${from} a ${shortDay(span.to)}`;
 }
 
-/*
- * Remarcação (para a ferramenta reschedule_study_sessions — parte do Pedro).
+// --- Remarcação --------------------------------------------------------------
+
+export interface RescheduleOptions {
+  /** "seguir": as leituras atrasadas andam nos dias das leituras seguintes; "manter": ficam onde estão. */
+  readings?: "seguir" | "manter";
+  /** O que não cabe até `lastDay`: "recusar" (quem chama não grava nada) ou "reserva" (fica sem dia). */
+  overflow?: "recusar" | "reserva";
+  /** Dias sem estudo no meio do calendário. */
+  freeDays?: string[];
+  /** Semana de reserva: as leituras que sobram vão para os dias dela sem leitura. */
+  reserve?: { from: string; to: string };
+  /** Último dia em que algo pode cair (a véspera do estágio). */
+  lastDay?: string;
+}
+
+export interface RescheduleChange {
+  id: number;
+  kind: StudyScheduleKind;
+  number: number;
+  title: string;
+  from: string | null;
+  /** Nulo: foi para a reserva, sem dia (só com `overflow: "reserva"`). */
+  to: string | null;
+}
+
+export interface RescheduleResult {
+  /** Só os itens que mudam de dia, sessões primeiro, depois leituras. */
+  changes: RescheduleChange[];
+  /** Os que não cabem até `lastDay` (com "reserva", também estão em `changes` com `to: null`). */
+  overflow: RescheduleChange[];
+  /** Quantos itens pendentes estavam atrasados. */
+  late: { sessions: number; readings: number };
+}
+
+/**
+ * Remarca o que está atrasado. As sessões dependem umas das outras, então
+ * em vez de jogar cada atrasada num buraco da reserva, o resto do calendário
+ * anda para frente na mesma ordem, pulando os dias livres, até gastar a
+ * reserva:
  *
- * Ideia combinada: as sessões dependem umas das outras, então em vez de
- * jogar cada atrasada para um buraco qualquer da reserva, empurra-se o
- * resto do calendário para frente, na mesma ordem, pulando SAPE_FREE_DAYS,
- * até gastar os dias da reserva. Uma assinatura possível:
+ * - Sessões pendentes com dia, por número: cada uma vai para o primeiro dia
+ *   disponível (de `today` em diante, fora dos dias livres) que não seja antes
+ *   do dia dela nem antes do dia da anterior. Nada anda para trás, e quem já
+ *   está depois do atraso só anda o quanto precisa.
+ * - Leituras pendentes com dia (com `readings: "seguir"`): têm "vagas" próprias
+ *   (as quartas e sábados do plano). As atrasadas herdam, em cascata, o dia da
+ *   próxima leitura pendente; as que sobram vão para os dias da reserva, de
+ *   hoje em diante, sem outra leitura. Leituras sem dia ficam como estão.
+ * - Itens feitos não se mexem e não ocupam dia. Sem atraso numa fila, ela não muda.
  *
- *   export function rescheduleFrom(
- *     items: StudyScheduleItem[],
- *     sessions: StudySession[],
- *     today: string,
- *   ): { id: number; from: string | null; to: string }[]
- *
- * devolvendo só as mudanças, para o MCP mostrar antes de gravar (dryRun).
- * Casos para testar: nada atrasado (sem mudanças), atrasos maiores que a
- * reserva (o que fazer com quem passa de 31/01?), leituras (seguem as
- * sessões do mesmo dia ou ficam onde estão?).
+ * Devolve só as mudanças, para quem chama mostrar antes de gravar.
  */
+export function rescheduleFrom(
+  items: StudyScheduleItem[],
+  sessions: StudySession[],
+  today: string,
+  options: RescheduleOptions = {},
+): RescheduleResult {
+  const {
+    readings = "seguir",
+    overflow: overflowMode = "recusar",
+    freeDays = SAPE_FREE_DAYS,
+    reserve = SAPE_RESERVE,
+    lastDay = reserve.to,
+  } = options;
+  const free = new Set(freeDays);
+  const done = new Set(sessions.map((session) => session.schedule_id).filter((id): id is number => id !== null));
+  const pendingOf = (kind: StudyScheduleKind) =>
+    items
+      .filter((item) => item.kind === kind && item.day !== null && !done.has(item.id))
+      .sort((a, b) => a.number - b.number);
+  const change = (item: StudyScheduleItem, to: string | null): RescheduleChange => ({
+    id: item.id,
+    kind: item.kind,
+    number: item.number,
+    title: item.title,
+    from: item.day,
+    to,
+  });
+  const changes: RescheduleChange[] = [];
+  const overflow: RescheduleChange[] = [];
+  const place = (item: StudyScheduleItem, to: string | null) => {
+    if (to === null) {
+      overflow.push(change(item, null));
+      if (overflowMode === "reserva") changes.push(change(item, null));
+    } else if (to !== item.day) changes.push(change(item, to));
+  };
+
+  // Sessões.
+  const pendingSessions = pendingOf("sessao");
+  const lateSessions = pendingSessions.filter((item) => item.day! < today).length;
+  if (lateSessions) {
+    let cursor = today;
+    for (const item of pendingSessions) {
+      let day = item.day! > cursor ? item.day! : cursor;
+      while (free.has(day) && day <= lastDay) day = shiftDayKey(day, 1);
+      if (day > lastDay) {
+        place(item, null);
+        continue;
+      }
+      place(item, day);
+      cursor = shiftDayKey(day, 1);
+    }
+  }
+
+  // Leituras.
+  const pendingReadings = pendingOf("leitura");
+  const lateReadings = pendingReadings.filter((item) => item.day! < today).length;
+  if (readings === "seguir" && lateReadings) {
+    const slots = pendingReadings.map((item) => item.day!).filter((day) => day >= today);
+    const taken = new Set(items.filter((item) => item.kind === "leitura" && item.day).map((item) => item.day!));
+    const start = reserve.from > today ? reserve.from : today;
+    for (let day = start; day <= lastDay && slots.length < pendingReadings.length; day = shiftDayKey(day, 1)) {
+      if (!free.has(day) && !taken.has(day)) slots.push(day);
+    }
+    // Os dias da reserva podem vir antes de um dia já ocupado por uma leitura
+    // pendente: em ordem, nenhuma leitura anda para trás nem troca de lugar.
+    slots.sort();
+    pendingReadings.forEach((item, index) => place(item, slots[index] ?? null));
+  }
+
+  return { changes, overflow, late: { sessions: lateSessions, readings: lateReadings } };
+}
+
+/** O calendário com as mudanças aplicadas (para recalcular a reserva e o último dia). */
+export function applyReschedule(items: StudyScheduleItem[], changes: Pick<RescheduleChange, "id" | "to">[]): StudyScheduleItem[] {
+  const to = new Map(changes.map((item) => [item.id, item.to]));
+  return items.map((item) => (to.has(item.id) ? { ...item, day: to.get(item.id)! } : item));
+}
