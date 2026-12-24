@@ -137,7 +137,7 @@ export default function GlobalHeader({
 
   // Com sessão, o botão de admin leva às ferramentas no painel; sem ela, ao login.
   const openAdmin = () => {
-    if (isAuthenticated) navigate(localePath("/admin/painel/administracao", language));
+    if (isAuthenticated) navigate(localePath("/admin/painel/ajustes", language));
     else if (onOpenLogin) onOpenLogin();
     else navigate(localePath("/admin", language));
   };

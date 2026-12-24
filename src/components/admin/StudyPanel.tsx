@@ -8,7 +8,7 @@ import { useToast } from "../painel/Toast";
 import { useStudyToggle } from "../painel/useStudyToggle";
 import type { StudyPlanState } from "../../hooks/useStudyPlan";
 import { useToday } from "../painel/useToday";
-import { formatDuration, formatShortDay, studyProgress } from "../../lib/painelCalendar";
+import { formatDuration, formatShortDay, studyProgress, studyQueue } from "../../lib/painelCalendar";
 import { lateLabel, openWeekKeys, planStatusParts, planWeeks, studyItemName, weekLateCount } from "../../lib/painelToday";
 import {
   formatMinutes,
@@ -23,11 +23,21 @@ import {
   type StudyTopic,
 } from "../../lib/studyPlanService";
 
-/** "Em dia. Faltam 40 dias para o estágio.": a situação em frase. */
-function planLead(parts: string[]): string {
+/**
+ * O sobretítulo curto: "Em dia · 0/30 · faltam 40 dias" (as leituras vão
+ * para a linha da régua). Parte de `planStatusParts`, que o resto usa.
+ */
+function eyebrowParts(parts: string[], sessionsDone: number, sessionsTotal: number): string[] {
   const [state, , left] = parts;
-  const first = state.replace(" · ", ", ");
-  return left ? `${first}. ${left[0].toUpperCase()}${left.slice(1)}.` : `${first}.`;
+  return [state, `${sessionsDone}/${sessionsTotal}`, ...(left ? [left.replace(/ para o estágio$/, "")] : [])];
+}
+
+/** A frase do Plano diz a próxima ação, não a situação (que já está no sobretítulo). */
+function nextActionLead(entry: ScheduleEntry | null, left: string | undefined): string {
+  if (!entry) return left ? `Nada para hoje. ${left[0].toUpperCase()}${left.slice(1)}.` : "Nada para hoje.";
+  const name = studyItemName(entry.item).toLowerCase();
+  const title = entry.item.title ? `, ${entry.item.title}` : "";
+  return `${entry.status === "atrasado" ? "Agora" : "Hoje"}: ${name}${title}.`;
 }
 
 const flip = <T,>(set: Set<T>, value: T) => {
@@ -87,12 +97,14 @@ export default function StudyPanel({ study }: { study: StudyPlanState }) {
   };
 
   const status = schedule.length ? planStatusParts(progress, today, SAPE_DEFAULT_START) : [];
+  const eyebrow = status.length ? eyebrowParts(status, progress.sessionsDone, progress.sessionsTotal) : [];
+  const queue = useMemo(() => studyQueue(schedule, sessions, today), [schedule, sessions, today]);
   const head = (
     <header className="pn-page-head">
       <div className="pn-head-text">
         {status.length > 0 && (
           <p className="pn-eyebrow pn-plan-status">
-            {status.map((part, index) => (
+            {eyebrow.map((part, index) => (
               <React.Fragment key={part}>
                 {index > 0 && <span aria-hidden="true">·</span>}
                 <span data-accent={index === 0 && !progress.late ? true : undefined} data-late={index === 0 && progress.late > 0 ? true : undefined}>
@@ -110,7 +122,7 @@ export default function StudyPanel({ study }: { study: StudyPlanState }) {
           Registrar estudo fora do plano
         </button>
       )}
-      {status.length > 0 && <Lead text={planLead(status)} />}
+      {status.length > 0 && <Lead text={nextActionLead(queue.session ?? queue.reading, status[2])} />}
     </header>
   );
 
@@ -186,9 +198,9 @@ export default function StudyPanel({ study }: { study: StudyPlanState }) {
       {schedule.length > 0 ? (
         <div className="pn-plan-ruler">
           <SessionRuler marks={sessionMarks} size="large" />
-          <p className="pn-plan-ruler-scale" aria-hidden="true">
-            <span>sessão 1</span>
-            <span>{sessionMarks.length}</span>
+          <p className="pn-plan-ruler-scale">
+            <span>{status[1]}</span>
+            <span aria-hidden="true">{sessionMarks.length}</span>
           </p>
         </div>
       ) : (

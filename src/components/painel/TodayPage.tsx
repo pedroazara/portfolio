@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import WorkspaceDialog from "../admin/WorkspaceDialog";
 import MarkdownRenderer from "../MarkdownRenderer";
 import ItemRow from "./ItemRow";
@@ -20,7 +20,7 @@ import { useStudyToggle } from "./useStudyToggle";
 import { useToday } from "./useToday";
 import { useFocusRescue } from "./useFocusRescue";
 import { useTaskOverrides } from "./useTaskOverrides";
-import { formatMinutes, useMedia, useNowMinutes } from "./useNow";
+import { useNowMinutes } from "./useNow";
 import { useGoogleAgenda } from "../../hooks/useGoogleAgenda";
 import type { StudyPlanState } from "../../hooks/useStudyPlan";
 import type { DailyTipsState } from "../../hooks/useDailyTips";
@@ -51,8 +51,8 @@ import {
 } from "../../lib/painelCalendar";
 import { formatarData, isoWeek } from "../../lib/painelDate";
 import { todayLead } from "../../lib/painelLead";
-import { eixoDoDia } from "../../lib/painelEixo";
-import { dueLabel, shortProjectName } from "../../lib/painelTasks";
+import { eixoDoDia, minutosDe, ordemParaFazer, type GrupoDoDia } from "../../lib/painelEixo";
+import { dueLabel, projectNickname } from "../../lib/painelTasks";
 import {
   dayPhrase,
   lateLabel,
@@ -124,10 +124,9 @@ export default function TodayPage({
   const [view, setView] = useState<CalendarView>("semana");
   const [eventOpen, setEventOpen] = useState(false);
   const [reading, setReading] = useState<DailyUpdate[] | null>(null);
-  const [undatedOpen, setUndatedOpen] = useState(false);
+  // Sem data: aberto por padrão quando é curto (até 5); depois, como a pessoa deixou.
+  const [undatedChoice, setUndatedOpen] = useState<boolean | null>(null);
   const now = useNowMinutes();
-  // Largo: a semana vem antes da lista (o tempo primeiro), e a lista ganha a coluna ao lado.
-  const wide = useMedia("(min-width: 960px)");
   const [newTask, setNewTask] = useState("");
   const [openTask, setOpenTask] = useState<AdminTask | null>(null);
   const [movingLate, setMovingLate] = useState(false);
@@ -171,6 +170,7 @@ export default function TodayPage({
   const agenda = useMemo(() => dayAgenda(input, selected), [input, selected]);
   const days = useMemo(() => buildCalendar(input, range.from, range.to), [input, range]);
   const undated = useMemo(() => (datesSupported ? undatedTasks(allTasks) : []), [datesSupported, allTasks]);
+  const undatedOpen = undatedChoice ?? undated.length <= 5;
   const progress = useMemo(
     () => (study.schedule.length ? studyProgress(study.schedule, study.sessions, today) : null),
     [study.schedule, study.sessions, today],
@@ -399,7 +399,7 @@ export default function TodayPage({
   );
   const firstLate = agenda.items.find((entry) => entry.kind === "estudo" && entry.lateFrom);
 
-  const renderEntry = (entry: CalendarEntry) => {
+  const renderEntry = (entry: CalendarEntry, grupo?: GrupoDoDia) => {
     const ref = entry.ref;
     if (ref.type === "schedule") {
       const late = entry.lateFrom && !entry.done;
@@ -434,10 +434,16 @@ export default function TodayPage({
     }
     if (ref.type === "google") {
       const { event } = ref;
+      // No dia de hoje, o compromisso que está acontecendo leva "agora" no acento.
+      const start = minutosDe(entry.time);
+      const end = start === null ? null : Math.max(start + 15, minutosDe(entry.endTime) ?? start + 60);
+      const happening = isToday && !entry.allDay && start !== null && end !== null && start <= now && now < end;
       return (
         <ItemRow
           key={entry.key}
           kind={entry.kind}
+          dim={grupo === "passou"}
+          flag={happening ? <span className="pn-now-flag">agora</span> : undefined}
           time={entry.allDay ? "dia" : entry.time}
           title={
             event.link ? (
@@ -464,10 +470,10 @@ export default function TodayPage({
           onToggle={() => void toggleTask(task)}
           toggleLabel={`${entry.done ? "Desmarcar" : "Concluir"} ${task.title}`}
           busy={busyTasks.has(task.id)}
-          time="—"
+          time=""
           title={taskTitle(task)}
           status={task.status === "doing" ? "doing" : undefined}
-          meta={entry.meta ? shortProjectName(entry.meta) : undefined}
+          meta={entry.meta ? projectNickname(entry.meta) : undefined}
           metaTitle={entry.meta}
           flag={late ? <span className="pn-flag">{lateLabel(entry.lateFrom!, selected)}</span> : undefined}
           actions={
@@ -530,23 +536,11 @@ export default function TodayPage({
       </p>
     ) : null;
 
-  // A linha "agora": entre os compromissos com hora, antes do primeiro que
-  // ainda não começou (no dia de hoje e só se houver compromisso com hora).
-  const timed = isToday ? agenda.items.filter((entry) => entry.kind === "compromisso" && entry.time) : [];
-  const nowLabel = formatMinutes(now);
-  const nowBefore = timed.length ? timed.find((entry) => entry.time! > nowLabel) ?? null : undefined;
-  const nowAfter = nowBefore === null ? timed[timed.length - 1] : undefined;
-  const nowLine = (
-    <li className="pn-now" aria-hidden="true" key="agora">
-      <span className="pn-now-time pn-mono">{nowLabel}</span>
-    </li>
+  // Em ordem de fazer: no dia de hoje, o atrasado e o que está acontecendo
+  // primeiro; o que já passou vai para o fim, apagado (ordemParaFazer).
+  const pendingRows = ordemParaFazer(agenda.items, isToday ? now : null).map(({ entry, grupo }) =>
+    renderEntry(entry, grupo),
   );
-  const pendingRows = agenda.items.flatMap((entry) => {
-    const row = renderEntry(entry);
-    if (nowBefore && entry === nowBefore) return [nowLine, row];
-    if (nowAfter && entry === nowAfter) return [row, nowLine];
-    return [row];
-  });
 
   const listLabel = isToday ? "Lista de hoje" : `Lista de ${formatDayTitle(selected, today)}`;
   const listBody = (
@@ -577,7 +571,7 @@ export default function TodayPage({
                 <li className="pn-item pn-row pn-item-free">
                   <span className="pn-check pn-check-none" aria-hidden="true" />
                   <span className="pn-row-time pn-mono" aria-hidden="true" />
-                  <span className="pn-item-body pn-quiet">Dia livre</span>
+                  <span className="pn-item-body pn-free-word">livre</span>
                 </li>
               )}
               {pendingRows}
@@ -607,10 +601,10 @@ export default function TodayPage({
                   </Link>
                 </li>
               )}
-              {agenda.done.map(renderEntry)}
+              {agenda.done.map((entry) => renderEntry(entry))}
             </ul>
           )}
-          {empty && <p className="pn-quiet pn-empty">{isToday ? "Nada para hoje." : "Nada neste dia."}</p>}
+          {empty && <p className="pn-empty pn-free-word">livre</p>}
         </>
       )}
     </>
@@ -623,7 +617,7 @@ export default function TodayPage({
             type="button"
             className="pn-disclosure"
             aria-expanded={undatedOpen}
-            onClick={() => setUndatedOpen((open) => !open)}
+            onClick={() => setUndatedOpen(!undatedOpen)}
           >
             <ChevronDown size={16} aria-hidden="true" className="pn-disclosure-icon" />
             Sem data ({undated.length})
@@ -637,7 +631,7 @@ export default function TodayPage({
                   onToggle={() => void toggleTask(task)}
                   toggleLabel={`Concluir ${task.title}`}
                   busy={busyTasks.has(task.id)}
-                  time="—"
+                  time=""
                   title={taskTitle(task)}
                   actions={
                     <DateMenu
@@ -671,30 +665,56 @@ export default function TodayPage({
           </form>
         )}
         {!isPast && (
-          <button type="button" className="pn-link pn-add-google" onClick={() => setEventOpen(true)}>
-            Criar no Google
+          <button
+            type="button"
+            className="pn-link pn-add-google"
+            aria-label="Criar no Google"
+            onClick={() => setEventOpen(true)}
+          >
+            <CalendarPlus size={14} aria-hidden="true" />
+            <span>
+              <span className="pn-add-google-long">Criar no </span>Google
+            </span>
           </button>
         )}
       </div>
   );
 
-  // Mês: a lista é um cartão ao lado da grade, como antes.
-  const dayList = (
-    <section className="pn-day" aria-label={listLabel}>
-      <div className="pn-card-head" aria-hidden="true">
-        <span className="pn-kicker">
-          Agenda
-          {checkable > 0 && (
-            <span className="pn-kicker-aside">
-              {agenda.done.length}/{checkable} feitos
-            </span>
-          )}
-        </span>
+  const eixo = useMemo(() => eixoDoDia(agenda, isToday ? now : null), [agenda, isToday, now]);
+  const eixoEl = !firstLoad ? <EixoAgora eixo={eixo} now={isToday ? now : null} /> : null;
+  const headAside =
+    checkable > 0 ? (
+      <span className="pn-tr-count pn-mono">
+        {agenda.done.length}/{checkable} feitos
+      </span>
+    ) : null;
+  /** A lista do dia: a mesma no dia aberto dos trilhos e no cartão embaixo do mês. */
+  const dayContent = (
+    <>
+      {eixoEl}
+      <section className="pn-tr-list" aria-label={listLabel}>
+        {listBody}
+        {addRow}
+      </section>
+    </>
+  );
+
+  // Mês: o mesmo dia aberto, num cartão logo abaixo da grade.
+  const [selWd] = formatShortDay(selected).split(" ");
+  const dayCard = (
+    <div className="pn-day-card" data-today={isToday || undefined}>
+      <div className="pn-tr-headrow">
+        <p className="pn-tr-head pn-tr-head-static">
+          <span className="pn-tr-day-head">
+            <span className="pn-tr-wd">{selWd}</span>
+            <span className="pn-tr-num">{Number(selected.slice(8, 10))}</span>
+            {isToday && <span className="pn-tr-today">hoje</span>}
+          </span>
+        </p>
+        {headAside}
       </div>
-      {listBody}
-      {undatedBlock}
-      {addRow}
-    </section>
+      {dayContent}
+    </div>
   );
 
   const side = (
@@ -717,7 +737,6 @@ export default function TodayPage({
     />
   );
 
-  const eixo = useMemo(() => eixoDoDia(agenda, isToday ? now : null), [agenda, isToday, now]);
   const week = view === "semana";
 
   const calendar = (
@@ -726,6 +745,7 @@ export default function TodayPage({
         week={week}
         onView={setView}
         rangeLabel={week ? formatRange(range.from, range.to) : formatMonth(year, month)}
+        rangeShort={week ? undefined : `${formatMonth(year, month).slice(0, 3)} ${year}`}
         onPrev={() => shiftRange(-1)}
         onNext={() => shiftRange(1)}
       />
@@ -737,7 +757,8 @@ export default function TodayPage({
             today={today}
             selected={selected}
             onSelect={(day) => pick(day, true)}
-            eixo={!firstLoad && <EixoAgora eixo={eixo} isToday={isToday} />}
+            headAside={headAside}
+            eixo={eixoEl}
           >
             <section className="pn-tr-list" aria-label={listLabel}>
               {listBody}
@@ -786,25 +807,13 @@ export default function TodayPage({
 
       <IdeaField shortcutHint />
 
-      {week ? (
-        <>
-          {calendar}
-          <div className="pn-today-below">
-            <MapaSemanas input={input} selected={selected} onSelect={(day) => pick(day, false)} />
-            {undatedBlock && <div className="pn-today-undated">{undatedBlock}</div>}
-            {side}
-          </div>
-        </>
-      ) : (
-        <>
-          {wide && calendar}
-          <div className="pn-today-grid">
-            {dayList}
-            {side}
-          </div>
-          {!wide && calendar}
-        </>
-      )}
+      {calendar}
+      <div className="pn-today-below" data-view={view}>
+        {!week && <div className="pn-today-day">{dayCard}</div>}
+        {undatedBlock && <div className="pn-today-undated">{undatedBlock}</div>}
+        <MapaSemanas input={input} selected={selected} onSelect={(day) => pick(day, false)} />
+        {side}
+      </div>
 
       {eventOpen && (
         <NewDayItemDialog

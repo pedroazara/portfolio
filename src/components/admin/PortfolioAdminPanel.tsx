@@ -13,7 +13,7 @@ import TranslationTab from "./TranslationTab";
 import AdvancedTab from "./AdvancedTab";
 
 /**
- * Ajustes (/admin/painel/administracao): uma página só, em seções curtas.
+ * Ajustes (/admin/painel/ajustes): uma página só, em seções curtas.
  * Site (modo e o que está ligado) · Backups · Conteúdo · Conta · o que o
  * casco puser como `children` (o histórico de edições) · Avançado, recolhido.
  */

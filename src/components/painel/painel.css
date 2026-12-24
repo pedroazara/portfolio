@@ -372,11 +372,11 @@
 }
 
 /* A frase de abertura em serifa, como o "Textos sobre ciência…" do blog.
-   Ocupa a linha inteira do cabeçalho; o texto para em 42rem. */
+   Ocupa a linha inteira do cabeçalho; o texto para em 52rem (uma linha no largo). */
 .pn-lead {
   flex: 1 0 100%;
   max-width: none;
-  padding-right: max(0px, calc(100% - 42rem));
+  padding-right: max(0px, calc(100% - 52rem));
   margin: 4px 0 0;
   color: var(--tinta-suave);
   font-family: var(--font-serif);
@@ -1016,7 +1016,7 @@
 }
 
 .pn-today > .pn-idea-field {
-  margin-top: -8px;
+  margin: -8px 0 -8px;
 }
 
 .pn-today-grid {
@@ -1290,6 +1290,29 @@ button.pn-check:hover .pn-check-mark {
   pointer-events: none;
 }
 
+/* O compromisso de hoje que já acabou: no fim da lista, apagado. */
+.pn-row[data-dim] .pn-item-title,
+.pn-row[data-dim] .pn-row-time,
+.pn-row[data-dim] .pn-item-aside {
+  color: var(--tinta-fraca);
+}
+
+.pn-row[data-dim] .pn-row-time::before {
+  background: var(--borda);
+}
+
+/* "agora": o compromisso que está acontecendo. */
+.pn-now-flag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--acento-suave);
+  color: var(--acento-tinta);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
 .pn-item-body {
   flex: 1;
   min-width: 0;
@@ -1363,8 +1386,15 @@ button.pn-check:hover .pn-check-mark {
   line-height: 20px;
 }
 
-/* Estreito: a etiqueta desce para baixo do título, para ele não virar coluna fina. */
-@container (max-width: 560px) {
+/* A etiqueta (apelido do projeto) fica na linha do título até 400 px de
+   coluna, presa em 140 px com reticências; o nome inteiro vai no title. */
+.pn-row > .pn-item-meta.pn-pill {
+  max-width: 140px;
+  white-space: nowrap;
+}
+
+/* Muito estreito: a etiqueta desce para baixo do título, para ele não virar coluna fina. */
+@container (max-width: 400px) {
   .pn-row:has(> .pn-item-meta) {
     flex-wrap: wrap;
   }
@@ -1491,7 +1521,7 @@ button.pn-check:hover .pn-check-mark {
 /* Campo de tarefa e "Criar no Google": o rodapé do cartão. */
 .pn-add-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px 16px;
   padding: 8px 16px 8px 8px;
@@ -1499,7 +1529,7 @@ button.pn-check:hover .pn-check-mark {
 }
 
 .pn-add {
-  flex: 1 1 200px;
+  flex: 1 1 0;
   min-width: 0;
 }
 
@@ -1546,8 +1576,20 @@ button.pn-check:hover .pn-check-mark {
 }
 
 .pn-add-google {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
   min-height: 40px;
   font-size: 13px;
+  white-space: pre;
+}
+
+/* Coluna estreita: "Google" com o ícone, na mesma linha do "+ Tarefa". */
+@container (max-width: 400px) {
+  .pn-add-google-long {
+    display: none;
+  }
 }
 
 /* ------------------------------------------------------------ coluna ao lado */
@@ -1961,6 +2003,24 @@ button.pn-check:hover .pn-check-mark {
   line-height: 28px;
   letter-spacing: -0.015em;
   text-align: center;
+}
+
+.pn-cal-range-short {
+  display: none;
+}
+
+@media (max-width: 479.98px) {
+  .pn-cal-bar {
+    flex-wrap: nowrap;
+  }
+
+  .pn-cal-range-full {
+    display: none;
+  }
+
+  .pn-cal-range-short {
+    display: inline;
+  }
 }
 
 .pn-cal-tools {
@@ -2692,7 +2752,7 @@ button.pn-check:hover .pn-check-mark {
 
 /* A situação do plano no sobretítulo, em mono; a régua das 30 sessões embaixo do título. */
 .pn-plan {
-  max-width: 56rem;
+  max-width: var(--pn-col-leitura);
 }
 
 .pn-plan-ruler {
@@ -2705,9 +2765,22 @@ button.pn-check:hover .pn-check-mark {
   display: flex;
   justify-content: space-between;
   margin: 0;
-  color: var(--tinta-fraca);
+  color: var(--tinta-suave);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
+}
+
+/* Celular: título, frase e só então o botão, na largura toda. */
+@media (max-width: 639.98px) {
+  .pn-plan .pn-page-head > .pn-lead {
+    order: 2;
+  }
+
+  .pn-plan .pn-page-head > .pn-button {
+    order: 3;
+    justify-content: center;
+    width: 100%;
+  }
 }
 
 .pn-head-text {
@@ -2904,7 +2977,7 @@ button.pn-check:hover .pn-check-mark {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 32px;
+  min-height: 24px;
   margin-left: auto;
   padding: 0 4px;
   color: var(--tinta-suave);
@@ -3778,6 +3851,29 @@ button.pn-check:hover .pn-check-mark {
   border-bottom: 0;
 }
 
+/* Largo: duas colunas no mesmo cartão, para a lista não ficar rala em 1152 px. */
+@media (min-width: 960px) {
+  .pn-link-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 33px;
+    padding: 0 16px;
+    background:
+      linear-gradient(var(--borda-suave), var(--borda-suave)) 50% 12px / 1px calc(100% - 24px) no-repeat,
+      var(--superficie);
+  }
+
+  .pn-link-list > .pn-link-row {
+    align-items: flex-start;
+    border-top: 1px solid var(--borda-suave);
+    border-bottom: 0;
+  }
+
+  .pn-link-list > .pn-link-row:nth-child(-n + 2) {
+    border-top: 0;
+  }
+}
+
 .pn-link-main {
   display: flex;
   flex: 1;
@@ -3860,7 +3956,7 @@ button.pn-check:hover .pn-check-mark {
   display: flex;
   flex-direction: column;
   gap: 40px;
-  max-width: 48rem;
+  max-width: var(--pn-col-leitura);
 }
 
 /* Cada grupo de Ajustes é uma seção solta, como no blog: rótulo mono com a
@@ -3897,6 +3993,19 @@ button.pn-check:hover .pn-check-mark {
 
 .pn-settings-section .pn-empty {
   padding-left: 0;
+}
+
+/* Vazio de seção: o mesmo vazio tracejado das telas, mais baixo. */
+.pn-settings-section .pn-empty-box {
+  min-height: 72px;
+  margin: 4px 0 0;
+}
+
+/* 40 px entre seções, sempre: nada dentro delas soma espaço no fim. */
+.pn-settings-section > :last-child,
+.pn-settings-section > :last-child > :last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
 }
 
 .pn-confirm-list {
@@ -4197,10 +4306,6 @@ button.pn-check:hover .pn-check-mark {
   border-color: var(--borda-forte);
 }
 
-.pn-project-row:hover .pn-project-name {
-  color: var(--acento-tinta);
-}
-
 .pn-project-name {
   grid-area: name;
   min-width: 0;
@@ -4328,7 +4433,8 @@ button.pn-check:hover .pn-check-mark {
   align-items: center;
   gap: 10px;
   margin-top: 10px;
-  color: var(--tinta-fraca);
+  color: var(--tinta-suave);
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
@@ -4336,12 +4442,12 @@ button.pn-check:hover .pn-check-mark {
   display: flex;
   align-items: flex-end;
   gap: 3px;
-  height: 12px;
+  height: 14px;
 }
 
 .pn-task-ticks > span {
-  width: 2px;
-  height: 12px;
+  width: 3px;
+  height: 14px;
   border-radius: 1px;
   background: var(--borda-forte);
 }
@@ -4394,7 +4500,7 @@ button.pn-check:hover .pn-check-mark {
 
 /* O detalhe é leitura: a coluna do texto, como a página de projeto do site. */
 .pn-project-detail {
-  max-width: 52rem;
+  max-width: var(--pn-col-leitura);
 }
 
 /* Os blocos do projeto (tarefas, registro, links) são cartões; o título é o
@@ -4853,4 +4959,42 @@ button.pn-check:hover .pn-check-mark {
 
 .pn-settings-section > .pn-section-title > .pn-disclosure.pn-disclosure-title:hover {
   color: var(--tinta);
+}
+
+/* Detalhe do projeto: a data da tarefa à direita na linha, e o botão de data
+   da tarefa nova como os outros botões de ícone (32 px, com borda). */
+.pn-project-task > .pn-task-date {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.pn-project-add .pn-icon-button {
+  width: auto;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--borda);
+  background: var(--superficie);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.pn-project-add .pn-icon-button:hover {
+  border-color: var(--borda-forte);
+}
+
+/* Nos diálogos, o botão do menu Data tem a altura e a largura de um campo. */
+.pn-form .pn-field > .pn-menu-anchor > .pn-chip-button {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 40px;
+  color: var(--tinta);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.pn-form .pn-field > .pn-menu-anchor {
+  position: relative;
 }

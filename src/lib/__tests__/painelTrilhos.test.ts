@@ -3,8 +3,8 @@ import type { AdminTask } from "../adminToolsService";
 import type { LiveEvent } from "../googleAgendaService";
 import { SAPE_SCHEDULE, type StudyScheduleItem } from "../studyPlan";
 import { dayAgenda, type CalendarInput } from "../painelCalendar";
-import { EIXO_ATE, EIXO_DE, eixoDoDia, fracaoDoEixo, minutosDe } from "../painelEixo";
-import { mapaDeSemanas, nivel } from "../painelMapa";
+import { EIXO_ATE, EIXO_DE, eixoDoDia, fracaoDoEixo, linhaDoAgora, minutosDe, ordemParaFazer } from "../painelEixo";
+import { mapaDeSemanas, nivel, primeiroFeito, semanasEntre } from "../painelMapa";
 
 const schedule: StudyScheduleItem[] = SAPE_SCHEDULE.map((seed, index) => ({ ...seed, id: index + 1, plan: "sape" }));
 const task = (id: string, patch: Partial<AdminTask> = {}): AdminTask => ({
@@ -63,9 +63,65 @@ describe("eixo de agora", () => {
     expect(eixoDoDia(agenda, 5 * 60).agora).toBeNull();
     expect(eixoDoDia({ items: [], done: [] }, 600)).toEqual({ trechos: [], agora: fracaoDoEixo(600), feitos: 0, total: 0 });
   });
+
+  it("diz o que acontece agora, até quando, e o próximo; em outro dia, só o intervalo", () => {
+    const google = [
+      event("a", "2026-12-23", "Reunião", "09:00", "10:00"),
+      event("b", "2026-12-23", "Revisão", "14:30", "15:30"),
+      event("c", "2026-12-23", "Academia", "18:30"),
+    ];
+    const agenda = dayAgenda(input({ google }), "2026-12-23");
+    expect(linhaDoAgora(eixoDoDia(agenda, 872), 872)).toEqual({
+      agora: "14:32",
+      atual: { titulo: "Revisão", ate: "15:30" },
+      proximo: { titulo: "Academia", hora: "18:30" },
+      resumo: null,
+    });
+    expect(linhaDoAgora(eixoDoDia(agenda, 20 * 60), 20 * 60)).toMatchObject({ atual: null, proximo: null });
+    expect(linhaDoAgora(eixoDoDia(agenda, null), null)?.resumo).toBe("3 compromissos · 09:00–19:30");
+    expect(linhaDoAgora({ trechos: [] }, null)).toBeNull();
+  });
+});
+
+describe("ordem para fazer", () => {
+  it("põe o atrasado e o que está acontecendo antes das tarefas, e o que já passou por último", () => {
+    const google = [
+      event("a", "2026-12-23", "Reunião", "09:00", "10:00"),
+      event("b", "2026-12-23", "Revisão", "14:30", "15:30"),
+      event("c", "2026-12-23", "Academia", "18:30"),
+      event("d", "2026-12-23", "Entrega"),
+    ];
+    const tasks = [task("1", { due_date: "2026-12-23", title: "Hoje" }), task("3", { due_date: "2026-12-21", title: "Vencida" })];
+    const agenda = dayAgenda(input({ google, tasks }), "2026-12-23");
+    const ordem = ordemParaFazer(agenda.items, 14 * 60 + 32).map(({ entry, grupo }) => [entry.title, grupo]);
+    expect(ordem).toEqual([
+      ["Vencida", "atrasado"],
+      ["Entrega", "agora"],
+      ["Revisão", "agora"],
+      ["Hoje", "fazer"],
+      ["Academia", "depois"],
+      ["Reunião", "passou"],
+    ]);
+    // Às 17:00, a academia (18:30) já entra no "agora".
+    expect(ordemParaFazer(agenda.items, 17 * 60).find(({ entry }) => entry.title === "Academia")?.grupo).toBe("agora");
+    // Em outro dia, a ordem do calendário fica como está.
+    expect(ordemParaFazer(agenda.items, null).map(({ entry }) => entry.title)).toEqual(agenda.items.map((e) => e.title));
+  });
 });
 
 describe("mapa de semanas", () => {
+  it("acha o primeiro dia feito e conta as semanas desde ele", () => {
+    expect(primeiroFeito(input())).toBeNull();
+    const tasks = [
+      task("1", { status: "done", due_date: "2026-09-14" }),
+      task("2", { status: "done", updated_at: "2026-10-02T12:00:00.000Z" }),
+      task("3", { due_date: "2026-08-01" }),
+    ];
+    expect(primeiroFeito(input({ tasks }))).toBe("2026-09-14");
+    expect(semanasEntre("2026-09-14", "2026-12-23")).toBe(14);
+    expect(semanasEntre("2026-12-21", "2026-12-27")).toBe(0);
+  });
+
   it("monta colunas de seg a dom em volta da semana de hoje", () => {
     const mapa = mapaDeSemanas(input(), 4, 2);
     expect(mapa.semanas).toHaveLength(7);

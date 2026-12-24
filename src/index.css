@@ -284,8 +284,10 @@ html {
 }
 
 /* Campos de formulário: o painel tem dezenas deles sem classe de tema. */
+/* O textarea do editor de Markdown (texto transparente sobre a camada
+   colorida) fica de fora: pintar o texto dele duplica o que se lê. */
 .dark input,
-.dark textarea,
+.dark textarea:not(.text-transparent),
 .dark select {
   @apply !bg-slate-800 !border-slate-700 !text-slate-100 !placeholder-slate-400;
 }
@@ -488,7 +490,8 @@ html {
   outline-offset: 3px;
 }
 @media (max-width: 640px) {
-  input, select, textarea { font-size: 16px; }
+  /* O editor de Markdown já cresce para 16 px nas duas camadas (EDITOR_TEXT_CLASS). */
+  input, select, textarea:not(.text-transparent) { font-size: 16px; }
   #conteudo-principal { overflow-wrap: anywhere; }
 }
 

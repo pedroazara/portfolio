@@ -1,25 +1,39 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { clip, formatDayTitle, formatShortDay, type CalendarDay, type CalendarEntry } from "../../lib/painelCalendar";
+import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import Contorno from "../fx/Contorno";
 import { seguirLuz, tocarLuz } from "../fx/luz";
 import Sinal, { type Tick } from "./Sinal";
 
 /**
- * A semana como sete trilhos lado a lado. O dia aberto fica largo e é a
- * própria lista do dia (○, Data, "+ Tarefa"), com o eixo de agora no topo;
- * os dias que já passaram encolhem; os que vêm mostram em palavras tudo o
- * que têm. O pacote de onda corre sobre os trilhos até o dia aberto. No
- * estreito os trilhos deitam e um trilho vertical liga os dias.
+ * A semana como sete trilhos. O dia aberto fica largo e é a própria lista
+ * do dia (○, Data, "+ Tarefa"), com o eixo de agora no topo. Os outros dias
+ * são cartões do tamanho do que têm, pendurados num trilho de 1 px que corre
+ * até o fim do dia aberto: os que vêm mostram em palavras tudo o que têm;
+ * os que passaram, só o dia e um ponto âmbar se ficou algo por fazer. No
+ * estreito os trilhos deitam e um trilho vertical liga os dias, com o pacote
+ * de onda no dia de hoje (a onda quer dizer "agora", sempre).
  *
- * Abrir um dia: a coluna se expande na curva do blog, o painel surge e um
- * traço de luz percorre o contorno uma vez, com um cometa na frente.
+ * Abrir um dia é rápido e não mexe no texto: as colunas trocam de largura
+ * de uma vez e cada uma desliza do lugar antigo para o novo (FLIP, 280 ms);
+ * o dia aberto se revela do tamanho antigo para o novo, e a altura do quadro
+ * acompanha em vez de saltar. O traço de luz com cometa no contorno fica
+ * para a primeira abertura e para o dia aberto com um clique.
  */
 
 const MAX_MINI = 6;
+const FLIP_MS = 280;
+const CURVA = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+/** O cometa já apareceu nesta sessão (a primeira abertura tem o seu). */
+let contornoVisto = false;
 
 /** "Domingo, 27 de dezembro, hoje." — o começo do nome do botão do dia. */
-function dayName(day: CalendarDay, today: string): string {
-  return `${[formatDayTitle(day.day, today), ...(day.day === today ? ["hoje"] : [])].join(", ")}.`;
+function dayName(day: CalendarDay, today: string, pending = 0): string {
+  const parts = [formatDayTitle(day.day, today)];
+  if (day.day === today) parts.push("hoje");
+  if (pending) parts.push(`${pending} ${pending === 1 ? "item não feito" : "itens não feitos"}`);
+  return `${parts.join(", ")}.`;
 }
 
 /** Uma entrada curta: a barra do tipo, a hora em mono e o título. */
@@ -37,26 +51,15 @@ function MiniEntry({ entry }: { entry: CalendarEntry }) {
   );
 }
 
-/** Uma barrinha por item do dia, na cor do tipo: a carga de um dia que passou. */
-function LoadBars({ day }: { day: CalendarDay }) {
-  return (
-    <span className="pn-tr-bars" aria-hidden="true">
-      {day.entries.slice(0, 10).map((entry) => (
-        <span key={entry.key} data-kind={entry.kind} data-done={entry.done || undefined} />
-      ))}
-    </span>
-  );
-}
-
 /**
- * O painel do dia aberto. Nasce a cada dia aberto: por pouco mais de um
- * segundo fica "entrando" (as linhas entram em foco na ordem de leitura) e
- * depois sossega, para uma linha que muda depois não piscar de novo.
+ * O painel do dia aberto. Nasce a cada dia aberto e fica "entrando" por
+ * meio segundo (as linhas assentam na ordem de leitura); depois sossega,
+ * para uma linha que muda depois não piscar de novo.
  */
 function OpenPanel({ children }: { children: React.ReactNode }) {
   const [entering, setEntering] = useState(true);
   useEffect(() => {
-    const timer = window.setTimeout(() => setEntering(false), 1200);
+    const timer = window.setTimeout(() => setEntering(false), 600);
     return () => window.clearTimeout(timer);
   }, []);
   return (
@@ -72,15 +75,21 @@ interface TrilhosProps {
   selected: string;
   /** Tocar num dia abre o dia; tocar no aberto leva ao título. */
   onSelect: (day: string) => void;
+  /** À direita do número do dia aberto: "1/6 feitos". */
+  headAside?: React.ReactNode;
   /** O eixo de agora do dia aberto. */
   eixo: React.ReactNode;
   /** A lista do dia aberto, com o campo de tarefa. */
   children: React.ReactNode;
 }
 
-export default function Trilhos({ days, today, selected, onSelect, eixo, children }: TrilhosProps) {
+type Rect = { left: number; top: number; width: number; height: number };
+
+export default function Trilhos({ days, today, selected, onSelect, headAside, eixo, children }: TrilhosProps) {
+  const reduced = usePrefersReducedMotion();
   const boardRef = useRef<HTMLOListElement>(null);
-  const [cols, setCols] = useState<{ x: number[]; y: number[]; w: number[] }>({ x: [], y: [], w: [] });
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [cols, setCols] = useState<number[]>([]);
   const weekKey = days[0]?.day ?? selected;
 
   // Troca de semana: o quadro entra deslizando do lado de onde veio.
@@ -91,15 +100,25 @@ export default function Trilhos({ days, today, selected, onSelect, eixo, childre
     lastWeek.current = weekKey;
   }
 
+  // O cometa: na primeira abertura da sessão e quando o dia é aberto com um clique.
+  const clicked = useRef(false);
+  const [comet, setComet] = useState(() => !contornoVisto);
+  const lastSelected = useRef(selected);
+  if (lastSelected.current !== selected) {
+    lastSelected.current = selected;
+    const next = clicked.current;
+    clicked.current = false;
+    if (next !== comet) setComet(next);
+  }
+  useEffect(() => {
+    contornoVisto = true;
+  }, []);
+
   const measure = useCallback(() => {
     const board = boardRef.current;
     if (!board) return;
     const items = Array.from(board.children) as HTMLElement[];
-    setCols({
-      x: items.map((col) => col.offsetLeft + col.offsetWidth / 2),
-      y: items.map((col) => col.offsetTop + Math.min(col.offsetHeight, 56) / 2),
-      w: items.map((col) => col.offsetWidth),
-    });
+    setCols(items.map((col) => col.offsetTop + Math.min(col.offsetHeight, 48) / 2));
   }, []);
   useLayoutEffect(measure, [measure, selected, days]);
   useEffect(() => {
@@ -110,6 +129,70 @@ export default function Trilhos({ days, today, selected, onSelect, eixo, childre
     Array.from(board.children).forEach((child) => observer.observe(child));
     return () => observer.disconnect();
   }, [measure, days, weekKey]);
+
+  // FLIP: onde cada coluna estava antes desta troca de dia, e a altura do quadro.
+  const rects = useRef<{ week: string; cols: Map<string, Rect>; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const board = boardRef.current;
+    const wrap = wrapRef.current;
+    if (!board || !wrap) return;
+    const items = Array.from(board.children) as HTMLElement[];
+    const now = new Map<string, Rect>();
+    for (const item of items) {
+      now.set(item.dataset.day!, { left: item.offsetLeft, top: item.offsetTop, width: item.offsetWidth, height: item.offsetHeight });
+    }
+    const before = rects.current;
+    const height = board.offsetHeight;
+    rects.current = { week: weekKey, cols: now, height };
+    if (reduced || !before || before.week !== weekKey || typeof wrap.animate !== "function") return;
+    const animations: Animation[] = [];
+    for (const item of items) {
+      const was = before.cols.get(item.dataset.day!);
+      const is = now.get(item.dataset.day!);
+      if (!was || !is) continue;
+      const dx = was.left - is.left;
+      const dy = was.top - is.top;
+      if (item.hasAttribute("data-open")) {
+        // O dia aberto se revela do tamanho antigo para o novo, sem refluir o texto.
+        const right = Math.max(0, is.width - was.width);
+        const bottom = Math.max(0, is.height - was.height);
+        animations.push(
+          item.animate(
+            [
+              { transform: `translate(${dx}px, ${dy}px)`, clipPath: `inset(0 ${right}px ${bottom}px 0 round 14px)` },
+              { transform: "none", clipPath: "inset(0 0 0 0 round 14px)" },
+            ],
+            { duration: FLIP_MS, easing: CURVA },
+          ),
+        );
+        continue;
+      }
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      animations.push(
+        item.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+          duration: FLIP_MS,
+          easing: CURVA,
+        }),
+      );
+    }
+    // A altura do quadro vai da antiga para a nova: o que vem embaixo desliza, não salta.
+    if (Math.abs(before.height - height) > 1) {
+      wrap.style.overflow = "clip";
+      wrap.style.setProperty("overflow-clip-margin", "48px");
+      const grow = wrap.animate([{ height: `${before.height}px` }, { height: `${height}px` }], {
+        duration: FLIP_MS,
+        easing: CURVA,
+      });
+      const release = () => {
+        wrap.style.overflow = "";
+        wrap.style.removeProperty("overflow-clip-margin");
+      };
+      grow.onfinish = release;
+      grow.oncancel = release;
+      animations.push(grow);
+    }
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [selected, weekKey, reduced]);
 
   // Deitados (estreito), o dia tocado abre no lugar; se o de cima fechar e
   // ele subir para fora da tela, a página acompanha.
@@ -122,39 +205,27 @@ export default function Trilhos({ days, today, selected, onSelect, eixo, childre
   }, [selected]);
   const tap = (day: string) => {
     tapped.current = day !== selected;
+    clicked.current = day !== selected;
     onSelect(day);
   };
 
-  const index = Math.max(0, days.findIndex((day) => day.day === selected));
+  const todayIndex = days.findIndex((day) => day.day === today);
   const template = days
-    .map((day) => (day.day === selected ? "minmax(0, 3fr)" : day.day < today ? "minmax(0, 0.6fr)" : "minmax(0, 1fr)"))
+    .map((day) =>
+      day.day === selected ? "minmax(460px, 3.6fr)" : day.day < today ? "minmax(52px, 0.4fr)" : "minmax(0, 1fr)",
+    )
     .join(" ");
-  const hTicks = (length: number): Tick[] =>
-    cols.x
-      .flatMap((x, i) => {
-        const w = cols.w[i] ?? 0;
-        return [{ at: x, size: 5, strong: true }, { at: x - w / 3, size: 2.5 }, { at: x + w / 3, size: 2.5 }];
-      })
-      .filter((tick) => tick.at >= 0 && tick.at <= length);
   const vTicks = (length: number): Tick[] =>
-    cols.y.map((y) => ({ at: y, size: 4, strong: true })).filter((tick) => tick.at <= length);
+    cols.map((y) => ({ at: y, size: 4, strong: true })).filter((tick) => tick.at <= length);
 
   return (
     <div className="pn-tr">
-      <Sinal
-        className="pn-tr-signal"
-        at={cols.x.length ? cols.x[index] : null}
-        sigma={Math.max(12, (cols.w[index] ?? 120) / 10)}
-        height={30}
-        lambda={8}
-        ticks={hTicks}
-      />
-      <div className="pn-tr-rail-wrap">
+      <div className="pn-tr-rail-wrap" ref={wrapRef}>
         <Sinal
           className="pn-tr-rail"
           vertical
-          at={cols.y.length ? cols.y[index] : null}
-          sigma={11}
+          at={todayIndex >= 0 && cols.length ? cols[todayIndex] : null}
+          sigma={9}
           height={24}
           lambda={7}
           ticks={vTicks}
@@ -172,39 +243,52 @@ export default function Trilhos({ days, today, selected, onSelect, eixo, childre
             const past = day.day < today;
             const [wd] = formatShortDay(day.day).split(" ");
             const num = Number(day.day.slice(8, 10));
+            const pending = past ? day.entries.filter((entry) => !entry.done && entry.kind !== "compromisso").length : 0;
             const head = (
               <span className="pn-tr-day-head" aria-hidden="true">
                 <span className="pn-tr-wd">{wd}</span>
-                <span className="pn-tr-num">{num}</span>
+                <span className="pn-tr-num">
+                  {num}
+                  {pending > 0 && !open && (
+                    <i className="pn-tr-pend" title={`${pending} ${pending === 1 ? "item não feito" : "itens não feitos"}`} />
+                  )}
+                </span>
                 {isToday && <span className="pn-tr-today">hoje</span>}
               </span>
             );
             if (open) {
               return (
-                <li key={day.day} className="pn-tr-col" data-open data-today={isToday || undefined}>
-                  <Contorno key={selected} prefixo="pn-tr" rx={14} />
+                <li key={day.day} className="pn-tr-col" data-day={day.day} data-open data-today={isToday || undefined}>
+                  {comet && <Contorno key={selected} prefixo="pn-tr" rx={14} />}
                   <OpenPanel key={`painel-${selected}`}>
-                    <button
-                      type="button"
-                      className="pn-tr-head"
-                      aria-pressed="true"
-                      aria-current={isToday ? "date" : undefined}
-                      onClick={() => onSelect(day.day)}
-                    >
-                      <span className="pn-sr-only">{dayName(day, today)}</span>
-                      {head}
-                    </button>
+                    <div className="pn-tr-headrow">
+                      <button
+                        type="button"
+                        className="pn-tr-head"
+                        aria-pressed="true"
+                        aria-current={isToday ? "date" : undefined}
+                        onClick={() => onSelect(day.day)}
+                      >
+                        <span className="pn-sr-only">{dayName(day, today)}</span>
+                        {head}
+                      </button>
+                      {headAside}
+                    </div>
                     {eixo}
                     {children}
                   </OpenPanel>
                 </li>
               );
             }
-            const done = day.entries.filter((entry) => entry.done).length;
-            const pending = day.entries.length - done;
             const { shown, more } = clip(day.entries, MAX_MINI);
             return (
-              <li key={day.day} className="pn-tr-col" data-past={past || undefined} data-today={isToday || undefined}>
+              <li
+                key={day.day}
+                className="pn-tr-col"
+                data-day={day.day}
+                data-past={past || undefined}
+                data-today={isToday || undefined}
+              >
                 <button
                   type="button"
                   className="pn-tr-day pn-luz-host"
@@ -215,18 +299,9 @@ export default function Trilhos({ days, today, selected, onSelect, eixo, childre
                   onPointerDown={tocarLuz}
                 >
                   <span className="pn-luz" aria-hidden="true" />
-                  <span className="pn-sr-only">{dayName(day, today)} </span>
+                  <span className="pn-sr-only">{dayName(day, today, pending)} </span>
                   {head}
-                  {past ? (
-                    <span className="pn-tr-past">
-                      {day.entries.length > 0 && <LoadBars day={day} />}
-                      <span className="pn-mono">
-                        {day.entries.length
-                          ? [done && `✓ ${done}`, pending && `${pending} ${pending === 1 ? "aberto" : "abertos"}`].filter(Boolean).join(" · ")
-                          : "—"}
-                      </span>
-                    </span>
-                  ) : (
+                  {!past && (
                     <span className="pn-tr-entries">
                       {shown.map((entry) => (
                         <MiniEntry key={entry.key} entry={entry} />
@@ -236,7 +311,7 @@ export default function Trilhos({ days, today, selected, onSelect, eixo, childre
                           +{more} {more === 1 ? "item" : "itens"}
                         </span>
                       )}
-                      {!day.entries.length && <span className="pn-tr-free pn-mono">{day.free ? "Dia livre" : "nada marcado"}</span>}
+                      {!day.entries.length && <span className="pn-tr-free pn-mono">livre</span>}
                     </span>
                   )}
                 </button>

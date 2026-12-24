@@ -63,6 +63,15 @@
   opacity: 0.45;
 }
 
+/* No eixo de agora o trecho de agora vem por cima do pacote, cheio. */
+.pn-eixo .pn-sinal-span {
+  stroke-width: 4;
+}
+
+.pn-eixo .pn-sinal-span[data-tone="accent"] {
+  opacity: 1;
+}
+
 .pn-sinal-envelope path {
   fill: none;
   stroke: var(--acento);
@@ -105,13 +114,11 @@
   min-width: 0;
 }
 
-.pn-tr-signal {
-  height: 30px;
-  margin: -6px 0 4px;
-}
-
 .pn-tr-rail-wrap {
   position: relative;
+  /* A semana que entra deslizando não passa da borda (nem cria rolagem). */
+  overflow-x: clip;
+  overflow-clip-margin: 48px;
 }
 
 .pn-tr-rail {
@@ -123,36 +130,43 @@
   display: grid;
   grid-template-columns: var(--pn-tr-cols);
   gap: 8px;
-  /* Os trilhos correm até o fim do dia aberto: o quadro fecha num retângulo. */
+  /* Os trilhos correm até o fim do dia aberto; os cartões ficam do tamanho do que têm. */
   align-items: stretch;
   margin: 0;
   padding: 0;
   list-style: none;
-  transition: grid-template-columns 700ms var(--pn-curva);
 }
 
 .pn-tr-col {
   position: relative;
   display: flex;
+  flex-direction: column;
   min-width: 0;
-  min-height: 248px;
-  border: 1px solid var(--borda);
-  border-radius: 14px;
-  background: var(--superficie);
-  transition:
-    opacity 420ms ease,
-    border-color 300ms ease;
+  transition: opacity 320ms ease;
 }
 
-.pn-tr-col[data-past] {
-  border-style: dashed;
-  background: transparent;
+/* Dia fechado: o cartão no topo e, embaixo dele, um trilho de 1 px até o fim
+   do quadro, com um ponto no fim — literalmente o nome do formato. */
+.pn-tr-col:not([data-open]) {
+  background: linear-gradient(var(--borda), var(--borda)) 50% 0 / 1px 100% no-repeat;
+}
+
+.pn-tr-col:not([data-open])::after {
+  align-self: center;
+  width: 5px;
+  height: 5px;
+  margin-top: auto;
+  border-radius: 50%;
+  background: var(--borda-forte);
+  content: "";
 }
 
 .pn-tr-col[data-open] {
   /* As linhas do dia aberto se medem pela coluna (a etiqueta desce quando ela é estreita). */
   container-type: inline-size;
-  border-color: color-mix(in srgb, var(--acento) 45%, var(--borda));
+  border: 1px solid color-mix(in srgb, var(--acento) 45%, var(--borda));
+  border-radius: 14px;
+  background: var(--superficie);
 }
 
 /* --- dia fechado: um botão com o que o dia tem, em palavras */
@@ -160,14 +174,41 @@
 .pn-tr-day {
   position: relative;
   display: flex;
-  flex: 1;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
   padding: 14px 12px;
-  border-radius: 13px;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--superficie);
   color: var(--tinta);
   text-align: left;
+  transition: border-color 300ms ease;
+}
+
+/* Passado: só o dia, tracejado e sem fundo (um ponto âmbar se ficou algo por fazer). */
+.pn-tr-col[data-past] > .pn-tr-day {
+  gap: 0;
+  padding: 14px 0;
+  align-items: center;
+  border-style: dashed;
+  border-color: var(--borda-forte);
+  background: var(--papel);
+}
+
+.pn-tr-col[data-past] .pn-tr-day-head {
+  align-items: center;
+}
+
+.pn-tr-pend {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--pn-alerta);
+  vertical-align: 0.6em;
 }
 
 .pn-tr-day:focus-visible {
@@ -192,6 +233,7 @@
 }
 
 .pn-tr-num {
+  position: relative;
   color: var(--tinta);
   font-family: var(--font-display);
   font-size: 24px;
@@ -231,8 +273,7 @@
 }
 
 /* Tipo de item: a mesma barra de 2 px da lista e da legenda. */
-.pn-tr-mini,
-.pn-tr-bars > span {
+.pn-tr-mini {
   --kind: var(--borda-forte);
 }
 
@@ -277,40 +318,20 @@
   color: var(--pn-alerta-tinta);
 }
 
-.pn-tr-more,
-.pn-tr-free {
+.pn-tr-more {
   padding-left: 10px;
   color: var(--tinta-fraca);
   font-size: 11px;
   line-height: 16px;
 }
 
-.pn-tr-past {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* Dia sem nada: "livre", a mesma palavra em todo o painel. */
+.pn-tr-free,
+.pn-free-word {
   color: var(--tinta-fraca);
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: 12px;
   line-height: 16px;
-}
-
-.pn-tr-bars {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 12px;
-}
-
-.pn-tr-bars > span {
-  width: 3px;
-  height: 12px;
-  border-radius: 1px;
-  background: var(--kind);
-}
-
-.pn-tr-bars > span[data-done] {
-  height: 6px;
-  opacity: 0.6;
 }
 
 /* --- dia aberto: a lista do dia */
@@ -322,13 +343,32 @@
   min-width: 0;
 }
 
-.pn-tr-head {
+.pn-tr-headrow {
   display: flex;
   align-items: center;
-  width: 100%;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 16px;
+}
+
+.pn-tr-head {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
   padding: 14px 16px 4px;
   border-radius: 13px 13px 0 0;
   text-align: left;
+}
+
+/* Quantos do dia já foram feitos: o único contador do dia. */
+.pn-tr-count {
+  flex-shrink: 0;
+  padding-top: 10px;
+  color: var(--tinta-fraca);
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .pn-tr-head:focus-visible {
@@ -358,42 +398,40 @@
   align-self: center;
 }
 
-/* O eixo de agora: 06–24 h, os compromissos e o pacote na hora de agora. */
+/* O eixo de agora: 06–24 h, os compromissos, o pacote na hora de agora (só hoje)
+   e a linha que diz o que ele mostra. */
 .pn-eixo {
-  padding: 2px 16px 10px;
+  padding: 0 16px 10px;
   border-bottom: 1px solid var(--borda-suave);
 }
 
 .pn-eixo-sinal {
-  height: 50px;
+  height: 34px;
 }
 
-.pn-eixo-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  margin: 4px 0 0;
+.pn-eixo-linha {
+  margin: 2px 0 0;
   color: var(--tinta-suave);
   font-size: 12px;
-  line-height: 16px;
+  line-height: 18px;
+  text-wrap: pretty;
 }
 
-.pn-eixo-marks {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 3px;
+/* Quebra entre os trechos ("agora …", "Revisão até …", "próximo …"), não no meio. */
+.pn-eixo-seg {
+  display: inline-block;
+  max-width: 100%;
 }
 
-.pn-eixo-marks i {
-  width: 6px;
-  height: 6px;
-  border-radius: 2px;
-  background: var(--borda);
+.pn-eixo-agora {
+  color: var(--acento-tinta);
+  font-weight: 600;
 }
 
-.pn-eixo-marks i[data-done] {
-  background: var(--acento-solido);
+.pn-eixo-nome {
+  color: var(--tinta);
+  font-family: var(--font-sans);
+  font-size: 13px;
 }
 
 .pn-tr-list {
@@ -449,15 +487,22 @@
 
 /* ------------------------------------------------------------ embaixo dos trilhos */
 
+/* Estreito: o dia (no mês), Sem data, a coluna de Estudo/Hábitos/Prazos/Dicas e o mapa.
+   Largo: o que se faz à esquerda (o dia no mês, Sem data e só então o mapa), a coluna ao lado. */
 .pn-today-below {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
+    "day"
     "undated"
     "side"
     "mapa";
   gap: 32px;
   align-items: start;
+}
+
+.pn-today-below > .pn-today-day {
+  grid-area: day;
 }
 
 .pn-today-below > .pn-mapa {
@@ -475,13 +520,53 @@
 @media (min-width: 960px) {
   .pn-today-below {
     grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
     grid-template-areas:
-      "mapa side"
-      "undated side";
-    gap: 24px 40px;
+      "day side"
+      "undated side"
+      "mapa side";
+    gap: 28px 40px;
     margin-top: 8px;
   }
+
+  .pn-today-below[data-view="semana"] {
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "undated side"
+      "mapa side";
+  }
+}
+
+/* Mês: o dia escolhido, o mesmo dia aberto dos trilhos, num cartão. */
+.pn-day-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  container-type: inline-size;
+  border: 1px solid color-mix(in srgb, var(--acento) 45%, var(--borda));
+  border-radius: 14px;
+  background: var(--superficie);
+  box-shadow: 0 24px 48px -36px color-mix(in srgb, var(--acento) 50%, transparent);
+}
+
+.pn-day-card .pn-tr-day-head {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.pn-day-card .pn-tr-num {
+  color: var(--acento-tinta);
+  font-size: 28px;
+  line-height: 32px;
+}
+
+.pn-day-card .pn-tr-wd {
+  color: var(--acento-tinta);
+}
+
+.pn-day-card .pn-tr-today {
+  align-self: center;
 }
 
 .pn-today-undated > .pn-undated {
@@ -504,6 +589,11 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+}
+
+/* O mapa fica do tamanho das semanas que mostra (o rótulo e o rodapé acompanham). */
+.pn-mapa > * {
+  width: min(100%, max(440px, calc(30px + var(--semanas, 20) * 17px)));
 }
 
 .pn-mapa-body {
@@ -561,7 +651,7 @@
 }
 
 .dark .pn-mapa-cell,
-.dark .pn-mapa-legend i {
+.dark .pn-mapa-legend i[data-nivel="0"] {
   --cell: color-mix(in srgb, var(--borda-suave) 70%, var(--superficie));
 }
 
@@ -596,8 +686,9 @@
   box-shadow: inset 0 0 0 1.5px var(--acento);
 }
 
+/* Hoje é violeta em todo o painel, no mapa também. */
 .pn-mapa-cell[data-today] {
-  outline: 1.5px solid var(--tinta);
+  outline: 1.5px solid var(--acento);
   outline-offset: 1px;
 }
 
@@ -664,12 +755,8 @@
 
 /* ------------------------------------------------------------ estreito: os trilhos deitam */
 
-/* Um trilho vertical à esquerda liga os dias, com o pacote no dia aberto. */
-@container (max-width: 760px) {
-  .pn-tr-signal {
-    display: none;
-  }
-
+/* Um trilho vertical à esquerda liga os dias, com o pacote no dia de hoje. */
+@container (max-width: 880px) {
   .pn-tr-rail-wrap {
     padding-left: 26px;
   }
@@ -694,14 +781,24 @@
     scroll-margin-top: 72px;
   }
 
-  .pn-tr-day {
+  .pn-tr-col:not([data-open]) {
+    background: none;
+  }
+
+  .pn-tr-col:not([data-open])::after {
+    display: none;
+  }
+
+  .pn-tr-day,
+  .pn-tr-col[data-past] > .pn-tr-day {
     flex-direction: row;
     align-items: flex-start;
     gap: 12px;
     padding: 10px 12px;
   }
 
-  .pn-tr-day > .pn-tr-day-head {
+  .pn-tr-day > .pn-tr-day-head,
+  .pn-tr-col[data-past] .pn-tr-day-head {
     flex: none;
     flex-direction: row;
     align-items: baseline;
@@ -724,15 +821,12 @@
     padding-top: 2px;
   }
 
-  .pn-tr-past {
-    flex: 1;
-    flex-direction: row;
-    align-items: center;
-    padding-top: 3px;
-  }
-
   .pn-tr-head {
     padding: 12px 12px 2px;
+  }
+
+  .pn-tr-headrow {
+    padding-right: 12px;
   }
 
   .pn-eixo {

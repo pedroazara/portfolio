@@ -35,6 +35,8 @@ interface DateMenuProps {
   icon?: React.ReactNode;
   /** Nome do botão no lugar de "Data de …" ("Data da nova tarefa"). */
   label?: string;
+  /** Sem "Tirar data" (o compromisso precisa de um dia). */
+  required?: boolean;
 }
 
 /**
@@ -55,6 +57,7 @@ export default function DateMenu({
   quiet = false,
   icon,
   label,
+  required = false,
 }: DateMenuProps) {
   const [open, setOpen] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -131,7 +134,7 @@ export default function DateMenu({
       </button>
       {open && (
         <div className={`pn-menu${alignStart ? " pn-menu-start" : ""}${up ? " pn-menu-up" : ""}`}>
-          <div className="pn-menu-list" id={menuId} role="menu" aria-label={`Data de ${itemLabel}`}>
+          <div className="pn-menu-list" id={menuId} role="menu" aria-label={label ?? `Data de ${itemLabel}`}>
             {options.map((option, index) => (
               <React.Fragment key={`${option.label}-${option.day}`}>
                 {index === 2 && <div className="pn-menu-rule" role="separator" />}
@@ -162,7 +165,7 @@ export default function DateMenu({
             >
               Escolher dia
             </button>
-            {value && (
+            {value && !required && (
               <button type="button" role="menuitem" tabIndex={-1} className="pn-menu-item" onClick={() => pick(null)}>
                 Tirar data
               </button>

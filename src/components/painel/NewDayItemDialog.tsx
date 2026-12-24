@@ -3,6 +3,9 @@ import { ArrowUpRight, Loader2 } from "lucide-react";
 import WorkspaceDialog from "../admin/WorkspaceDialog";
 import { googleEventUrl } from "../../lib/googleCalendar";
 import type { NewLiveEvent } from "../../lib/googleAgendaService";
+import { dayPhrase, nextDaysFrom } from "../../lib/painelToday";
+import DateMenu from "./DateMenu";
+import { useToday } from "./useToday";
 
 interface NewDayItemDialogProps {
   /** Dia escolhido no Hoje, já preenchido. */
@@ -22,6 +25,7 @@ interface NewDayItemDialogProps {
  * "+ Tarefa" do Hoje, não por aqui.
  */
 export default function NewDayItemDialog({ day, onCreateEvent, waiting = false, onClose, onOpenedGoogle }: NewDayItemDialogProps) {
+  const today = useToday();
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(day);
   const [start, setStart] = useState("");
@@ -77,10 +81,20 @@ export default function NewDayItemDialog({ day, onCreateEvent, waiting = false, 
           <span>O quê</span>
           <input data-autofocus required maxLength={240} value={title} onChange={(event) => setTitle(event.target.value)} />
         </label>
-        <label className="pn-field">
-          <span>Dia</span>
-          <input type="date" required value={date} onChange={(event) => setDate(event.target.value)} />
-        </label>
+        <div className="pn-field">
+          <span aria-hidden="true">Dia</span>
+          <DateMenu
+            today={today}
+            weekFrom={nextDaysFrom(today)}
+            value={date}
+            itemLabel={title.trim() || "compromisso"}
+            label="Dia do compromisso"
+            display={dayPhrase(date, today)}
+            required
+            alignStart
+            onPick={(next) => next && setDate(next)}
+          />
+        </div>
         <div className="pn-field-row">
           <label className="pn-field">
             <span>Início</span>

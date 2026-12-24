@@ -1,6 +1,6 @@
 import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { clip, formatDayTitle, formatShortDay, type CalendarDay, type CalendarEntry } from "../../lib/painelCalendar";
+import { clip, formatDayTitle, type CalendarDay, type CalendarEntry } from "../../lib/painelCalendar";
 
 /** Semana (os trilhos) ou mês (esta grade). */
 export type CalendarView = "semana" | "mes";
@@ -40,8 +40,8 @@ function EntryLabel({ entry }: { entry: CalendarEntry }) {
 function dayName(day: CalendarDay, today: string): string {
   const parts = [formatDayTitle(day.day, today)];
   if (day.day === today) parts.push("hoje");
-  // No mês o "Dia livre" não está escrito: vai no nome.
-  if (!day.entries.length && day.free) parts.push("dia livre");
+  // No mês o "livre" não está escrito: vai no nome.
+  if (!day.entries.length) parts.push("livre");
   return `${parts.join(", ")}.`;
 }
 
@@ -58,6 +58,7 @@ export function CalendarBar({
   week,
   onView,
   rangeLabel,
+  rangeShort,
   onPrev,
   onNext,
 }: {
@@ -65,6 +66,8 @@ export function CalendarBar({
   onView: (view: CalendarView) => void;
   /** "21–27 dez" ou "dezembro de 2026". */
   rangeLabel: string;
+  /** No celular, para Semana | Mês caber na mesma linha: "dez 2026". */
+  rangeShort?: string;
   onPrev: () => void;
   onNext: () => void;
 }) {
@@ -74,8 +77,19 @@ export function CalendarBar({
         <button type="button" className="pn-icon-button" aria-label={week ? "Semana anterior" : "Mês anterior"} onClick={onPrev}>
           <ChevronLeft size={18} aria-hidden="true" />
         </button>
-        <h2 id="pn-cal-range" className="pn-cal-range">
-          {rangeLabel}
+        <h2 id="pn-cal-range" className="pn-cal-range" aria-label={rangeShort ? rangeLabel : undefined}>
+          {rangeShort ? (
+            <>
+              <span className="pn-cal-range-full" aria-hidden="true">
+                {rangeLabel}
+              </span>
+              <span className="pn-cal-range-short" aria-hidden="true">
+                {rangeShort}
+              </span>
+            </>
+          ) : (
+            rangeLabel
+          )}
         </h2>
         <button type="button" className="pn-icon-button" aria-label={week ? "Próxima semana" : "Próximo mês"} onClick={onNext}>
           <ChevronRight size={18} aria-hidden="true" />
@@ -105,13 +119,12 @@ export function CalendarBar({
 /**
  * O mês do Hoje, em palavras: cada dia é um botão que troca a lista. Hoje
  * leva a faixa lavanda; o escolhido, a borda; a carga do dia, um mapa de
- * calor discreto. No estreito só ficam pontos, e o dia escolhido aparece
- * inteiro embaixo da grade.
+ * calor discreto. No estreito só ficam pontos; o dia escolhido aparece
+ * inteiro logo abaixo da grade, no mesmo cartão do dia dos trilhos.
  */
 export default function CalendarGrid({ days, month, today, selected, onSelect }: CalendarGridProps) {
   // Carga do mês: o dia mais cheio dá o tom mais forte do mapa de calor.
   const busiest = Math.max(1, ...days.filter((day) => Number(day.day.slice(5, 7)) === month).map((day) => day.entries.length));
-  const picked = days.find((day) => day.day === selected);
   return (
     <>
       <div className="pn-cal-head" aria-hidden="true">
@@ -169,26 +182,6 @@ export default function CalendarGrid({ days, month, today, selected, onSelect }:
           );
         })}
       </ol>
-      {picked && (
-        // Mês estreito: o dia escolhido, inteiro, embaixo da grade.
-        <div className="pn-cal-picked" role="group" aria-label={`Dia escolhido: ${formatDayTitle(picked.day, today)}`}>
-          <p className="pn-cal-picked-date">
-            <span className="pn-cal-weekday">{formatShortDay(picked.day).split(" ")[0]}</span>{" "}
-            <span className="pn-cal-num">{Number(picked.day.slice(8, 10))}</span>
-          </p>
-          {picked.entries.length ? (
-            <ul className="pn-cal-picked-list">
-              {picked.entries.map((entry) => (
-                <li key={entry.key}>
-                  <EntryLabel entry={entry} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="pn-cal-free">{picked.free ? "Dia livre" : "nada marcado"}</p>
-          )}
-        </div>
-      )}
     </>
   );
 }

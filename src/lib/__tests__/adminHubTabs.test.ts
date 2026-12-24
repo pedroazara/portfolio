@@ -10,7 +10,7 @@ describe("adminHubPath e tabFromSlug", () => {
   it("Hoje não tem trecho e as outras telas têm", () => {
     expect(adminHubPath("hoje")).toBe("/admin/painel");
     expect(adminHubPath("ideias")).toBe("/admin/painel/ideias");
-    expect(adminHubPath("administracao")).toBe("/admin/painel/administracao");
+    expect(adminHubPath("administracao")).toBe("/admin/painel/ajustes");
     expect(tabFromSlug(undefined)).toBe("hoje");
     expect(tabFromSlug("projetos")).toBe("projetos");
     expect(tabFromSlug("hoje")).toBeNull();
@@ -42,8 +42,16 @@ describe("legacyHubRedirect", () => {
   });
 
   it("leva a atividade para o histórico dos ajustes", () => {
-    expect(go("atividade", "?dev")).toBe("/admin/painel/administracao?dev#historico");
-    expect(go("atividade", "", "#outro")).toBe("/admin/painel/administracao#historico");
+    expect(go("atividade", "?dev")).toBe("/admin/painel/ajustes?dev#historico");
+    expect(go("atividade", "", "#outro")).toBe("/admin/painel/ajustes#historico");
+  });
+
+  it("leva o endereço antigo de Ajustes (/administracao) para /ajustes, com query e âncora", () => {
+    expect(tabFromSlug("ajustes")).toBe("administracao");
+    expect(tabFromSlug("administracao")).toBeNull();
+    expect(go("administracao")).toBe("/admin/painel/ajustes");
+    expect(go("administracao", "?dev", "#historico")).toBe("/admin/painel/ajustes?dev#historico");
+    expect(go("ajustes", "?dev")).toBeNull();
   });
 
   it("manda trechos desconhecidos para o Hoje preservando query e âncora", () => {

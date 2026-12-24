@@ -6,6 +6,7 @@ import {
   columnTasks,
   dueLabel,
   shortProjectName,
+  projectNickname,
   ideaGroups,
   legacyAsTasks,
   legacyDone,
@@ -250,6 +251,16 @@ describe("projetos", () => {
     expect(legacyDoneBody([{ source: "milestone", title: "Montar" }, { source: "checklist", title: "Soldar" }])).toBe(
       "Do checklist antigo, já feito: Etapa: Montar; Soldar.",
     );
+  });
+});
+
+describe("projectNickname", () => {
+  it("fica com até 14 caracteres em palavras inteiras, sem reticências", () => {
+    expect(projectNickname("TCC — metalocenos no bifenileno")).toBe("TCC");
+    expect(projectNickname("Estação meteorológica")).toBe("Estação");
+    expect(projectNickname("Sensor de café")).toBe("Sensor de café");
+    expect(projectNickname("Bancada de espectroscopia óptica")).toBe("Bancada");
+    expect(projectNickname("Espectrofotometria")).toBe("Espectrofotom…");
   });
 });
 

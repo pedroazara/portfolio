@@ -22,7 +22,7 @@ import type { useTaskOverrides } from "./painel/useTaskOverrides";
 import { moveTaskToProject } from "./painel/taskProject";
 import { createTask, deleteTask, updateTask, type AdminTask, type TaskStatus } from "../lib/adminToolsService";
 import type { AdminWorkspaceProject } from "../lib/workspaceProjectsService";
-import { columnTasks, moveTo, nextPosition, planDrop, projectOfTask, recentDone, shortProjectName, type TaskMove } from "../lib/painelTasks";
+import { columnTasks, moveTo, nextPosition, planDrop, projectOfTask, recentDone, projectNickname, type TaskMove } from "../lib/painelTasks";
 import { dayPhrase, nearDay, nextDaysFrom, wasDay } from "../lib/painelToday";
 
 export type TaskStore = ReturnType<typeof useTaskOverrides>;
@@ -284,6 +284,21 @@ export default function TasksBoard({
     onProject: (task, id) => void chooseProject(task, id),
   };
 
+  // "Feitas" fica no cabeçalho do Fazendo, alinhado à direita, e não solto acima do quadro.
+  const doneToggle =
+    done.length > 0 ? (
+      <button
+        type="button"
+        className="pn-board-done"
+        aria-expanded={doneOpen}
+        aria-controls={doneOpen ? "pn-done-list" : undefined}
+        onClick={() => setDoneOpen((value) => !value)}
+      >
+        Feitas <span aria-hidden="true">({done.length})</span>
+        <ChevronDown size={14} className="pn-disclosure-icon" aria-hidden="true" />
+      </button>
+    ) : null;
+
   return (
     <>
       {error && (
@@ -298,18 +313,6 @@ export default function TasksBoard({
       )}
       <div className="pn-board-bar" data-view={view}>
         {barStart}
-        {done.length > 0 && (
-          <button
-            type="button"
-            className="pn-board-done"
-            aria-expanded={doneOpen}
-            aria-controls={doneOpen ? "pn-done-list" : undefined}
-            onClick={() => setDoneOpen((value) => !value)}
-          >
-            Feitas
-            <ChevronDown size={14} className="pn-disclosure-icon" aria-hidden="true" />
-          </button>
-        )}
       </div>
       <div className="pn-board" ref={boardRef} data-view={view}>
         {ideasColumn}
@@ -334,6 +337,7 @@ export default function TasksBoard({
               empty={loading ? "Carregando…" : column.empty}
               tasks={columnTasks(tasks, column.status)}
               card={card}
+              aside={column.status === "doing" ? doneToggle : undefined}
               footer={
                 column.status === "todo" && (
                   <form className="pn-add pn-board-add" onSubmit={addTask}>
@@ -430,6 +434,7 @@ function Column({
   tasks,
   card,
   footer,
+  aside,
 }: {
   status: TaskStatus;
   label: string;
@@ -437,6 +442,8 @@ function Column({
   tasks: AdminTask[];
   card: CardActions;
   footer?: React.ReactNode;
+  /** À direita do título da coluna (o "Feitas" do Fazendo). */
+  aside?: React.ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `column:${status}` });
   const titleId = `pn-col-${status}`;
@@ -454,6 +461,7 @@ function Column({
         <span className="pn-column-count" aria-hidden="true">
           {tasks.length}
         </span>
+        {aside}
       </div>
       <SortableContext items={tasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
         <ul ref={setNodeRef} className="pn-column-list">
@@ -551,7 +559,7 @@ function TaskCard({
                 onPick={(day) => onDate(task, day)}
               />
             )}
-            {project && projectMenu(<>{shortProjectName(project.title)}</>, "pn-meta-button pn-meta-project")}
+            {project && projectMenu(<>{projectNickname(project.title)}</>, "pn-meta-button pn-meta-project")}
           </div>
         )}
       </div>

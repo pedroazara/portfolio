@@ -2,19 +2,30 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { shiftDay } from "../../lib/dailyUpdates";
 import type { CalendarInput } from "../../lib/painelCalendar";
 import { formatDayHeader } from "../../lib/painelDate";
-import { mapaDeSemanas, nivel, nomeDoMes } from "../../lib/painelMapa";
+import { mapaDeSemanas, nivel, nomeDoMes, primeiroFeito, semanasEntre } from "../../lib/painelMapa";
 
 const CELL = 14;
 const GAP = 3;
 const LABELS = 30;
 const DIAS = ["seg", "", "qua", "", "sex", "", "dom"];
 
-/** Quantas semanas cabem na largura, e quantas delas são adiante. */
-function janela(width: number) {
-  const weeks = Math.max(10, Math.min(53, Math.floor((width - LABELS + GAP) / (CELL + GAP))));
-  const adiante = weeks >= 20 ? 6 : 3;
+const PISO = 12;
+
+/**
+ * Quantas semanas mostrar, e quantas delas são adiante: as que cabem na
+ * largura, mas não mais que as que vão do primeiro dia feito até hoje
+ * (mais as de adiante), com um piso de 12. Sem meses inteiros cinza.
+ */
+function janela(width: number, desde: number | null) {
+  const cabem = Math.max(10, Math.min(53, Math.floor((width - LABELS + GAP) / (CELL + GAP))));
+  const adiante = cabem >= 20 ? 6 : 3;
+  const historico = desde === null ? 0 : desde;
+  const weeks = Math.min(cabem, Math.max(PISO, historico + 1 + adiante));
   return { atras: weeks - adiante - 1, adiante };
 }
+
+/** Os quadrados acendem só na primeira vez que o mapa aparece na sessão. */
+let jaAcendeu = false;
 
 /**
  * "Feito e por vir": o mapa de semanas no estilo das contribuições do
@@ -32,7 +43,7 @@ export default function MapaSemanas({
   onSelect: (day: string) => void;
 }) {
   const { today } = input;
-  const boxRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
     const box = boxRef.current;
@@ -41,14 +52,20 @@ export default function MapaSemanas({
     observer.observe(box);
     return () => observer.disconnect();
   }, []);
-  const { atras, adiante } = janela(width || 600);
+  const first = useMemo(() => primeiroFeito(input), [input]);
+  const desde = first ? semanasEntre(first, today) : null;
+  const { atras, adiante } = janela(width || 600, desde);
+  const [primeira] = useState(() => !jaAcendeu);
+  useEffect(() => {
+    jaAcendeu = true;
+  }, []);
   const mapa = useMemo(() => mapaDeSemanas(input, atras, adiante), [input, atras, adiante]);
   // Sem nada feito nem planejado, o mapa fica apagado e diz para que serve.
   const vazio = ![...mapa.feitos.values(), ...mapa.planejados.values()].some(Boolean);
-  const first = mapa.semanas[0]?.[0] ?? today;
+  const start = mapa.semanas[0]?.[0] ?? today;
   const last = mapa.semanas[mapa.semanas.length - 1]?.[6] ?? today;
   // O ponto de parada do Tab: o dia escolhido, se estiver no mapa; senão, hoje.
-  const focusDay = selected >= first && selected <= last ? selected : today;
+  const focusDay = selected >= start && selected <= last ? selected : today;
 
   const move = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const step = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[event.key];
@@ -56,17 +73,28 @@ export default function MapaSemanas({
     if (!step || !current) return;
     event.preventDefault();
     const next = shiftDay(current, step);
-    if (next < first || next > last) return;
+    if (next < start || next > last) return;
     boxRef.current?.querySelector<HTMLButtonElement>(`[data-day="${next}"]`)?.focus();
   };
 
   return (
-    <section className="pn-mapa" aria-label="Feito e por vir" data-vazio={vazio || undefined}>
+    <section
+      ref={boxRef}
+      style={{ "--semanas": mapa.semanas.length } as React.CSSProperties}
+      className="pn-mapa"
+      aria-label="Feito e por vir"
+      data-vazio={vazio || undefined}
+      data-primeira={primeira || undefined}
+    >
       <div className="pn-kicker" aria-hidden="true">
         Feito e por vir
-        <span className="pn-kicker-aside">{mapa.semanas.length} semanas</span>
+        <span className="pn-kicker-aside">
+          {first && desde !== null && desde + 1 + adiante <= mapa.semanas.length
+            ? `desde ${nomeDoMes(first)}`
+            : `${mapa.semanas.length} semanas`}
+        </span>
       </div>
-      <div className="pn-mapa-body" ref={boxRef} style={{ "--semanas": mapa.semanas.length } as React.CSSProperties}>
+      <div className="pn-mapa-body">
         <div className="pn-mapa-dias" aria-hidden="true">
           {DIAS.map((label, i) => (
             <span key={i}>{label}</span>
@@ -101,7 +129,7 @@ export default function MapaSemanas({
                   aria-label={label}
                   title={label}
                   tabIndex={day === focusDay ? 0 : -1}
-                  style={{ "--c": coluna } as React.CSSProperties}
+                  style={{ "--c": Math.min(coluna, 20) } as React.CSSProperties}
                   onClick={() => onSelect(day)}
                 />
               );

@@ -264,7 +264,7 @@ em rascunho ou desfaça depois.
    mostra o plano e **não grava nada**.
 2. Uma alteração pequena de verdade, com `note`. Confira na página do site e na
    seção **Histórico de edições** de Ajustes, no painel
-   (`/admin/painel/administracao#historico`), que a edição aparece
+   (`/admin/painel/ajustes#historico`), que a edição aparece
    como **Claude Code** — não como "Você". Isso confirma que a identificação do
    agente chega ao Supabase; se aparecer como "Você" ou "Sistema", me avise.
 3. Modo pedido: adicionar uma imagem com legenda numa seção e uma referência.

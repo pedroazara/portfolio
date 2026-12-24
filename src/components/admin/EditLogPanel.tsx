@@ -103,7 +103,7 @@ export default function EditLogPanel() {
             </button>
           ))}
         </div>
-        <button type="button" className="pn-link" disabled={loading} onClick={() => void load()}>
+        <button type="button" className="pn-chip-button" disabled={loading} onClick={() => void load()}>
           {loading ? "Atualizando…" : "Atualizar"}
         </button>
       </div>

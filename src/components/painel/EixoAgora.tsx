@@ -1,25 +1,36 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Sinal, { type Span, type Tick } from "./Sinal";
-import { EIXO_ATE, EIXO_DE, fracaoDoEixo, type EixoDoDia } from "../../lib/painelEixo";
+import { EIXO_ATE, EIXO_DE, fracaoDoEixo, linhaDoAgora, type EixoDoDia } from "../../lib/painelEixo";
 
 /**
- * O eixo de agora, no topo do dia aberto: 06–24 h graduado, os compromissos
- * como trechos (o que já passou apagado, o que está acontecendo no acento)
- * e, no dia de hoje, o pacote de onda na hora de agora. Embaixo, "x/y feitos
- * hoje" com uma marca por item. O número fica para o leitor de tela; o
- * desenho, não.
+ * O eixo de agora, no topo do dia aberto: 06–24 h, os compromissos como
+ * trechos (o que já passou apagado, o que está acontecendo no acento, por
+ * cima do pacote) e, só no dia de hoje, o pacote de onda na hora de agora —
+ * o único lugar do painel onde a onda aparece. Embaixo, a linha que diz o
+ * que o desenho mostra: "agora 14:32 · Revisão até 15:30 · próximo 18:30
+ * Academia". Em outro dia sem compromisso com hora, o eixo não aparece.
  */
-export default function EixoAgora({ eixo, isToday }: { eixo: EixoDoDia; isToday: boolean }) {
+export default function EixoAgora({ eixo, now }: { eixo: EixoDoDia; now: number | null }) {
+  const isToday = now !== null;
+  const linha = linhaDoAgora(eixo, now);
+  // A onda viva sossega depois de uns segundos; volta ao voltar para a aba.
+  const [vez, setVez] = useState(0);
+  useEffect(() => {
+    if (!isToday) return;
+    const onVisible = () => document.visibilityState === "visible" && setVez((n) => n + 1);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [isToday]);
+  if (!linha) return null;
   const x = (minutos: number, length: number) => fracaoDoEixo(minutos) * length;
   const ticks = (length: number): Tick[] => {
     const list: Tick[] = [];
-    for (let h = EIXO_DE / 60; h <= EIXO_ATE / 60; h++) {
-      const strong = h % 6 === 0;
-      const labelled = h % 3 === 0;
+    for (let h = EIXO_DE / 60; h <= EIXO_ATE / 60; h += 3) {
+      const labelled = h % 6 === 0;
       list.push({
         at: Math.min(length - 0.5, x(h * 60, length)),
-        size: strong ? 5 : labelled ? 3.5 : 2,
-        strong,
+        size: labelled ? 4 : 2,
+        strong: labelled,
         label: labelled ? String(h).padStart(2, "0") : undefined,
       });
     }
@@ -31,33 +42,47 @@ export default function EixoAgora({ eixo, isToday }: { eixo: EixoDoDia; isToday:
       to: trecho.ate * length,
       tone: trecho.estado === "agora" ? "accent" : trecho.estado === "passou" ? "faint" : "ink",
     }));
-  const { feitos, total } = eixo;
   return (
     <div className="pn-eixo" data-today={isToday || undefined}>
       <Sinal
+        key={vez}
         className="pn-eixo-sinal"
         atFraction={isToday ? eixo.agora : null}
-        sigma={11}
-        height={50}
-        amplitude={13}
-        lambda={6.5}
+        sigma={6}
+        height={34}
+        amplitude={9}
+        lambda={5}
         ticks={ticks}
         spans={spans}
+        spansOnTop
         elapsed
         live
       />
-      {total > 0 && (
-        <p className="pn-eixo-foot">
-          <span className="pn-mono">
-            {feitos}/{total} feitos{isToday ? " hoje" : ""}
-          </span>
-          <span className="pn-eixo-marks" aria-hidden="true">
-            {Array.from({ length: Math.min(total, 24) }, (_, i) => (
-              <i key={i} data-done={i < feitos || undefined} />
-            ))}
-          </span>
-        </p>
-      )}
+      <p className="pn-eixo-linha pn-mono">
+        {linha.agora ? (
+          <>
+            <span className="pn-eixo-seg pn-eixo-agora">agora {linha.agora}</span>
+            {linha.atual && (
+              <span className="pn-eixo-seg">
+                <span aria-hidden="true">&nbsp;·&nbsp;</span>
+                <span className="pn-eixo-nome">{linha.atual.titulo}</span> até {linha.atual.ate}
+              </span>
+            )}
+            <span className="pn-eixo-seg">
+              <span aria-hidden="true">&nbsp;·&nbsp;</span>
+              {linha.proximo ? (
+                <>
+                  próximo {linha.proximo.hora} <span className="pn-eixo-nome">{linha.proximo.titulo}</span>
+                </>
+              ) : (
+                <>{linha.atual ? "depois, nada marcado" : "nada mais marcado hoje"}</>
+              )}
+            </span>
+          </>
+        ) : (
+          linha.resumo
+        )}
+      </p>
     </div>
   );
 }

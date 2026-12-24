@@ -252,7 +252,7 @@ export default function BackupsTab({
           <Loader2 size={16} className="animate-spin" aria-hidden="true" /> {t("Carregando…", "Loading…")}
         </p>
       ) : !all.length ? (
-        <p className="pn-quiet pn-empty">{t("Nenhum backup.", "No backups.")}</p>
+        <p className="pn-quiet pn-empty-box"><span>{t("Nenhum backup.", "No backups.")}</span></p>
       ) : (
         <ul className="pn-plain-list">
           {list.map((ref) => {

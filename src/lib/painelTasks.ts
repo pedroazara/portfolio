@@ -319,3 +319,24 @@ export function shortProjectName(title: string, max = 22): string {
   const space = cut.lastIndexOf(" ");
   return `${(space > 4 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
+
+/**
+ * O apelido de etiqueta e de seletor (até 14 caracteres): "TCC", "Estação",
+ * "Sensor de café". Vem antes de " — " ou ":"; se ainda for comprido, ficam
+ * as palavras inteiras que cabem, sem reticências (lê como apelido, não como
+ * corte). Uma palavra só maior que isso é cortada com reticências.
+ */
+export function projectNickname(title: string, max = 14): string {
+  const head = title.split(/\s+[—–-]\s+|:\s/)[0].trim() || title.trim();
+  if (head.length <= max) return head;
+  const words = head.split(/\s+/);
+  let fit = "";
+  for (const word of words) {
+    const next = fit ? `${fit} ${word}` : word;
+    if (next.length > max) break;
+    fit = next;
+  }
+  // Não termina em preposição solta ("Bancada de").
+  fit = fit.replace(/\s+(de|da|do|das|dos|e|a|o|em|no|na|para)$/i, "");
+  return fit || `${head.slice(0, max - 1).trimEnd()}…`;
+}

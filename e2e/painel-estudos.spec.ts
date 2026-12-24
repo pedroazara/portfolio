@@ -50,7 +50,9 @@ test("the plan shows its status in one line and the current week open, with Folg
   await page.setViewportSize({ width: 1280, height: 900 });
   await openLoadedPlan(page);
   await expect(page.getByText("2 atrasadas · 8 dias de folga", { exact: true })).toBeVisible();
-  await expect(page.getByText("faltam 37 dias para o estágio", { exact: true })).toBeVisible();
+  // O sobretítulo é curto (as leituras vão para a régua) e a frase diz a próxima ação.
+  await expect(page.locator(".pn-plan-status")).toHaveText(/^2 atrasadas · 8 dias de folga\s*·\s*0\/30\s*·\s*faltam 37 dias$/);
+  await expect(page.locator(".pn-plan .pn-lead")).toHaveText(/^Agora: sessão \d+, .+\.$/);
   await expect(page.getByRole("button", { name: "Carregar o plano da Sapê", exact: true })).toHaveCount(0);
 
   const heads = page.locator(".pn-week-head");

@@ -933,11 +933,13 @@ function ProjectTasks({
     return (
       <li
         key={task.id}
-        className="pn-item pn-row pn-project-task"
+        className="pn-item pn-row pn-project-task pn-luz-host"
         data-done={done || undefined}
         data-late={lateTask || undefined}
         data-status={!done && task.status === "doing" ? "doing" : undefined}
+        onPointerMove={seguirLuz}
       >
+        <span className="pn-luz" aria-hidden="true" />
         <button
           type="button"
           className="pn-check"
@@ -957,27 +959,23 @@ function ProjectTasks({
             </button>
             {!done && task.status === "doing" && <span className="pn-sr-only">fazendo</span>}
           </div>
-          {!done && datesSupported && task.due_date && (
-            <div className="pn-item-sub pn-task-meta">
-              {datesSupported && (
-                <DateMenu
-                  today={today}
-                  weekFrom={nextDaysFrom(today)}
-                  value={task.due_date}
-                  itemLabel={task.title}
-                  display={
-                    task.due_date ? (lateTask ? wasDay(task.due_date, today) : dayPhrase(task.due_date, today)) : undefined
-                  }
-                  late={lateTask}
-                  quiet
-                  alignStart
-                  disabled={busy === `date-${task.id}`}
-                  onPick={(day) => void setDate(task, day)}
-                />
-              )}
-            </div>
-          )}
         </div>
+        {/* A data na mesma linha, à direita, como na lista do dia. */}
+        {!done && datesSupported && task.due_date && (
+          <div className="pn-task-date">
+            <DateMenu
+              today={today}
+              weekFrom={nextDaysFrom(today)}
+              value={task.due_date}
+              itemLabel={task.title}
+              display={lateTask ? wasDay(task.due_date, today) : dayPhrase(task.due_date, today)}
+              late={lateTask}
+              quiet
+              disabled={busy === `date-${task.id}`}
+              onPick={(day) => void setDate(task, day)}
+            />
+          </div>
+        )}
         <div className="pn-item-actions">
           {!done && datesSupported && !task.due_date && (
             <DateMenu
@@ -1041,7 +1039,7 @@ function ProjectTasks({
                 itemLabel="nova tarefa"
                 label="Data da nova tarefa"
                 display={due ? dayPhrase(due, today) : undefined}
-                quiet
+                icon={<CalendarDays size={15} aria-hidden="true" />}
                 disabled={busy === "new-task"}
                 onPick={(day) => setDue(day ?? "")}
               />

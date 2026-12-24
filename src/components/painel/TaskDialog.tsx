@@ -2,7 +2,10 @@ import React, { useState } from "react";
 import WorkspaceDialog from "../admin/WorkspaceDialog";
 import { deleteTask, updateTask, type AdminTask } from "../../lib/adminToolsService";
 import type { AdminWorkspaceProject } from "../../lib/workspaceProjectsService";
-import { projectOfTask } from "../../lib/painelTasks";
+import { projectNickname, projectOfTask } from "../../lib/painelTasks";
+import { dayPhrase, nextDaysFrom } from "../../lib/painelToday";
+import DateMenu from "./DateMenu";
+import { useToday } from "./useToday";
 
 interface TaskDialogProps {
   task: AdminTask;
@@ -25,6 +28,7 @@ export default function TaskDialog({
   onDeleted,
   onProject,
 }: TaskDialogProps) {
+  const today = useToday();
   const currentProject = projectOfTask(projects, task.id);
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? "");
@@ -104,18 +108,29 @@ export default function TaskDialog({
         </label>
         <div className="pn-field-row">
           {datesSupported && (
-            <label className="pn-field">
-              <span>Data</span>
-              <input type="date" value={due} disabled={saving} onChange={(event) => setDue(event.target.value)} />
-            </label>
+            // O mesmo menu Data das linhas (Hoje · Amanhã · os próximos dias · Escolher dia), não o campo nativo.
+            <div className="pn-field">
+              <span aria-hidden="true">Data</span>
+              <DateMenu
+                today={today}
+                weekFrom={nextDaysFrom(today)}
+                value={due || null}
+                itemLabel={title.trim() || task.title}
+                label="Data da tarefa"
+                display={due ? dayPhrase(due, today) : "Sem data"}
+                disabled={saving}
+                alignStart
+                onPick={(day) => setDue(day ?? "")}
+              />
+            </div>
           )}
           <label className="pn-field">
             <span>Projeto</span>
             <select value={projectId} disabled={saving} onChange={(event) => setProjectId(event.target.value)}>
               <option value="">Sem projeto</option>
               {choices.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.title}
+                <option key={project.id} value={project.id} title={project.title}>
+                  {projectNickname(project.title, 24)}
                 </option>
               ))}
             </select>

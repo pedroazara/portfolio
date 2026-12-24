@@ -44,6 +44,8 @@ interface SinalProps {
   amplitude?: number;
   /** Um ponto vivo no centro do pacote, que pulsa devagar (a hora de agora). */
   live?: boolean;
+  /** Trechos por cima do pacote: o compromisso de agora fica no acento, não coberto pela onda. */
+  spansOnTop?: boolean;
   className?: string;
 }
 
@@ -58,6 +60,7 @@ export default function Sinal({
   elapsed = false,
   vertical = false,
   live = false,
+  spansOnTop = false,
   amplitude: fixedAmplitude,
   className,
 }: SinalProps) {
@@ -112,6 +115,17 @@ export default function Sinal({
   }, [length, at, sigma, lambda, height, amplitude, reduced]);
 
   const mid = height / 2;
+  const spanLines = spans?.(length).map((span, index) => (
+    <line
+      key={index}
+      className="pn-sinal-span"
+      data-tone={span.tone ?? "faint"}
+      x1={span.from}
+      x2={Math.max(span.from + 2, span.to)}
+      y1={mid}
+      y2={mid}
+    />
+  ));
   const svgW = vertical ? height : length;
   const svgH = vertical ? length : height;
   return (
@@ -121,17 +135,7 @@ export default function Sinal({
           <g transform={vertical ? `rotate(90) translate(0 ${-height})` : undefined}>
             <line className="pn-sinal-axis" x1={0} x2={length} y1={mid} y2={mid} />
             {elapsed && at !== null && <line ref={past} className="pn-sinal-past" x1={0} x2={0} y1={mid} y2={mid} />}
-            {spans?.(length).map((span, index) => (
-              <line
-                key={index}
-                className="pn-sinal-span"
-                data-tone={span.tone ?? "faint"}
-                x1={span.from}
-                x2={Math.max(span.from + 2, span.to)}
-                y1={mid}
-                y2={mid}
-              />
-            ))}
+            {!spansOnTop && spanLines}
             <g className="pn-sinal-ticks">
               {ticks?.(length).map((tick) => (
                 <React.Fragment key={tick.at}>
@@ -143,7 +147,11 @@ export default function Sinal({
                     y2={mid + tick.size}
                   />
                   {tick.label && !vertical && (
-                    <text x={tick.at} y={height - 1} textAnchor="middle">
+                    <text
+                      x={tick.at}
+                      y={height - 1}
+                      textAnchor={tick.at < 8 ? "start" : tick.at > length - 8 ? "end" : "middle"}
+                    >
                       {tick.label}
                     </text>
                   )}
@@ -157,13 +165,14 @@ export default function Sinal({
                   <path ref={lower} />
                 </g>
                 <path ref={carrier} className="pn-sinal-carrier" pathLength={1000} />
-                {live && (
-                  <g ref={dot} className="pn-sinal-live">
-                    <circle className="pn-sinal-live-ring" r={3} />
-                    <circle className="pn-sinal-live-dot" r={2.5} />
-                  </g>
-                )}
               </>
+            )}
+            {spansOnTop && spanLines}
+            {at !== null && live && (
+              <g ref={dot} className="pn-sinal-live">
+                <circle className="pn-sinal-live-ring" r={3} />
+                <circle className="pn-sinal-live-dot" r={2.5} />
+              </g>
             )}
           </g>
         </svg>

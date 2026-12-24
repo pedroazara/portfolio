@@ -131,7 +131,7 @@ test("portfolio admin tools live in the personal hub and its site mode drives th
   await page.goto("/curriculo?dev");
   await expect(page.getByRole("link", { name: "Editar perfil", exact: true })).toBeVisible();
 
-  await page.goto("/admin/painel/administracao");
+  await page.goto("/admin/painel/ajustes");
   await expect(page.getByRole("heading", { level: 1, name: "Ajustes", exact: true })).toBeVisible();
   // Uma página só, em seções; o Avançado começa recolhido.
   for (const name of ["Site", "Backups", "Conteúdo", "Conta", "Histórico de edições"]) {
@@ -161,7 +161,7 @@ test("portfolio admin tools live in the personal hub and its site mode drives th
   await page.getByRole("link", { name: "Hoje", exact: true }).click();
   await expect(page.getByText("Google Agenda desconectado", { exact: true })).toBeVisible();
   await expect(page.getByText("Reunião do grupo de pesquisa")).toHaveCount(0);
-  await page.goto("/admin/painel/administracao");
+  await page.goto("/admin/painel/ajustes");
   // The local preview has no session to end.
   await expect(page.getByRole("button", { name: "Sair", exact: true })).toHaveCount(0);
 

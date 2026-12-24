@@ -224,7 +224,7 @@ Claude Code ou no Claude Desktop do computador onde eles foram registrados.
 ## Registro de edições ("quem mexeu")
 
 O **Histórico de edições**, em **Ajustes** do painel
-(`/admin/painel/administracao#historico`), mostra cada edição do portfólio com o
+(`/admin/painel/ajustes#historico`), mostra cada edição do portfólio com o
 autor:
 
 - **Você** — gravações pelo painel do site. O salvamento automático grava a

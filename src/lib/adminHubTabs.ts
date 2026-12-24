@@ -30,7 +30,8 @@ const SLUG: Record<AdminHubTab, string | null> = {
   estudos: "estudos",
   rascunhos: "rascunhos",
   links: "links",
-  administracao: "administracao",
+  // A aba se chama Ajustes; o endereço antigo (/administracao) redireciona.
+  administracao: "ajustes",
 };
 
 const BASE = "/admin/painel";
@@ -58,6 +59,7 @@ export const LEGACY_ADMIN_HUB_TABS: Record<
   habitos: { tab: "hoje", habits: true },
   tarefas: { tab: "ideias" },
   atividade: { tab: "administracao", hash: "historico" },
+  administracao: { tab: "administracao" },
 };
 
 export interface HubLocation {

@@ -71,7 +71,7 @@ test("the side menu reaches every screen and keeps one title per screen", async 
     ["Ideias", "/admin/painel/ideias", "Ideias e tarefas"],
     ["Rascunhos", "/admin/painel/rascunhos", "Rascunhos"],
     ["Links", "/admin/painel/links", "Links"],
-    ["Ajustes", "/admin/painel/administracao", "Ajustes"],
+    ["Ajustes", "/admin/painel/ajustes", "Ajustes"],
   ]) {
     await nav.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
@@ -165,8 +165,15 @@ test("old panel addresses land on the new screens", async ({ page }) => {
     await expect(page).toHaveURL(to);
   }
 
+  // O endereço antigo de Ajustes leva ao novo, com a query e a âncora.
+  await page.goto("/admin/painel/administracao?dev#historico");
+  await expect(page).toHaveURL(/\/admin\/painel\/ajustes\?dev#historico$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ajustes");
+  await page.goto("/en/admin/painel/administracao?dev");
+  await expect(page).toHaveURL(/\/en\/admin\/painel\/ajustes\?dev$/);
+
   await page.goto("/admin/painel/atividade?dev");
-  await expect(page).toHaveURL(/\/admin\/painel\/administracao\?dev#historico$/);
+  await expect(page).toHaveURL(/\/admin\/painel\/ajustes\?dev#historico$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ajustes");
   // A seção chega depois da tela (carregada sob demanda) e mesmo assim fica à vista.
   await expect(page.getByRole("heading", { name: "Histórico de edições", exact: true })).toBeInViewport();
@@ -230,7 +237,7 @@ for (const width of [320, 390]) {
       await expect(more.getByRole("button", { name: dark ? "Ativar tema claro" : "Ativar tema escuro", exact: true })).toBeVisible();
       await more.getByRole("link", { name: "Ajustes", exact: true }).click();
       await expect(more).toHaveCount(0);
-      await expect(page).toHaveURL(/\/admin\/painel\/administracao$/);
+      await expect(page).toHaveURL(/\/admin\/painel\/ajustes$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ajustes");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });

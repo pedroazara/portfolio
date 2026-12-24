@@ -79,3 +79,23 @@ export function mapaDeSemanas(input: CalendarInput, atras: number, adiante: numb
 }
 
 export const nomeDoMes = (day: string) => MESES[Number(day.slice(5, 7)) - 1];
+
+/** O primeiro dia com algo feito (sessão registrada ou tarefa concluída), ou nulo. */
+export function primeiroFeito(input: Pick<CalendarInput, "sessions" | "tasks" | "today">): string | null {
+  let first: string | null = null;
+  const consider = (day: string | null | undefined) => {
+    if (day && day <= input.today && (!first || day < first)) first = day;
+  };
+  for (const session of input.sessions) consider(session.studied_on);
+  for (const task of input.tasks) if (task.status === "done") consider(taskDay(task));
+  return first;
+}
+
+/** Semanas inteiras (seg a dom) entre a de `from` e a de `to`. */
+export function semanasEntre(from: string, to: string): number {
+  const a = weekRange(from).from;
+  const b = weekRange(to).from;
+  const [ya, ma, da] = a.split("-").map(Number);
+  const [yb, mb, db] = b.split("-").map(Number);
+  return Math.round((Date.UTC(yb, mb - 1, db) - Date.UTC(ya, ma - 1, da)) / (7 * 86_400_000));
+}

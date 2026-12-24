@@ -195,3 +195,56 @@ test("a link is edited and deleted from its one-line row", async ({ page }) => {
   await expect(page.getByText("Nenhum link.", { exact: true })).toBeVisible();
   await expect.poll(() => records(page, "links")).toEqual([]);
 });
+
+/**
+ * O editor de Markdown é duas camadas: o textarea transparente (cursor e
+ * seleção) sobre o realce colorido. Se o tema escuro pinta o textarea ou o
+ * celular aumenta só ele, o texto aparece duas vezes, desalinhado.
+ */
+async function editorLayers(page: Page) {
+  return page.locator("textarea.text-transparent").first().evaluate(node => {
+    const textarea = node as HTMLTextAreaElement;
+    const layer = textarea.parentElement!.querySelector<HTMLElement>('pre[aria-hidden="true"]')!;
+    const ta = getComputedStyle(textarea);
+    const hl = getComputedStyle(layer);
+    return {
+      color: ta.color,
+      fill: ta.getPropertyValue("-webkit-text-fill-color"),
+      sizes: [ta.fontSize, hl.fontSize],
+      lines: [ta.lineHeight, hl.lineHeight],
+      paddings: [ta.paddingLeft, hl.paddingLeft, ta.paddingTop, hl.paddingTop],
+      highlight: hl.color,
+    };
+  });
+}
+
+for (const [width, dark] of [[390, true], [1280, true], [390, false]] as const) {
+  test(`the Markdown editor shows its text once (${width}px, ${dark ? "dark" : "light"}) in Rascunhos and in the post editor`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.addInitScript(isDark => localStorage.setItem("portfolio_dark_mode_v1", String(isDark)), dark);
+    await page.addInitScript(key => {
+      if (localStorage.getItem(key)) return;
+      const ts = "2026-12-20T12:00:00.000Z";
+      localStorage.setItem(key, JSON.stringify({
+        tasks: [], habits: [], habitLogs: [], notes: [], links: [],
+        drafts: [{ id: "d1", title: "Medições", content: "## Por que\n\nCom **SCPI** e Python.", tags: [], created_at: ts, updated_at: ts }],
+      }));
+    }, workspaceKey);
+
+    for (const path of ["/admin/painel/rascunhos?dev&item=d1", "/admin/posts/novo?dev"]) {
+      await page.goto(path);
+      await expect(page.locator("textarea.text-transparent").first()).toBeVisible();
+      if (dark) await expect(page.locator("html")).toHaveClass(/dark/);
+      const layers = await editorLayers(page);
+      // Só a camada de realce pinta o texto; as duas têm a mesma fonte e o mesmo recuo.
+      expect(layers.color, path).toBe("rgba(0, 0, 0, 0)");
+      expect(layers.highlight, path).not.toBe("rgba(0, 0, 0, 0)");
+      expect(layers.sizes[0], path).toBe(layers.sizes[1]);
+      expect(layers.lines[0], path).toBe(layers.lines[1]);
+      expect(layers.paddings[0], path).toBe(layers.paddings[1]);
+      expect(layers.paddings[2], path).toBe(layers.paddings[3]);
+      // No celular as duas camadas crescem juntas para 16 px (sem zoom do iOS ao focar).
+      if (width < 640) expect(layers.sizes[0], path).toBe("16px");
+    }
+  });
+}

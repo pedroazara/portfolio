@@ -43,6 +43,8 @@ interface ItemRowProps {
   kind?: string;
   /** "doing": o ○ vira ◐. */
   status?: "doing";
+  /** Apagada: o compromisso de hoje que já acabou. */
+  dim?: boolean;
 }
 
 /**
@@ -68,6 +70,7 @@ export default function ItemRow({
   late = false,
   kind,
   status,
+  dim = false,
 }: ItemRowProps) {
   const name = toggleLabel?.replace(/^(Concluir|Desmarcar) /, "");
   // Lido uma vez, ao nascer: a animação não volta a cada nova renderização.
@@ -82,6 +85,7 @@ export default function ItemRow({
       data-kind={kind}
       data-status={!done && status ? status : undefined}
       data-timed={time !== undefined || undefined}
+      data-dim={dim || undefined}
     >
       {onToggle ? (
         <button

@@ -163,7 +163,11 @@ test("the task dialog edits title, notes and date, and ?item= opens it", async (
   const dialog = page.getByRole("dialog", { name: "Tarefa", exact: true });
   await dialog.getByLabel("Título", { exact: true }).fill("Slides da banca");
   await dialog.getByLabel("Notas", { exact: true }).fill("Dez minutos, no máximo.");
-  await dialog.getByLabel("Data", { exact: true }).fill("2026-12-25");
+  // A data é o mesmo menu Data das linhas, não o campo nativo (que mostrava mm/dd).
+  await expect(dialog.locator('input[type="date"]')).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Data da tarefa: Sem data", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "sex 25", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Data da tarefa: sex 25", exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(async () => (await taskState(page))[0]).toMatchObject({
