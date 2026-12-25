@@ -17,6 +17,7 @@ import {
   nextProjectTask,
   planDrop,
   projectOfTask,
+  projectColumn,
   projectTasks,
   recentDone,
   searchIdeas,
@@ -161,11 +162,19 @@ describe("projetos", () => {
     expect(sortProjectTasks(own).map((item) => item.id)).toEqual(["vencida", "sexta", "fazendo", "sem-data", "feita"]);
   });
 
-  it("a próxima tarefa é a pendente de data mais próxima, mesmo com next_task_id antigo", () => {
+  it("a tarefa da vez é a que está em andamento; sem nenhuma, a pendente de data mais próxima, mesmo com next_task_id antigo", () => {
     const all = ["feita", "sem-data", "sexta", "fazendo", "vencida"];
-    expect(nextProjectTask(project({ task_ids: all, next_task_id: "sem-data" }), tasks)?.id).toBe("vencida");
+    expect(nextProjectTask(project({ task_ids: all, next_task_id: "sem-data" }), tasks)?.id).toBe("fazendo");
+    expect(nextProjectTask(project({ task_ids: ["feita", "sem-data", "sexta", "vencida"], next_task_id: "sem-data" }), tasks)?.id).toBe("vencida");
     expect(nextProjectTask(project({ task_ids: ["feita", "sumiu"] }), tasks)).toBeUndefined();
     expect(nextProjectTask(project({ task_ids: ["sem-data", "fazendo"] }), tasks)?.id).toBe("fazendo");
+  });
+
+  it("separa as colunas do projeto sem trazer tarefas de fora", () => {
+    const own = project({ task_ids: ["sexta", "vencida", "feita"] });
+    expect(projectColumn(own, tasks, "todo").map((item) => item.id)).toEqual(["vencida", "sexta"]);
+    expect(projectColumn(own, tasks, "doing")).toEqual([]);
+    expect(projectColumn(own, tasks, "done").map((item) => item.id)).toEqual(["feita"]);
   });
 
   it("liga e desliga tarefa, zerando a próxima quando era ela", () => {

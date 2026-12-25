@@ -119,6 +119,15 @@ describe("workspace projects preview", () => {
     expect(await listWorkspaceProjects()).toEqual([updated]);
   });
 
+  it("keeps the task title of a result entry, and leaves other entries without one", async () => {
+    const entry = { id: "r", body: "Medir: n = 1,33", kind: "progress" as const, resolved: false, created_at: "2026-10-07T12:00:00.000Z" };
+    const created = await createWorkspaceProject({ title: "P", goal: "" });
+    await updateWorkspaceProject(created.id, { updates: [{ ...entry, task_title: "Medir" }, { ...entry, id: "s" }] });
+    const [saved] = await listWorkspaceProjects();
+    expect(saved.updates).toEqual([{ ...entry, task_title: "Medir" }, { ...entry, id: "s" }]);
+    await expect(updateWorkspaceProject(created.id, { updates: [{ ...entry, task_title: "" }] })).rejects.toThrow("título da tarefa");
+  });
+
   it("prevents duplicate portfolio tracking during create and relink, allowing independent projects", async () => {
     const first = await createWorkspaceProject({ title: "Primeiro", goal: "", portfolio_project_id: "public-slug" });
     const second = await createWorkspaceProject({ title: "Outro", goal: "" });

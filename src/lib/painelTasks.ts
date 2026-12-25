@@ -149,16 +149,25 @@ export function sortProjectTasks(tasks: AdminTask[]): AdminTask[] {
   });
 }
 
+/** Uma coluna do quadro do projeto, na ordem do projeto (por data). */
+export function projectColumn(
+  project: Pick<AdminWorkspaceProject, "task_ids">,
+  tasks: AdminTask[],
+  status: TaskStatus,
+): AdminTask[] {
+  return sortProjectTasks(projectTasks(project, tasks)).filter((task) => task.status === status);
+}
+
 /**
- * A próxima tarefa do projeto: a primeira pendente na ordem por data. O
- * `next_task_id` antigo é ignorado (não há mais onde escolhê-lo, e uma
- * escolha velha passaria na frente do prazo).
+ * A tarefa da vez, a mesma na lista de projetos e no "Agora" do projeto: a
+ * primeira de Fazendo; se nada está em andamento, a primeira a fazer. O
+ * `next_task_id` antigo é ignorado (não há mais onde escolhê-lo).
  */
 export function nextProjectTask(
   project: Pick<AdminWorkspaceProject, "task_ids">,
   tasks: AdminTask[],
 ): AdminTask | undefined {
-  return sortProjectTasks(projectTasks(project, tasks)).find((task) => task.status !== "done");
+  return projectColumn(project, tasks, "doing")[0] ?? projectColumn(project, tasks, "todo")[0];
 }
 
 /** O projeto em que a tarefa está. */

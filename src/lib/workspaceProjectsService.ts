@@ -25,6 +25,12 @@ export interface WorkspaceProjectUpdate {
   kind: "progress" | "decision" | "blocker";
   resolved: boolean;
   created_at: string;
+  /**
+   * O título que a tarefa tinha quando este registro contou o resultado dela.
+   * `body` é "Título: resultado"; com isto a tela separa os dois mesmo que a
+   * tarefa mude de nome depois.
+   */
+  task_title?: string;
 }
 
 /** Projetos privados de trabalho; não publica nem altera os projetos do portfólio. */
@@ -227,6 +233,9 @@ function projectUpdates(value: unknown): WorkspaceProjectUpdate[] {
       kind: item.kind as WorkspaceProjectUpdate["kind"],
       resolved: itemBoolean(item.resolved),
       created_at: item.created_at,
+      ...(item.task_title === undefined || item.task_title === null
+        ? {}
+        : { task_title: requiredText(item.task_title, "O título da tarefa", 300) }),
     };
   });
 }
