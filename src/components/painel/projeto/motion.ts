@@ -28,15 +28,25 @@ export function travel(element: Element | null | undefined, from: Spot | null, d
   );
 }
 
-/** A folha encolhe até virar a faixa do quadro, e cresce de volta. */
-export function resize(element: Element | null | undefined, from: DOMRect | null) {
+/**
+ * A folha encolhe até virar a faixa do quadro, e cresce de volta. `text` fica
+ * com a largura final o tempo todo, para as linhas não se refazerem no caminho.
+ */
+export function resize(element: HTMLElement | null, from: DOMRect | null, text: HTMLElement | null) {
   if (!element || !from || calm()) return;
   const to = element.getBoundingClientRect();
-  element.animate(
-    [
-      { height: `${from.height}px`, width: `${from.width}px`, overflow: "hidden" },
-      { height: `${to.height}px`, width: `${to.width}px`, overflow: "hidden" },
-    ],
-    { duration: 420, easing: EASE },
-  );
+  // Ao crescer de volta ela já parte da largura final, para não passar por cima da coluna ao lado.
+  const width = Math.min(from.width, to.width);
+  // offsetWidth: a frase já está a caminho, e a escala do movimento não conta.
+  if (text) text.style.width = `${text.offsetWidth}px`;
+  element
+    .animate(
+      [
+        { height: `${from.height}px`, width: `${width}px`, overflow: "hidden" },
+        { height: `${to.height}px`, width: `${to.width}px`, overflow: "hidden" },
+      ],
+      { duration: 420, easing: EASE },
+    )
+    .finished.catch(() => undefined)
+    .then(() => text?.style.removeProperty("width"));
 }

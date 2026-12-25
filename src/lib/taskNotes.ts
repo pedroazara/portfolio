@@ -51,16 +51,27 @@ export function splitNotes(notes: string | null): { text: string; tail: string; 
   };
 }
 
-/** O texto escrito à mão com os passos e links embaixo. */
-export function joinNotes(text: string, tail: string): string | null {
-  if (!tail) return clean(text);
-  return clean(text) === null ? tail : `${clean(text)}\n${tail}`;
+/**
+ * Troca só a parte escrita à mão. `before` é essa parte como estava na última
+ * gravação: tudo o que vem depois dela nas notas atuais fica intacto, mesmo
+ * que um passo tenha entrado ou mudado enquanto ele escrevia.
+ */
+export function replaceText(notes: string | null, before: string, text: string): string | null {
+  const next = clean(text);
+  if ((clean(before) ?? "") === (next ?? "")) return notes;
+  const tail = afterText(notes, before);
+  return tail ? (next === null ? tail : `${next}\n${tail}`) : next;
 }
 
-/** Troca só a parte escrita à mão; passos e links seguem intactos embaixo. */
-export function replaceText(notes: string | null, text: string): string | null {
-  const current = splitNotes(notes);
-  return text === current.text ? notes : joinNotes(text, current.tail);
+/** O que há nas notas depois do texto escrito à mão. */
+function afterText(notes: string | null, before: string): string {
+  const all = notes ?? "";
+  const head = clean(before) ?? "";
+  if (!head) return all.trim() ? all : "";
+  const rest = all.slice(head.length);
+  // Outra sessão mudou o texto: vale o que ele está escrevendo agora, e os passos ficam.
+  if (!all.startsWith(head) || !/^[^\S\n]*(\n|$)/.test(rest)) return splitNotes(notes).tail;
+  return rest.trim() ? rest.replace(/^\s*\n/, "") : "";
 }
 
 /** Acha a linha pelo lugar e pelo texto: se as notas mudaram no meio, procura o mesmo texto. */

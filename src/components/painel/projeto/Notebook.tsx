@@ -146,8 +146,9 @@ export default function Notebook({ writer, today, board, editing, onEdit, onReso
     const from = before.current;
     before.current = null;
     if (!from) return;
-    resize(sheet.current, from.sheet);
+    // Nesta ordem: depois que a folha começa a se mexer, as medidas já não são as finais.
     travel(phrase.current, from.phrase, 420);
+    resize(sheet.current, from.sheet, phrase.current);
   }, [board]);
 
   // A linha escrita sobe para o lugar da frase grande; a anterior desce para o Histórico.

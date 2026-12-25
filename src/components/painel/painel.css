@@ -4453,7 +4453,7 @@ button.pn-check:hover .pn-check-mark {
 
 /* Com mouse, desvincular, lápis e lixeira só aparecem na linha apontada ou com foco; no toque, sempre. */
 @media (hover: hover) and (pointer: fine) {
-    .pn-projects .pn-link-row:not(:hover):not(:focus-within) .pn-item-actions {
+  .pn-projects .pn-link-row:not(:hover):not(:focus-within) .pn-item-actions {
     opacity: 0;
   }
 }
@@ -4906,6 +4906,10 @@ button.pn-check:hover .pn-check-mark {
   min-width: 0;
 }
 
+.pn-cad-open-head > .pn-link {
+  flex: none;
+}
+
 .pn-cad-open-head > .pn-cad-edit {
   flex: none;
   margin: -6px 0 -6px auto;
@@ -5075,7 +5079,8 @@ button.pn-check:hover .pn-check-mark {
   font-size: 12px;
 }
 
-.pn-cad-count {
+.pn-cad .pn-cad-count {
+  color: var(--tinta-fraca);
   font-size: 12px;
 }
 
@@ -5436,7 +5441,25 @@ button.pn-check:hover .pn-check-mark {
 .pn-cad-sheet[data-board] > .pn-cad-paper {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-content: start;
   align-items: center;
+}
+
+/* Enquanto a folha encolhe, o papel a cobre inteira e o campo espera a frase passar. */
+.pn-cad-sheet[data-board] > .pn-cad-paper:only-child {
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pn-cad-sheet[data-board] .pn-cad-write[data-new] {
+    animation: pn-cad-chega 0.18s 0.14s ease-out backwards;
+  }
+}
+
+@keyframes pn-cad-chega {
+  from {
+    opacity: 0;
+  }
 }
 
 .pn-cad-sheet[data-board] .pn-cad-open {

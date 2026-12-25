@@ -17,7 +17,7 @@ describe("notas da tarefa", () => {
 
   it("não separa quando há texto entre os passos", () => {
     expect(splitNotes(mixed)).toEqual({ text: mixed, tail: "", lines: [] });
-    expect(replaceText(mixed, mixed)).toBe(mixed);
+    expect(replaceText(mixed, mixed, mixed)).toBe(mixed);
     expect(noteSteps(mixed)).toHaveLength(2);
   });
 
@@ -38,11 +38,11 @@ describe("notas da tarefa", () => {
   });
 
   it("não muda nada quando o texto é o mesmo e guarda os passos quando muda", () => {
-    expect(replaceText(notes, splitNotes(notes).text)).toBe(notes);
-    expect(replaceText(notes, "Outro objetivo")).toBe("Outro objetivo\n- [x] Pesar\n- [ ] Medir\nhttps://example.com/tabela");
-    expect(replaceText(notes, "")).toBe("- [x] Pesar\n- [ ] Medir\nhttps://example.com/tabela");
-    expect(replaceText("só texto", "  ")).toBeNull();
-    expect(replaceText(null, "")).toBeNull();
+    expect(replaceText(notes, splitNotes(notes).text, splitNotes(notes).text)).toBe(notes);
+    expect(replaceText(notes, splitNotes(notes).text, "Outro objetivo")).toBe("Outro objetivo\n- [x] Pesar\n- [ ] Medir\nhttps://example.com/tabela");
+    expect(replaceText(notes, splitNotes(notes).text, "")).toBe("- [x] Pesar\n- [ ] Medir\nhttps://example.com/tabela");
+    expect(replaceText("só texto", "só texto", "  ")).toBeNull();
+    expect(replaceText(null, "", "")).toBeNull();
   });
 
   it("passo novo vai depois do último passo; endereço, para o fim", () => {
@@ -56,5 +56,14 @@ describe("notas da tarefa", () => {
   it("tira uma linha e zera quando não sobra nada", () => {
     expect(removeLine("- [ ] a", noteSteps("- [ ] a")[0])).toBeNull();
     expect(removeLine(notes, noteSteps(notes)[0])).toBe(notes.replace("- [x] Pesar\n", ""));
+  });
+
+  it("keeps steps added or ticked while the text was being written", () => {
+    // O endereço digitado já tinha sido gravado como parte do texto; um passo entrou depois.
+    expect(replaceText("Ver\nhttps://a.com\n- [x] Medir", "Ver\nhttps://a.com", "Ver tudo")).toBe("Ver tudo\n- [x] Medir");
+    expect(replaceText("- [ ] Medir", "", "Objetivo")).toBe("Objetivo\n- [ ] Medir");
+    // Mudado em outra sessão: fica o texto de agora, com os passos de lá.
+    expect(replaceText("Outro\n- [ ] Medir", "Ver", "Ver tudo")).toBe("Ver tudo\n- [ ] Medir");
+    expect(replaceText("Verde\n- [ ] Medir", "Ver", "Ver tudo")).toBe("Ver tudo\n- [ ] Medir");
   });
 });

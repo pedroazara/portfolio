@@ -4,7 +4,7 @@ import { createTask, type AdminTask, type TaskStatus } from "../../../lib/adminT
 import { readDate } from "../../../lib/dateWords";
 import { linkTaskPatch, nextPosition, TASK_ORDER } from "../../../lib/painelTasks";
 import { dayPhrase, nextDaysFrom, wasDay } from "../../../lib/painelToday";
-import { addLine, joinNotes, noteSteps, removeLine, splitNotes, type NoteLine } from "../../../lib/taskNotes";
+import { addLine, noteLines, noteSteps, removeLine, replaceText, splitNotes, type NoteLine } from "../../../lib/taskNotes";
 import type { AdminWorkspaceProject } from "../../../lib/workspaceProjectsService";
 import DateMenu from "../DateMenu";
 import { useToast } from "../Toast";
@@ -211,6 +211,8 @@ export function ResultForm({ task, actions, short, autoFocus }: { task: AdminTas
 interface TaskDraft {
   title?: string;
   text?: string;
+  /** O texto como estava na última gravação, para trocar só ele nas notas. */
+  before?: string;
 }
 
 /**
@@ -223,12 +225,7 @@ export function OpenTask({ task, scope }: { task: AdminTask; scope: TaskScope })
   const notify = useToast();
   const key = `tarefa:${task.id}`;
   const parts = splitNotes(task.notes);
-  // Enquanto ele escreve, os passos e links de baixo ficam como estavam: um
-  // endereço digitado só sai do texto e vira link quando ele deixa o campo.
-  const [edit, setEditState] = useState<(TaskDraft & { tail: string }) | null>(() => {
-    const draft = readDraft<TaskDraft | null>(key, null);
-    return draft ? { ...draft, tail: parts.tail } : null;
-  });
+  const [edit, setEditState] = useState<TaskDraft | null>(() => readDraft<TaskDraft | null>(key, null));
   const editRef = useRef(edit);
   const taskRef = useRef(task);
   taskRef.current = task;
@@ -240,13 +237,19 @@ export function OpenTask({ task, scope }: { task: AdminTask; scope: TaskScope })
   const textField = useRef<HTMLTextAreaElement>(null);
   const title = edit?.title ?? task.title;
   const text = edit?.text ?? parts.text;
+  // Enquanto ele escreve, a lista de passos não se mexe: um endereço digitado
+  // só sai do texto e vira link quando ele deixa o campo.
+  const lines =
+    edit?.text === undefined
+      ? parts.lines
+      : noteLines(task.notes).filter((line) => line.kind !== "text" && line.index >= (edit.before?.trim() ? edit.before.trimEnd().split("\n").length : 0));
   useAutoHeight(titleField, title);
   useAutoHeight(textField, text);
 
-  const setEdit = (next: (TaskDraft & { tail: string }) | null) => {
+  const setEdit = (next: TaskDraft | null) => {
     editRef.current = next;
     setEditState(next);
-    writeDraft(key, next ? { title: next.title, text: next.text } : null);
+    writeDraft(key, next);
   };
 
   /** Grava o que está no campo. `finish` devolve o campo ao que está gravado. */
@@ -254,13 +257,19 @@ export function OpenTask({ task, scope }: { task: AdminTask; scope: TaskScope })
     window.clearTimeout(timer.current);
     const pending = editRef.current;
     if (!pending) return;
-    await writer.writeTask(taskRef.current.id, () => ({
+    await writer.writeTask(taskRef.current.id, (latest) => ({
       ...(pending.title?.trim() ? { title: pending.title.replace(/\s*\n\s*/g, " ").trim() } : {}),
-      ...(pending.text === undefined ? {} : { notes: joinNotes(pending.text, pending.tail) }),
+      ...(pending.text === undefined ? {} : { notes: replaceText(latest.notes, pending.before ?? "", pending.text) }),
     }));
-    if (editRef.current !== pending) return;
-    if (finish) setEdit(null);
-    else writeDraft(key, null);
+    if (editRef.current === pending) {
+      if (finish) return setEdit(null);
+      editRef.current = { ...pending, before: pending.text };
+      setEditState(editRef.current);
+      writeDraft(key, null);
+    } else if (editRef.current) {
+      // Ele continuou escrevendo durante a gravação: a próxima troca parte do que já foi gravado.
+      setEdit({ ...editRef.current, before: pending.text ?? editRef.current.before });
+    }
   };
   const flushRef = useRef(flush);
   flushRef.current = flush;
@@ -273,7 +282,9 @@ export function OpenTask({ task, scope }: { task: AdminTask; scope: TaskScope })
   saveRef.current = save;
 
   const type = (change: TaskDraft) => {
-    setEdit({ tail: splitNotes(taskRef.current.notes).tail, ...editRef.current, ...change });
+    const current = editRef.current ?? {};
+    const before = current.text === undefined && change.text !== undefined ? splitNotes(taskRef.current.notes).text : current.before;
+    setEdit({ ...current, ...change, before });
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void saveRef.current(false), 700);
   };
@@ -348,10 +359,11 @@ export function OpenTask({ task, scope }: { task: AdminTask; scope: TaskScope })
         onChange={(event) => type({ text: event.target.value })}
         onBlur={() => void save(true)}
       />
-      {parts.lines.length > 0 && edit?.text === undefined && (
+      {lines.length > 0 && (
         <ul className="pn-cad-steps">
-          {parts.lines.map((line) => (
-            <li key={`${line.index}:${line.text}`}>
+          {/* A chave é a posição: gravar o texto muda o número da linha, e recriar o item perderia o clique em curso. */}
+          {lines.map((line, position) => (
+            <li key={position}>
               {line.kind === "step" ? (
                 <Step task={task} step={line} actions={actions} />
               ) : (

@@ -317,6 +317,31 @@ test("the open card saves as he types, and an unsaved step survives leaving the 
   await expect(step).toHaveValue("Passo pela metade");
 });
 
+test("typing in a card with steps and clicking Fazendo right away keeps the text, the steps and the move", async ({ page }) => {
+  const [measure, calibrate] = fixture.tasks;
+  const notes = "Usar três frequências.\n- [x] Montar\n- [ ] Medir\nhttps://example.org/a";
+  await page.addInitScript(
+    ({ key, value }) => localStorage.getItem(key) ?? localStorage.setItem(key, value),
+    { key: workspaceKey, value: JSON.stringify({ ...fixture, tasks: [{ ...measure, notes }, calibrate] }) },
+  );
+  await seed(page);
+  await openProject(page);
+  await agora(page).getByRole("button", { name: "Medir a resposta do sensor", exact: true }).click();
+  const card = page.getByRole("group", { name: /^Tarefa Medir a resposta/ });
+  const text = card.getByRole("textbox", { name: "Objetivo ou detalhes", exact: true });
+  const saved = async () => (await workspaceRecords(page)).tasks.find((task: { id: string }) => task.id === "task-measure");
+  await text.fill("Usar quatro frequências.\nVer https no fim");
+  // A lista continua à vista e marca um passo no meio da escrita.
+  await card.getByRole("checkbox", { name: "Medir", exact: true }).click();
+  await expect.poll(async () => (await saved()).notes).toBe("Usar quatro frequências.\nVer https no fim\n- [x] Montar\n- [x] Medir\nhttps://example.org/a");
+  await text.pressSequentially(" da lista");
+  await card.getByRole("button", { name: "Fazendo", exact: true }).click();
+  await expect.poll(async () => (await saved()).status).toBe("doing");
+  await expect.poll(async () => (await saved()).notes).toBe(
+    "Usar quatro frequências.\nVer https no fim da lista\n- [x] Montar\n- [x] Medir\nhttps://example.org/a",
+  );
+});
+
 test("finishing a task asks what came out of it, and the answer goes to the notebook", async ({ page }) => {
   await seed(page);
   await openProject(page);
@@ -367,6 +392,14 @@ test("the board drags between columns, writes only the moved task, and Back clos
   await page.getByRole("status").filter({ hasText: "Tarefa feita" }).getByRole("button", { name: "Desfazer", exact: true }).click();
   await expect.poll(status).toBe("doing");
   expect(await others()).toEqual(before);
+
+  // Sair pelo quadro e abrir de novo cai no caderno.
+  await page.getByRole("button", { name: "← Projetos", exact: true }).click();
+  await page.getByRole("button", { name: /^Bancada de espectroscopia/ }).click();
+  await expect(page).not.toHaveURL(/vista=/);
+  await expect(tasksRegion(page)).toBeVisible();
+  await tasksRegion(page).getByRole("button", { name: "Abrir quadro", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Quadro", exact: true })).toBeVisible();
 
   // Voltar fecha o quadro; de novo, volta para a lista.
   await page.goBack();
