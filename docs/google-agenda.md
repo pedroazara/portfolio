@@ -7,7 +7,11 @@ agenda principal. Depois disso:
 - a lista do dia e o calendário (Semana ou Mês) mostram os compromissos ao
   vivo, e se atualizam a cada 5 minutos;
 - **Criar no Google** salva direto na agenda, sem abrir outra aba (sem hora,
-  o compromisso fica o dia inteiro).
+  o compromisso fica o dia inteiro);
+- num **projeto**, a tarefa de agora tem **Reservar horário**: três horários
+  livres da agenda, e um toque cria o compromisso. No Hoje, a tarefa e o
+  horário reservado viram uma linha só. O painel nunca muda nem apaga
+  compromissos: isso é no Google.
 
 A conexão fica guardada neste navegador, num cookie cifrado que só o servidor
 consegue abrir. Em outro navegador ou no celular, basta clicar em **Conectar**

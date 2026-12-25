@@ -167,7 +167,12 @@ export interface LiveEvent {
   end?: string;
   place?: string;
   link?: string;
+  /** A tarefa do painel para a qual este horário foi reservado. */
+  taskId?: string;
 }
+
+/** Marca invisível no compromisso, que só este app do Google enxerga: não aparece no título nem nos detalhes. */
+const TASK_MARK = "painelTarefa";
 
 const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 const timeFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -191,6 +196,7 @@ export function normalizeEvent(event: any, from: string, to: string): LiveEvent[
     title: String(event.summary || "(sem título)"),
     place: event.location ? String(event.location) : undefined,
     link: event.htmlLink ? String(event.htmlLink) : undefined,
+    ...(event.extendedProperties?.private?.[TASK_MARK] ? { taskId: String(event.extendedProperties.private[TASK_MARK]) } : {}),
   };
   if (event.start?.date) {
     const items: LiveEvent[] = [];
@@ -216,6 +222,7 @@ export const newEventInput = z
     end: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
     location: z.string().trim().max(500).optional(),
     details: z.string().trim().max(4000).optional(),
+    taskId: z.string().regex(/^[\w-]{1,64}$/).optional(),
   })
   .strict();
 
@@ -225,6 +232,7 @@ export function eventBody(input: z.infer<typeof newEventInput>) {
     summary: input.title,
     ...(input.location ? { location: input.location } : {}),
     ...(input.details ? { description: input.details } : {}),
+    ...(input.taskId ? { extendedProperties: { private: { [TASK_MARK]: input.taskId } } } : {}),
   };
   if (!input.start) return { ...extra, start: { date: input.date }, end: { date: shiftDate(input.date, 1) } };
   const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));

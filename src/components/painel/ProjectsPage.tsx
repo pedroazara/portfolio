@@ -37,7 +37,7 @@ interface Props {
   portfolioLoading?: boolean;
   portfolioError?: boolean;
   requestedPortfolioId?: string | null;
-  onOpenItem: (tab: "tarefas" | "links", id: string) => void;
+  onOpenItem: (tab: "tarefas" | "links" | "rascunhos", id: string) => void;
   onSelectProject?: (id: string | null, options?: { push?: boolean }) => void;
 }
 
@@ -436,6 +436,7 @@ export default function ProjectsPage({
         onBack={closeDetail}
         onEdit={openEditor}
         onOpenLink={(id) => onOpenItem("links", id)}
+        onOpenDraft={(id) => onOpenItem("rascunhos", id)}
       >
         {/* Vincular e trocar o vínculo ficam no Editar; aqui só o que ele usa. */}
         {selected.portfolio_project_id && (

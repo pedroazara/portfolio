@@ -19,6 +19,8 @@ export interface LiveEvent {
   end?: string;
   place?: string;
   link?: string;
+  /** A tarefa do painel para a qual este horário foi reservado. */
+  taskId?: string;
 }
 
 export interface NewLiveEvent {
@@ -28,6 +30,7 @@ export interface NewLiveEvent {
   end?: string;
   location?: string;
   details?: string;
+  taskId?: string;
 }
 
 export interface GoogleAgendaStatus {
@@ -166,6 +169,7 @@ export async function createGoogleAgendaEvent(input: NewLiveEvent): Promise<Live
       start: input.start || undefined,
       end: input.start ? input.end || undefined : undefined,
       place: input.location || undefined,
+      ...(input.taskId ? { taskId: input.taskId } : {}),
     };
     previewEvents = [...previewList(), event];
     return event;

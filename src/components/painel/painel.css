@@ -4788,6 +4788,11 @@ button.pn-check:hover .pn-check-mark {
   white-space: pre-line;
 }
 
+.pn-cad-bar-actions {
+  display: flex;
+  gap: 8px;
+}
+
 /* A folha, o que vem depois ao lado, o histórico embaixo da folha. */
 .pn-cad-layout {
   display: grid;
@@ -5107,6 +5112,40 @@ button.pn-check:hover .pn-check-mark {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.pn-cad .pn-cad-reserved {
+  color: var(--acento-tinta);
+  font-size: 12px;
+}
+
+.pn-cad-out {
+  font-size: 12px;
+}
+
+.pn-cad-slots {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pn-cad-slots > p {
+  flex: 1 0 100%;
+  margin: 4px 0 0;
+  color: var(--tinta-suave);
+  font-size: 13px;
+}
+
+.pn-cad-slots small {
+  color: var(--tinta-fraca);
+  font-size: 11px;
+}
+
+.pn-cad-slots > .pn-link {
+  margin-left: 6px;
+  font-size: 13px;
 }
 
 .pn-cad-step {
@@ -5437,6 +5476,104 @@ button.pn-check:hover .pn-check-mark {
   color: var(--pn-erro);
 }
 
+/* --- post */
+.pn-cad-post-state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 4px 0 0;
+  color: var(--tinta-suave);
+  font-size: 13px;
+}
+
+.pn-cad-post {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px 40px;
+  align-items: start;
+}
+
+@container (min-width: 900px) {
+  .pn-cad-post {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+}
+
+.pn-cad-post-text {
+  padding: 8px 32px 24px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 16px;
+  background: var(--superficie);
+}
+
+.pn-cad-post-text > h2 {
+  margin: 20px 0 4px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+.pn-cad .pn-cad-paragraph textarea:not(:focus) {
+  box-shadow: none;
+}
+
+.pn-cad-paragraph textarea {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 29px;
+}
+
+.pn-cad-paragraph > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 12px;
+  font-size: 13px;
+}
+
+.pn-cad-paragraph select {
+  min-height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--borda);
+  border-radius: 7px;
+  background: var(--superficie);
+  color: var(--tinta-suave);
+  font-size: 12px;
+}
+
+.pn-cad-pull {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--borda);
+}
+
+.pn-cad-pull > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.pn-cad-pull > :last-child {
+  flex: none;
+  font-size: 13px;
+}
+
+.pn-cad-pull > .pn-mono {
+  color: var(--tinta-fraca);
+  font-size: 12px;
+}
+
+.pn-cad-pull p {
+  margin: 2px 0 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 /* --- quadro: a folha vira faixa */
 .pn-cad-sheet[data-board] > .pn-cad-paper {
   display: grid;
@@ -5633,6 +5770,10 @@ button.pn-check:hover .pn-check-mark {
     flex-basis: 100%;
   }
 
+  .pn-cad-post-text {
+    padding: 4px 18px 18px;
+  }
+
   .pn-cad-now-actions {
     width: 100%;
   }
@@ -5679,7 +5820,8 @@ button.pn-check:hover .pn-check-mark {
   .pn-cad .pn-cad-kinds button,
   .pn-cad .pn-cad-move button,
   .pn-cad .pn-cad-step,
-  .pn-cad .pn-cad-open-task-foot select {
+  .pn-cad .pn-cad-open-task-foot select,
+  .pn-cad .pn-cad-paragraph select {
     min-height: 44px;
   }
 

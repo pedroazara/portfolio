@@ -24,7 +24,8 @@ export type EntryKind = "estudo" | "compromisso" | "tarefa" | "prazo";
 export type EntryRef =
   | { type: "schedule"; item: StudyScheduleItem; sessions: StudySession[] }
   | { type: "google"; event: LiveEvent }
-  | { type: "task"; task: AdminTask }
+  /** `event`: o horário reservado para ela no Google. Os dois são uma linha só. */
+  | { type: "task"; task: AdminTask; event?: LiveEvent }
   | { type: "project"; project: AdminWorkspaceProject };
 
 export interface CalendarEntry {
@@ -74,6 +75,7 @@ export interface CalendarDay {
  */
 function rank(entry: CalendarEntry): number {
   if (entry.kind === "compromisso") return entry.allDay ? 0 : 2;
+  if (entry.time) return 2;
   return { prazo: 1, estudo: 3, tarefa: 4 }[entry.kind];
 }
 
@@ -243,6 +245,19 @@ function taskEntry(task: AdminTask, day: string, meta: string | undefined, lateF
   };
 }
 
+/** A tarefa no horário reservado para ela: o título é o da tarefa, a hora é a do Google. */
+function reservedEntry(task: AdminTask, event: LiveEvent, meta: string | undefined): CalendarEntry {
+  const { time, endTime } = googleEntry(event);
+  return {
+    ...taskEntry(task, event.day, meta),
+    key: `g:${event.id}`,
+    label: time ? `${time} ${task.title}` : task.title,
+    time,
+    endTime,
+    ref: { type: "task", task, event },
+  };
+}
+
 function projectEntry(project: AdminWorkspaceProject, name: string): CalendarEntry {
   return {
     key: `p:${project.id}`,
@@ -260,7 +275,7 @@ function compareEntries(a: CalendarEntry, b: CalendarEntry): number {
   if (a.kind === "estudo" && a.ref.type === "schedule" && b.ref.type === "schedule") {
     return compareScheduleItems({ ...a.ref.item, day: null }, { ...b.ref.item, day: null });
   }
-  if (a.kind === "compromisso") return (a.time ?? "").localeCompare(b.time ?? "");
+  if (a.kind === "compromisso" || a.time) return (a.time ?? "").localeCompare(b.time ?? "");
   if (a.kind === "tarefa") {
     // Atrasadas primeiro (a mais antiga em cima), depois a ordem do quadro.
     if ((a.lateFrom ?? "") !== (b.lateFrom ?? "")) {
@@ -328,10 +343,17 @@ export function buildCalendar(input: CalendarInput, from: string, to: string): C
     const day = studyDay(entry);
     if (day) add(studyEntry(entry, day, entry.status === "atrasado" ? entry.item.day ?? undefined : undefined));
   }
-  for (const event of input.google) add(googleEntry(event));
   const projectsByTask = taskProjects(input);
+  const tasksById = new Map(input.tasks.map((task) => [task.id, task]));
+  const reserved = new Set<string>();
+  for (const event of input.google) {
+    const task = event.taskId ? tasksById.get(event.taskId) : undefined;
+    if (task) reserved.add(`${task.id}:${event.day}`);
+    add(task ? reservedEntry(task, event, projectsByTask.get(task.id)) : googleEntry(event));
+  }
   for (const task of input.tasks) {
     const day = taskDay(task);
+    if (day && reserved.has(`${task.id}:${day}`)) continue;
     if (!day || (task.status === "done" && !task.due_date)) continue;
     const late = task.status !== "done" && day < input.today ? day : undefined;
     add(taskEntry(task, day, projectsByTask.get(task.id), late));
@@ -461,13 +483,25 @@ export function dayAgenda(input: CalendarInput, day: string): DayAgenda {
     moreLate = queue.moreLate;
   }
 
-  for (const event of input.google) if (event.day === day) items.push(googleEntry(event));
-
   const projectsByTask = taskProjects(input);
+  const tasksById = new Map(input.tasks.map((task) => [task.id, task]));
+  // Tarefas com horário neste dia: a linha é a do horário, e a tarefa não se repete.
+  const reserved = new Set<string>();
+  for (const event of input.google) {
+    if (event.day !== day) continue;
+    const task = event.taskId ? tasksById.get(event.taskId) : undefined;
+    if (!task) items.push(googleEntry(event));
+    else if (task.status !== "done" || !reserved.has(task.id)) {
+      (task.status === "done" ? done : items).push(reservedEntry(task, event, projectsByTask.get(task.id)));
+      reserved.add(task.id);
+    }
+  }
+
   let doing = 0;
   let moreDoing = 0;
   const overdue: AdminTask[] = [];
   for (const task of input.tasks) {
+    if (reserved.has(task.id)) continue;
     const meta = projectsByTask.get(task.id);
     if (task.status === "done") {
       if (taskDay(task) === day) done.push(taskEntry(task, day, meta));

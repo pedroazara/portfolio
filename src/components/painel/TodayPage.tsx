@@ -15,6 +15,7 @@ import QuietLine from "./QuietLine";
 import TaskDialog from "./TaskDialog";
 import { moveTaskToProject } from "./taskProject";
 import { IdeaField } from "./IdeaCapture";
+import { doneToast } from "./doneToast";
 import { useToast } from "./Toast";
 import { useStudyToggle } from "./useStudyToggle";
 import { useToday } from "./useToday";
@@ -48,6 +49,8 @@ import {
   weekRange,
   type CalendarEntry,
 } from "../../lib/painelCalendar";
+import { eventUrl } from "../../lib/freeSlots";
+import type { LiveEvent } from "../../lib/googleAgendaService";
 import { formatarData, isoWeek } from "../../lib/painelDate";
 import { todayLead } from "../../lib/painelLead";
 import { partesDoDia, type EstadoNoTempo } from "../../lib/painelTempo";
@@ -168,7 +171,11 @@ export default function TodayPage({
   );
   const agenda = useMemo(() => dayAgenda(input, selected), [input, selected]);
   const days = useMemo(() => buildCalendar(input, range.from, range.to), [input, range]);
-  const undated = useMemo(() => (datesSupported ? undatedTasks(allTasks) : []), [datesSupported, allTasks]);
+  // A que já está na lista do dia pelo horário reservado não se repete embaixo.
+  const undated = useMemo(() => {
+    const listed = new Set(agenda.items.map((entry) => entry.ref.type === "task" && entry.ref.task.id));
+    return datesSupported ? undatedTasks(allTasks).filter((task) => !listed.has(task.id)) : [];
+  }, [datesSupported, allTasks, agenda.items]);
   const undatedOpen = undatedChoice ?? undated.length <= 5;
   const progress = useMemo(
     () => (study.schedule.length ? studyProgress(study.schedule, study.sessions, today) : null),
@@ -247,20 +254,16 @@ export default function TodayPage({
     }
   };
 
-  const toggleTask = (task: AdminTask) =>
+  const toggleTask = (task: AdminTask, reserved?: LiveEvent) =>
     writeTask(task.id, async () => {
       const previous = task.status;
       const status = previous === "done" ? "todo" : "done";
       keep(await updateTask(task.id, { status }));
-      notify({
-        message: status === "done" ? "Tarefa feita" : "Tarefa reaberta",
-        actions: [
-          {
-            label: "Desfazer",
-            onClick: () => writeTask(task.id, async () => keep(await updateTask(task.id, { status: previous }))),
-          },
-        ],
-      });
+      const undo = {
+        label: "Desfazer",
+        onClick: () => writeTask(task.id, async () => keep(await updateTask(task.id, { status: previous }))),
+      };
+      notify(status === "done" ? doneToast(reserved, today, undo) : { message: "Tarefa reaberta", actions: [undo] });
     });
 
   const dateTask = (task: AdminTask, day: string | null) =>
@@ -460,7 +463,33 @@ export default function TodayPage({
       );
     }
     if (ref.type === "task") {
-      const { task } = ref;
+      const { task, event } = ref;
+      if (event && tempo) {
+        // No horário reservado: a hora abre o compromisso, o ○ conclui a tarefa.
+        // Se o horário passou e ela não foi feita, a linha não se apaga.
+        return (
+          <ItemRow
+            key={entry.key}
+            kind={entry.kind}
+            tempo={tempo === "passou" ? "vem" : tempo}
+            onToggle={() => void toggleTask(task, event)}
+            toggleLabel={`Concluir ${task.title}`}
+            busy={busyTasks.has(task.id)}
+            time={
+              <a href={eventUrl(event)} target="_blank" rel="noopener noreferrer" title="Abrir no Google" aria-label={`Abrir no Google: ${entry.time}`}>
+                {entry.time}
+              </a>
+            }
+            timeAt="lead"
+            timeEnd={entry.endTime}
+            title={taskTitle(task)}
+            status={task.status === "doing" ? "doing" : undefined}
+            meta={entry.meta ? projectNickname(entry.meta) : undefined}
+            metaTitle={entry.meta}
+            flag={tempo === "agora" ? <span className="pn-now-flag">agora</span> : undefined}
+          />
+        );
+      }
       const late = entry.lateFrom && !entry.done;
       return (
         <ItemRow

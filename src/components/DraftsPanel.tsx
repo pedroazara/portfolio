@@ -96,6 +96,13 @@ export default function DraftsPanel({ requestedId }: { requestedId?: string | nu
       const item = detail.item;
       setDrafts((prev) => (prev.some((draft) => draft.id === item.id) ? prev : [item, ...prev]));
     };
+    // Mudado pelo post de um projeto: a lista acompanha, menos se ele estiver escrevendo aqui.
+    const onUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ type?: string; item?: AdminDraft }>).detail;
+      const item = detail?.type === "draft" ? detail.item : undefined;
+      if (!item?.id || pending.current.has(item.id) || saving.current.has(item.id)) return;
+      setDrafts((prev) => prev.map((draft) => (draft.id === item.id ? item : draft)));
+    };
     const onRemoved = (event: Event) => {
       const detail = (event as CustomEvent<{ type?: string; id?: string }>).detail;
       if (detail?.type !== "draft" || !detail.id) return;
@@ -104,9 +111,11 @@ export default function DraftsPanel({ requestedId }: { requestedId?: string | nu
       setSelectedId((current) => (current === id ? null : current));
     };
     window.addEventListener("admin-workspace-entry-created", onCreated);
+    window.addEventListener("admin-workspace-entry-updated", onUpdated);
     window.addEventListener("admin-workspace-entry-removed", onRemoved);
     return () => {
       window.removeEventListener("admin-workspace-entry-created", onCreated);
+      window.removeEventListener("admin-workspace-entry-updated", onUpdated);
       window.removeEventListener("admin-workspace-entry-removed", onRemoved);
     };
   }, []);

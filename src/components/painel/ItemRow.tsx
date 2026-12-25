@@ -93,6 +93,30 @@ export default function ItemRow({
   // Lido uma vez, ao nascer: a animação não volta a cada nova renderização.
   const [fresh] = useState(() => Boolean(name && (justToggled.get(name) ?? 0) > Date.now() - JUST_MS));
   const [toggledHere, setToggledHere] = useState(false);
+  const check = (
+    <button
+      type="button"
+      className="pn-check"
+      aria-label={toggleLabel}
+      aria-busy={busy || undefined}
+      // aria-disabled em vez de disabled: o foco fica no botão enquanto grava.
+      aria-disabled={busy || undefined}
+      onClick={() => {
+        if (busy) return;
+        if (name) {
+          const now = Date.now();
+          justToggled.forEach((at, key) => at < now - JUST_MS && justToggled.delete(key));
+          justToggled.set(name, now);
+        }
+        setToggledHere(true);
+        onToggle();
+      }}
+    >
+      <span className="pn-check-mark" aria-hidden="true">
+        {done && <Check size={12} strokeWidth={3} />}
+      </span>
+    </button>
+  );
   return (
     <li
       className="pn-item pn-row"
@@ -112,28 +136,7 @@ export default function ItemRow({
           {timeEnd && <span className="pn-row-hora pn-row-hora-fim">{timeEnd}</span>}
         </span>
       ) : onToggle ? (
-        <button
-          type="button"
-          className="pn-check"
-          aria-label={toggleLabel}
-          aria-busy={busy || undefined}
-          // aria-disabled em vez de disabled: o foco fica no botão enquanto grava.
-          aria-disabled={busy || undefined}
-          onClick={() => {
-            if (busy) return;
-            if (name) {
-              const now = Date.now();
-              justToggled.forEach((at, key) => at < now - JUST_MS && justToggled.delete(key));
-              justToggled.set(name, now);
-            }
-            setToggledHere(true);
-            onToggle();
-          }}
-        >
-          <span className="pn-check-mark" aria-hidden="true">
-            {done && <Check size={12} strokeWidth={3} />}
-          </span>
-        </button>
+        check
       ) : (
         <span className="pn-check pn-check-none" aria-hidden="true" />
       )}
@@ -145,6 +148,8 @@ export default function ItemRow({
             {time}
           </span>
         ))}
+      {/* Tarefa com horário reservado: a hora ocupa a coluna do ○, que vem junto do título. */}
+      {timeAt === "lead" && onToggle && check}
       <div className="pn-item-body">
         <div className="pn-item-line">
           <span className="pn-item-title">{title}</span>

@@ -16,9 +16,11 @@ import ProjectLinks from "./ProjectLinks";
 import { errorMessage, statusLabel } from "./shared";
 import { NewTask, NowTask, OpenTask, ResultForm, TaskRow, type TaskScope } from "./TaskParts";
 import { useProjectWriter } from "./useProjectWriter";
+import ProjectPost, { usePostDraft } from "./ProjectPost";
 import { useTaskActions } from "./useTaskActions";
+import { useTaskAgenda } from "./useTaskAgenda";
 
-/** `&vista=quadro` no endereço: o Voltar do navegador fecha o quadro, não o projeto. */
+/** `&vista=quadro` ou `&vista=post` no endereço: o Voltar do navegador fecha a vista, não o projeto. */
 const VIEW_PARAM = "vista";
 const NEXT_SHOWN = 6;
 
@@ -49,6 +51,7 @@ interface Props {
   onBack: () => void;
   onEdit: (project: AdminWorkspaceProject) => void;
   onOpenLink: (id: string) => void;
+  onOpenDraft: (id: string) => void;
   /** A linha do projeto do site, quando há vínculo. */
   children?: React.ReactNode;
 }
@@ -69,32 +72,41 @@ export default function ProjectDetail(props: Props) {
   const stableReload = useCallback(() => reload.current(), []);
   const writer = useProjectWriter(props.project, taskStore.tasks, taskStore.keep, stableReload);
   const { project } = writer;
-  const actions = useTaskActions(writer, taskStore.tasks, projects, taskStore.drop, today);
-  const scope: TaskScope = { writer, actions, projects, today, datesSupported };
+  const agenda = useTaskAgenda(today);
+  const actions = useTaskActions(writer, taskStore.tasks, projects, taskStore.drop, today, agenda.reservation);
+  const post = usePostDraft(project.id);
+  const scope: TaskScope = { writer, actions, agenda, projects, today, datesSupported };
   const [editing, setEditing] = useState<string | null>(null);
-  const board = new URLSearchParams(location.search).get(VIEW_PARAM) === "quadro";
+  const view = new URLSearchParams(location.search).get(VIEW_PARAM);
+  const board = view === "quadro";
+  const writing = view === "post";
   const ready = !loading && !error;
 
-  const toggleBoard = () => {
+  const openView = (name: "quadro" | "post") => {
     const params = new URLSearchParams(location.search);
     params.set("item", project.id);
-    if (board) {
-      // Aberto daqui, fechar é voltar; aberto por um endereço direto, só troca a tela.
-      if ((location.state as { board?: boolean } | null)?.board) return void navigate(-1);
-      params.delete(VIEW_PARAM);
-      return void navigate({ search: `?${params}` }, { replace: true });
-    }
-    params.set(VIEW_PARAM, "quadro");
-    return void navigate({ search: `?${params}` }, { state: { board: true } });
+    params.set(VIEW_PARAM, name);
+    navigate({ search: `?${params}` }, { state: { fromView: view ?? "caderno" } });
   };
-  const lastBoard = useRef(board);
+  const closeView = () => {
+    // Aberta daqui, fechar é voltar; aberta por um endereço direto, só troca a tela.
+    if ((location.state as { fromView?: string } | null)?.fromView) return void navigate(-1);
+    const params = new URLSearchParams(location.search);
+    params.delete(VIEW_PARAM);
+    navigate({ search: `?${params}` }, { replace: true });
+  };
+  const toggleBoard = () => (board ? closeView() : openView("quadro"));
+  const lastView = useRef(view);
   useEffect(() => {
-    if (lastBoard.current === board) return;
-    lastBoard.current = board;
+    const before = lastView.current;
+    if (before === view) return;
+    lastView.current = view;
     actions.open(null);
     setEditing(null);
-    document.querySelector<HTMLElement>("[data-board-toggle]")?.focus({ preventScroll: true });
-  }, [board]);
+    // O post foca o próprio título; ao sair dele, o foco volta ao botão que o abriu.
+    const target = before === "post" ? "[data-post-open]" : "[data-board-toggle]";
+    if (!writing) document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+  }, [view]);
 
   const say = (message: string, undo?: () => Promise<unknown>) =>
     notify({
@@ -160,15 +172,23 @@ export default function ProjectDetail(props: Props) {
   const late = Boolean(project.due_date && project.due_date < today && project.status !== "completed");
   const written = Boolean(project.updates?.length);
 
+  if (writing)
+    return <ProjectPost project={project} state={post} today={today} onBack={closeView} onOpenDraft={props.onOpenDraft} />;
+
   return (
     <div className="pn-cad">
       <div className="pn-detail-bar">
         <button type="button" className="pn-back" onClick={props.onBack}>
           ← Projetos
         </button>
-        <button type="button" className="pn-button" onClick={() => props.onEdit(project)}>
-          <Pencil size={14} aria-hidden="true" /> Editar
-        </button>
+        <div className="pn-cad-bar-actions">
+          <button type="button" className="pn-button" data-post-open onClick={() => openView("post")}>
+            {post[0].blocks || post[0].draftId ? "Continuar post" : "Escrever post"}
+          </button>
+          <button type="button" className="pn-button" onClick={() => props.onEdit(project)}>
+            <Pencil size={14} aria-hidden="true" /> Editar
+          </button>
+        </div>
       </div>
       <header className="pn-cad-head">
         <div>

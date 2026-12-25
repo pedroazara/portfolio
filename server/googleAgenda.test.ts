@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventBody, normalizeEvent, parseCookies, seal, shiftDate, signState, unseal, verifyState } from "./googleAgenda";
+import { eventBody, newEventInput, normalizeEvent, parseCookies, seal, shiftDate, signState, unseal, verifyState } from "./googleAgenda";
 
 describe("cifra do refresh token", () => {
   it("abre só com o mesmo segredo e recusa conteúdo adulterado", () => {
@@ -66,5 +66,16 @@ describe("eventos do Google", () => {
     });
     expect(eventBody({ title: "Tarde", date: "2026-10-12", start: "23:30" }).end).toMatchObject({ dateTime: "2026-10-13T00:30:00" });
     expect(shiftDate("2026-12-31", 1)).toBe("2027-01-01");
+  });
+});
+
+describe("horário reservado para uma tarefa", () => {
+  it("leva a tarefa numa marca privada e a lê de volta, sem mexer no texto do compromisso", () => {
+    const input = newEventInput.parse({ title: "Medir", date: "2026-10-12", start: "09:00", end: "10:00", taskId: "0f8b-1" });
+    const body = eventBody(input) as any;
+    expect(body.extendedProperties).toEqual({ private: { painelTarefa: "0f8b-1" } });
+    expect(body.description).toBeUndefined();
+    expect(normalizeEvent({ id: "g", ...body }, "2026-10-12", "2026-10-12")[0]).toMatchObject({ title: "Medir", taskId: "0f8b-1" });
+    expect(newEventInput.safeParse({ title: "Medir", date: "2026-10-12", taskId: "a b" }).success).toBe(false);
   });
 });

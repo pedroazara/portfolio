@@ -9,14 +9,17 @@ import type { AdminWorkspaceProject } from "../../../lib/workspaceProjectsServic
 import DateMenu from "../DateMenu";
 import { useToast } from "../Toast";
 import { isSubmitEnter, useAutoHeight } from "./EntryForm";
+import TaskSlots, { Reservation } from "./TaskSlots";
 import type { ProjectWriter } from "./useProjectWriter";
 import { readDraft, useStoredDraft, writeDraft } from "./useStoredDraft";
+import type { TaskAgenda } from "./useTaskAgenda";
 import { COLUMN_LABEL, type TaskActions } from "./useTaskActions";
 
 /** O que todo pedaço de tarefa precisa saber do projeto aberto. */
 export interface TaskScope {
   writer: ProjectWriter;
   actions: TaskActions;
+  agenda: TaskAgenda;
   projects: AdminWorkspaceProject[];
   today: string;
   datesSupported: boolean;
@@ -78,6 +81,7 @@ export function TaskMeta({ task, scope }: { task: AdminTask; scope: TaskScope })
   return (
     <span className="pn-cad-meta">
       <TaskDate task={task} scope={scope} />
+      <Reservation task={task} scope={scope} />
       <StepCount task={task} />
     </span>
   );
@@ -120,6 +124,8 @@ export function NowTask({ task, scope }: { task: AdminTask; scope: TaskScope }) 
   const { actions } = scope;
   const doing = task.status === "doing";
   const step = noteSteps(task.notes).find((line) => !line.done);
+  const [reserving, setReserving] = useState(false);
+  const reserved = Boolean(scope.agenda.reservation(task));
   return (
     <>
       <div className="pn-cad-now-main">
@@ -128,6 +134,7 @@ export function NowTask({ task, scope }: { task: AdminTask; scope: TaskScope }) 
             <b>{doing ? "Agora" : "Para começar"}</b>
           </span>
           <TaskDate task={task} scope={scope} />
+          <Reservation task={task} scope={scope} link />
         </div>
         <button type="button" className="pn-cad-task-title pn-cad-now-title" data-open-task={task.id} onClick={() => actions.open(task.id)}>
           {task.title}
@@ -143,10 +150,16 @@ export function NowTask({ task, scope }: { task: AdminTask; scope: TaskScope }) 
             Começar
           </button>
         )}
+        {doing && !reserved && (
+          <button type="button" className="pn-button" aria-expanded={reserving} onClick={() => setReserving(!reserving)}>
+            Reservar horário
+          </button>
+        )}
         <button type="button" className="pn-button" aria-label={`Concluir ${task.title}`} onClick={() => void actions.move(task, "done")}>
           Concluir
         </button>
       </div>
+      {doing && reserving && !reserved && <TaskSlots task={task} scope={scope} />}
     </>
   );
 }
@@ -349,6 +362,7 @@ export function OpenTask({ task, scope }: { task: AdminTask; scope: TaskScope })
       </div>
       <span className="pn-cad-meta">
         <TaskDate task={task} scope={scope} />
+        <Reservation task={task} scope={scope} link />
       </span>
       <textarea
         ref={textField}

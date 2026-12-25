@@ -50,6 +50,8 @@ export function useGoogleAgenda(range: AgendaRange | null) {
   }, [state, events]);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  // A faixa que já foi lida: antes disso, os compromissos podem ser só os de outra tela.
+  const [loadedRange, setLoadedRange] = useState("");
   // Cada carga tem um número; só a mais recente grava. Uma carga antiga que
   // termina depois (a semana mudou no meio) é descartada, nunca a nova.
   const request = useRef(0);
@@ -75,6 +77,7 @@ export function useGoogleAgenda(range: AgendaRange | null) {
       const loaded = await fetchGoogleAgendaEvents(from, to);
       if (id !== request.current) return;
       setEvents((current) => sortEvents([...current.filter((event) => event.day < from || event.day > to), ...loaded]));
+      setLoadedRange(`${from}:${to}`);
       setState("connected");
       setError("");
     } catch (err) {
@@ -111,10 +114,17 @@ export function useGoogleAgenda(range: AgendaRange | null) {
   useEffect(() => () => void ++request.current, []);
 
   const create = async (input: NewLiveEvent) => {
-    const event = await createGoogleAgendaEvent(input);
+    let event: LiveEvent | null;
+    try {
+      event = await createGoogleAgendaEvent(input);
+    } catch (err) {
+      // Pode ter sido criado mesmo com a resposta perdida: relê, para não reservar duas vezes.
+      void load();
+      throw err;
+    }
     if (event) setEvents((current) => sortEvents([...current.filter((item) => item.id !== event.id), event]));
     void load();
   };
 
-  return { state, events, error, refreshing, refresh: load, connect: connectGoogleAgenda, create };
+  return { state, events, ready: state === "connected" && loadedRange === `${from}:${to}`, error, refreshing, refresh: load, connect: connectGoogleAgenda, create };
 }

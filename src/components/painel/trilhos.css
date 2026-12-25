@@ -438,6 +438,25 @@
   white-space: nowrap;
 }
 
+/* Tarefa com horário reservado: o ○ encosta no título, e a hora abre o compromisso. */
+.pn-tr-list .pn-row[data-lead] > .pn-check {
+  position: relative;
+  z-index: 2;
+  flex-basis: 28px;
+  width: 28px;
+  margin: 0 -4px 0 -6px;
+}
+
+.pn-row-hora > a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.pn-row-hora > a:hover {
+  color: var(--acento-tinta);
+  text-decoration: underline;
+}
+
 .pn-row-hora {
   transition: opacity 200ms ease;
 }

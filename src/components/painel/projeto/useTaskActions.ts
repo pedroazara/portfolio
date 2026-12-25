@@ -1,9 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { deleteTask, type AdminTask, type TaskStatus } from "../../../lib/adminToolsService";
+import type { LiveEvent } from "../../../lib/googleAgendaService";
 import { linkTaskPatch, moveTo, unlinkTaskPatch } from "../../../lib/painelTasks";
 import { dayPhrase } from "../../../lib/painelToday";
 import { toggleStep, type NoteLine } from "../../../lib/taskNotes";
 import type { AdminWorkspaceProject, WorkspaceProjectUpdate } from "../../../lib/workspaceProjectsService";
+import { doneToast } from "../doneToast";
 import { moveTaskToProject } from "../taskProject";
 import { useToast } from "../Toast";
 import type { ProjectWriter } from "./useProjectWriter";
@@ -27,6 +29,7 @@ export function useTaskActions(
   projects: AdminWorkspaceProject[],
   dropTask: (id: string) => void,
   today: string,
+  reservation: (task: AdminTask) => LiveEvent | null,
 ) {
   const notify = useToast();
   const [ahead, setAhead] = useState<Record<string, { token: number; patch: Shown }>>({});
@@ -85,6 +88,7 @@ export function useTaskActions(
   /** Muda de coluna. Só o cartão movido é gravado, no fim da coluna nova: o quadro de Ideias não se mexe. */
   const move = async (task: AdminTask, status: TaskStatus) => {
     if (task.status === status) return;
+    const reserved = status === "done" ? reservation(task) : null;
     const rest = answered();
     delete rest[task.id];
     saveResults(status === "done" ? { ...rest, [task.id]: "" } : rest);
@@ -98,16 +102,16 @@ export function useTaskActions(
       if (status === "done" && !resultsRef.current[task.id]?.trim()) forget(task.id);
       return;
     }
+    const undo = { label: "Desfazer", onClick: () => restore(task.id, status, before) };
+    if (status === "done") return notify(doneToast(reserved, today, undo));
     notify({
       message:
-        status === "done"
-          ? "Tarefa feita"
-          : task.status === "done"
+        task.status === "done"
             ? "Tarefa reaberta"
             : status === "doing"
               ? `Agora: ${task.title}`
               : "Tarefa em A fazer",
-      actions: [{ label: "Desfazer", onClick: () => restore(task.id, status, before) }],
+      actions: [undo],
     });
   };
 

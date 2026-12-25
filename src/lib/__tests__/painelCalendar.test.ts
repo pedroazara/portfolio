@@ -317,3 +317,37 @@ describe("semana e mês ao lado", () => {
     expect(shiftRangeFrom("mes", "2026-12-10", "2027-03-02", 1)).toBe("2027-01-01");
   });
 });
+
+describe("tarefa com horário reservado", () => {
+  const day = "2026-12-26";
+  const slot = (id: string, on: string, start: string, taskId: string): LiveEvent => ({ ...event(id, on, "Título antigo", start, "15:00"), taskId });
+  const base = { schedule: [], today: day };
+
+  it("vira uma linha só no dia, com o nome da tarefa e a hora do Google", () => {
+    const data = input({
+      ...base,
+      tasks: [task("hoje", { due_date: day }), task("vencida", { due_date: "2026-12-20" }), task("fazendo", { status: "doing" })],
+      google: [slot("a", day, "14:00", "hoje"), slot("b", day, "10:00", "vencida"), slot("c", day, "12:00", "fazendo"), event("d", day, "Reunião", "11:00")],
+    });
+    const agenda = dayAgenda(data, day);
+    expect(agenda.items.map((entry) => [entry.time, entry.title, entry.kind])).toEqual([
+      ["10:00", "Tarefa vencida", "tarefa"], ["11:00", "Reunião", "compromisso"], ["12:00", "Tarefa fazendo", "tarefa"], ["14:00", "Tarefa hoje", "tarefa"],
+    ]);
+    expect(agenda.overdue).toEqual([]);
+    const [grid] = buildCalendar(data, day, day);
+    expect(titles(grid.entries)).toEqual(["Tarefa vencida", "Reunião", "Tarefa fazendo", "Tarefa hoje"]);
+  });
+
+  it("noutro dia, a data da tarefa continua no dia dela", () => {
+    const data = input({ ...base, tasks: [task("t", { due_date: "2026-12-28" })], google: [slot("a", "2026-12-27", "14:00", "t")] });
+    expect(dayAgenda(data, "2026-12-27").items.map((entry) => entry.time)).toEqual(["14:00"]);
+    expect(dayAgenda(data, "2026-12-28").items.map((entry) => entry.time)).toEqual([undefined]);
+  });
+
+  it("feita, aparece uma vez entre as feitas; excluída, sobra o compromisso", () => {
+    const google = [slot("a", day, "14:00", "t"), slot("b", day, "16:00", "t")];
+    const done = dayAgenda(input({ ...base, tasks: [task("t", { due_date: day, status: "done" })], google }), day);
+    expect([done.items.length, done.done.length]).toEqual([0, 1]);
+    expect(titles(dayAgenda(input({ ...base, google }), day).items)).toEqual(["Título antigo", "Título antigo"]);
+  });
+});

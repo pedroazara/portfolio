@@ -25,9 +25,9 @@ export interface Horario {
   fim: number;
 }
 
-/** O horário de um compromisso com hora (sem fim, uma hora; no mínimo 15 min); nulo no resto. */
+/** O horário de um compromisso, ou de uma tarefa com horário reservado (sem fim, uma hora; no mínimo 15 min); nulo no resto. */
 export function horarioDe(entry: Pick<CalendarEntry, "kind" | "time" | "endTime" | "allDay">): Horario | null {
-  if (entry.kind !== "compromisso" || entry.allDay) return null;
+  if (entry.allDay) return null;
   const inicio = minutosDe(entry.time);
   if (inicio === null) return null;
   return { inicio, fim: Math.max(inicio + 15, minutosDe(entry.endTime) ?? inicio + 60) };
