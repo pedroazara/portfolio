@@ -65,8 +65,9 @@ export function partesDoDia(items: CalendarEntry[]): PartesDoDia {
   const partes: PartesDoDia = { atrasadas: [], diaInteiro: [], comHora: [], semHora: [] };
   for (const entry of items) {
     const horario = horarioDe(entry);
-    if (entry.lateFrom && !entry.done) partes.atrasadas.push(entry);
-    else if (horario) partes.comHora.push({ entry, ...horario });
+    // Atrasada, mas com horário reservado: fica na hora dela, com o aviso.
+    if (horario) partes.comHora.push({ entry, ...horario });
+    else if (entry.lateFrom && !entry.done) partes.atrasadas.push(entry);
     else if (entry.kind === "compromisso" || entry.kind === "prazo") partes.diaInteiro.push(entry);
     else partes.semHora.push(entry);
   }

@@ -79,12 +79,26 @@ test("guardar não apaga o que foi escrito depois em Rascunhos", async ({ page }
   await editor.fill("Reescrevi tudo aqui.");
   await expect.poll(async () => (await drafts(page))[0].content).toBe("Reescrevi tudo aqui.");
   await page.goBack();
+  await expect(page.getByText("Você continuou este texto em Rascunhos")).toBeVisible();
   await button(page, "Puxar as 2 decisões").click();
   await button(page, "Guardar em Rascunhos").click();
   await expect(page.getByRole("alert")).toContainText("não gravei por cima");
   expect((await drafts(page)).map((draft: { content: string }) => draft.content)).toEqual(["Reescrevi tudo aqui."]);
   await button(page, "Guardar como outro rascunho").click();
   await expect.poll(async () => (await drafts(page)).length).toBe(2);
+});
+
+test("se o rascunho foi apagado, o post volta a poder ser guardado", async ({ page }) => {
+  await open(page);
+  await button(page, "Escrever post").click();
+  await button(page, "Guardar em Rascunhos").click();
+  await expect(page.getByText("Guardado em Rascunhos", { exact: true })).toBeVisible();
+  await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), drafts: [] })), workspaceKey);
+  await page.reload();
+  await expect(page.getByText("Ainda não guardado em Rascunhos")).toBeVisible();
+  await expect(page.getByLabel("Parágrafo em Objetivo")).toHaveValue(project.goal);
+  await button(page, "Guardar em Rascunhos").click();
+  await expect.poll(async () => (await drafts(page)).length).toBe(1);
 });
 
 test("o rascunho já aberto acompanha o que o post guarda de novo", async ({ page }) => {
@@ -121,6 +135,21 @@ test("reservar horário: a tarefa e o compromisso são uma linha só no Hoje", a
   await expect(page.getByText("Tarefa feita. O horário de hoje, 10:30, continua na agenda.")).toBeVisible();
   await expect(row).toHaveCount(1);
   await expect(row.getByRole("button", { name: "Desmarcar Medir a glicose" })).toBeVisible();
+});
+
+test("tarefa atrasada com horário hoje fica na hora dela, com o aviso", async ({ page }) => {
+  await page.addInitScript(
+    ([key, late]) => localStorage.setItem(key, late),
+    [workspaceKey, JSON.stringify({ tasks: [{ ...task, due_date: "2026-10-05" }], notes: [], links: [], habits: [], habitLogs: [], drafts: [] })],
+  );
+  await open(page);
+  await button(page, "Reservar horário").click();
+  await button(page, "hoje 10:30").click();
+  await page.getByRole("link", { name: "Hoje", exact: true }).filter({ visible: true }).click();
+  const row = page.getByRole("region", { name: "Lista de hoje" }).getByRole("listitem").filter({ hasText: "Medir a glicose" });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("atrasada · seg 5");
+  await expect(row.getByRole("link", { name: "Abrir no Google: 10:30" })).toBeVisible();
 });
 
 test("sem a agenda conectada, explica e oferece os dois caminhos", async ({ page }) => {

@@ -246,10 +246,12 @@ function taskEntry(task: AdminTask, day: string, meta: string | undefined, lateF
 }
 
 /** A tarefa no horário reservado para ela: o título é o da tarefa, a hora é a do Google. */
-function reservedEntry(task: AdminTask, event: LiveEvent, meta: string | undefined): CalendarEntry {
+function reservedEntry(task: AdminTask, event: LiveEvent, meta: string | undefined, today: string): CalendarEntry {
+  const due = task.due_date;
+  const late = task.status !== "done" && due && due < today && due <= event.day ? due : undefined;
   const { time, endTime } = googleEntry(event);
   return {
-    ...taskEntry(task, event.day, meta),
+    ...taskEntry(task, event.day, meta, late),
     key: `g:${event.id}`,
     label: time ? `${time} ${task.title}` : task.title,
     time,
@@ -349,7 +351,7 @@ export function buildCalendar(input: CalendarInput, from: string, to: string): C
   for (const event of input.google) {
     const task = event.taskId ? tasksById.get(event.taskId) : undefined;
     if (task) reserved.add(`${task.id}:${event.day}`);
-    add(task ? reservedEntry(task, event, projectsByTask.get(task.id)) : googleEntry(event));
+    add(task ? reservedEntry(task, event, projectsByTask.get(task.id), input.today) : googleEntry(event));
   }
   for (const task of input.tasks) {
     const day = taskDay(task);
@@ -492,7 +494,7 @@ export function dayAgenda(input: CalendarInput, day: string): DayAgenda {
     const task = event.taskId ? tasksById.get(event.taskId) : undefined;
     if (!task) items.push(googleEntry(event));
     else if (task.status !== "done" || !reserved.has(task.id)) {
-      (task.status === "done" ? done : items).push(reservedEntry(task, event, projectsByTask.get(task.id)));
+      (task.status === "done" ? done : items).push(reservedEntry(task, event, projectsByTask.get(task.id), input.today));
       reserved.add(task.id);
     }
   }

@@ -10,7 +10,9 @@ agenda principal. Depois disso:
   o compromisso fica o dia inteiro);
 - num **projeto**, a tarefa de agora tem **Reservar horário**: três horários
   livres da agenda, e um toque cria o compromisso. No Hoje, a tarefa e o
-  horário reservado viram uma linha só. O painel nunca muda nem apaga
+  horário reservado viram uma linha só (um compromisso criado por **Outro horário
+  no Google** fica separado; para trocar a hora, reserve e mude no Google).
+  O painel nunca muda nem apaga
   compromissos: isso é no Google.
 
 A conexão fica guardada neste navegador, num cookie cifrado que só o servidor

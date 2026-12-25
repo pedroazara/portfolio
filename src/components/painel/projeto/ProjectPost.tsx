@@ -61,6 +61,29 @@ export default function ProjectPost({ project, state: [draft, setDraft], today, 
     change(latest.current.blocks.map((block) => (block.id === id ? { ...block, ...patch } : block)));
 
   const entries = newestFirst(project.updates).reverse();
+  // O rascunho pode ter sido apagado ou continuado em Rascunhos desde a última vez.
+  const [editedThere, setEditedThere] = useState(false);
+  useEffect(() => {
+    const id = draft.draftId;
+    if (!id) return;
+    let alive = true;
+    listDrafts().then(
+      (list) => {
+        const { draft: now, blocks: current } = latest.current;
+        if (!alive || now.draftId !== id) return;
+        const found = list.find((item) => item.id === id);
+        if (found) return setEditedThere(found.content !== now.saved);
+        const value = { blocks: current };
+        latest.current.draft = value;
+        setDraft(value);
+      },
+      () => undefined, // Sem resposta não dá para saber: fica como está, e o Guardar confere de novo.
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const used = new Set(blocks.map((block) => block.from));
   const decisions = entries.filter((entry) => entry.kind === "decision" && !used.has(entry.id));
   const pull = (list: typeof entries) => change([...latest.current.blocks, ...list.map((entry) => blockFrom(entry, crypto.randomUUID()))]);
@@ -103,6 +126,7 @@ export default function ProjectPost({ project, state: [draft, setDraft], today, 
       const value = { ...latest.current.draft, blocks: latest.current.blocks, draftId: stored.id, saved: text };
       latest.current.draft = value;
       setDraft(value);
+      setEditedThere(false);
     } catch (cause) {
       setError(`${errorMessage(cause, "Não deu para guardar.")} Seu texto continua aqui.`);
     } finally {
@@ -111,7 +135,7 @@ export default function ProjectPost({ project, state: [draft, setDraft], today, 
   };
 
   const inDrafts = Boolean(draft.draftId);
-  const current = inDrafts && draft.saved === text;
+  const current = inDrafts && draft.saved === text && !editedThere;
   return (
     <div className="pn-cad">
       <div className="pn-detail-bar">
@@ -127,7 +151,7 @@ export default function ProjectPost({ project, state: [draft, setDraft], today, 
           Post: {project.title}
         </h1>
         <p className="pn-cad-post-state">
-          <span role="status">{current ? "Guardado em Rascunhos" : inDrafts ? "Mudou depois de guardar" : "Ainda não guardado em Rascunhos"}</span>
+          <span role="status">{current ? "Guardado em Rascunhos" : editedThere ? "Você continuou este texto em Rascunhos" : inDrafts ? "Mudou depois de guardar" : "Ainda não guardado em Rascunhos"}</span>
           {inDrafts && (
             <button type="button" className="pn-link" onClick={() => onOpenDraft(draft.draftId!)}>
               Abrir em Rascunhos

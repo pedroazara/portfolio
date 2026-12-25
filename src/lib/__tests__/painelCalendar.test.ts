@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AdminTask } from "../adminToolsService";
 import type { LiveEvent } from "../googleAgendaService";
 import type { AdminWorkspaceProject } from "../workspaceProjectsService";
+import { partesDoDia } from "../painelTempo";
 import { todayKey } from "../dailyUpdates";
 import { SAPE_SCHEDULE, type StudyScheduleItem, type StudySession } from "../studyPlan";
 import {
@@ -334,6 +335,9 @@ describe("tarefa com horário reservado", () => {
       ["10:00", "Tarefa vencida", "tarefa"], ["11:00", "Reunião", "compromisso"], ["12:00", "Tarefa fazendo", "tarefa"], ["14:00", "Tarefa hoje", "tarefa"],
     ]);
     expect(agenda.overdue).toEqual([]);
+    expect(agenda.items.map((entry) => entry.lateFrom)).toEqual(["2026-12-20", undefined, undefined, undefined]);
+    const parts = partesDoDia(agenda.items);
+    expect([parts.atrasadas.length, parts.comHora.length]).toEqual([0, 4]);
     const [grid] = buildCalendar(data, day, day);
     expect(titles(grid.entries)).toEqual(["Tarefa vencida", "Reunião", "Tarefa fazendo", "Tarefa hoje"]);
   });

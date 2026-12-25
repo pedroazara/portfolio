@@ -486,7 +486,15 @@ export default function TodayPage({
             status={task.status === "doing" ? "doing" : undefined}
             meta={entry.meta ? projectNickname(entry.meta) : undefined}
             metaTitle={entry.meta}
-            flag={tempo === "agora" ? <span className="pn-now-flag">agora</span> : undefined}
+            late={Boolean(entry.lateFrom)}
+            flag={
+              entry.lateFrom || tempo === "agora" ? (
+                <>
+                  {tempo === "agora" && <span className="pn-now-flag">agora</span>}
+                  {entry.lateFrom && <span className="pn-flag">{lateLabel(entry.lateFrom, selected)}</span>}
+                </>
+              ) : undefined
+            }
           />
         );
       }

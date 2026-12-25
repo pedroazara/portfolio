@@ -171,7 +171,7 @@ export interface LiveEvent {
   taskId?: string;
 }
 
-/** Marca invisível no compromisso, que só este app do Google enxerga: não aparece no título nem nos detalhes. */
+/** Propriedade privada do compromisso: vale para esta cópia dele, nesta agenda, e não aparece no título nem nos detalhes. */
 const TASK_MARK = "painelTarefa";
 
 const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });

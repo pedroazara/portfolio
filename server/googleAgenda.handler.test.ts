@@ -124,6 +124,26 @@ describe("/api/google-agenda", () => {
     expect(sent).toMatchObject({ summary: "Dentista", start: { date: "2026-10-13" }, end: { date: "2026-10-14" } });
   });
 
+  it("reserva um horário para a tarefa e a reconhece ao reler a agenda", async () => {
+    const token = await connected();
+    google
+      .mockResolvedValueOnce(json({ access_token: "acesso" }))
+      .mockImplementationOnce(async (_url, init) => json({ id: "r1", ...JSON.parse(String(init.body)) }));
+    const created = response();
+    await googleAgenda(
+      request({ action: "create" }, { method: "POST", cookie: `painel_google=${token}`, body: { title: "Medir", date: "2026-10-13", start: "10:00", end: "11:00", taskId: "t-1" } }),
+      created,
+    );
+    const sent = JSON.parse(String(google.mock.calls.at(-1)?.[1]?.body));
+    expect(sent.extendedProperties).toEqual({ private: { painelTarefa: "t-1" } });
+    expect(created.body.event).toMatchObject({ id: "r1", taskId: "t-1" });
+
+    google.mockResolvedValueOnce(json({ access_token: "acesso" })).mockResolvedValueOnce(json({ items: [{ id: "r1", ...sent }] }));
+    const list = response();
+    await googleAgenda(request({ action: "events", from: "2026-10-11", to: "2026-10-17" }, { cookie: `painel_google=${token}` }), list);
+    expect(list.body.events).toEqual([expect.objectContaining({ id: "r1", taskId: "t-1", day: "2026-10-13" })]);
+  });
+
   it("pede para conectar de novo quando o Google revoga o acesso", async () => {
     const token = await connected();
     google.mockResolvedValueOnce(json({ error: "invalid_grant" }, 400));
