@@ -105,6 +105,9 @@ async function openProject(page: Page) {
   await page.goto(`/admin/painel/projetos?dev&item=${projectId}`);
   await expect(page.getByRole("heading", { level: 1, name: project.title, exact: true })).toBeVisible();
 }
+const column = (page: Page, name: string) =>
+  page.getByRole("region", { name: "Quadro", exact: true }).getByRole("region", { name, exact: true });
+const agora = (page: Page) => page.getByRole("region", { name: "Agora", exact: true });
 const tasksRegion = (page: Page) => page.getByRole("region", { name: "Tarefas do projeto", exact: true });
 
 test("a new project gets a dated task, and the list shows name, next task and deadline", async ({ page }) => {
@@ -129,7 +132,8 @@ test("a new project gets a dated task, and the list shows name, next task and de
   await page.getByRole("button", { name: "OK", exact: true }).click();
   await expect(tasksRegion(page).getByRole("button", { name: /^Data da nova tarefa: / })).toBeVisible();
   await tasksRegion(page).getByRole("button", { name: "Adicionar", exact: true }).click();
-  const item = tasksRegion(page).getByRole("listitem").filter({ hasText: "Calibrar a célula de carga" });
+  // A única tarefa é a da vez: fica no pé do caderno.
+  const item = agora(page).filter({ hasText: "Calibrar a célula de carga" });
   await expect(item).toContainText("sex 9");
   const [record] = await projectRecords(page);
   const [task] = (await workspaceRecords(page)).tasks;
@@ -145,9 +149,9 @@ test("a new project gets a dated task, and the list shows name, next task and de
   await row.click();
   await item.getByRole("button", { name: "Concluir Calibrar a célula de carga", exact: true }).click();
   await expect.poll(async () => (await workspaceRecords(page)).tasks[0].status).toBe("done");
-  await expect(tasksRegion(page)).toContainText("Nada a fazer.");
-  await tasksRegion(page).getByRole("button", { name: "Feitas (1)", exact: true }).click();
-  await expect(tasksRegion(page).getByRole("button", { name: "Reabrir Calibrar a célula de carga", exact: true })).toBeVisible();
+  await expect(page.getByText("Todas as tarefas feitas.", { exact: true })).toBeVisible();
+  await tasksRegion(page).getByRole("button", { name: "Abrir quadro", exact: true }).click();
+  await expect(column(page, "Feitas").getByRole("button", { name: "Reabrir Calibrar a célula de carga", exact: true })).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "← Projetos", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Sensor de café/ })).toContainText("Sem próxima tarefa");
@@ -181,7 +185,8 @@ test("linking, unlinking and deleting a project preserve the original notes, lin
   );
   await page.getByRole("button", { name: "Desvincular link Manual do sensor", exact: true }).click();
   await expect(links).not.toContainText("Manual do sensor");
-  await page.getByRole("button", { name: "Excluir projeto Bancada de espectroscopia", exact: true }).click();
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
+  await page.getByRole("dialog", { name: "Editar projeto", exact: true }).getByRole("button", { name: "Excluir projeto", exact: true }).click();
   await page
     .getByRole("dialog", { name: "Excluir este projeto?", exact: true })
     .getByRole("button", { name: "Excluir projeto", exact: true })
@@ -222,23 +227,22 @@ test("the next task skips removed and completed tasks, and a task opens right in
   const row = page.getByRole("button", { name: /^Bancada de espectroscopia/ });
   await expect(row).toContainText("Medir a resposta do sensor");
   await row.click();
-  const open = tasksRegion(page).getByRole("listitem");
-  await expect(open).toHaveCount(1);
-  await expect(open).toContainText("Medir a resposta do sensor");
-  await expect(tasksRegion(page).getByRole("button", { name: "Feitas (1)", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await expect(agora(page)).toContainText("Medir a resposta do sensor");
+  await expect(tasksRegion(page).getByRole("listitem")).toHaveCount(0);
 
-  await tasksRegion(page).getByRole("button", { name: "Medir a resposta do sensor", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Tarefa", exact: true });
-  await expect(dialog.getByLabel("Título", { exact: true })).toHaveValue("Medir a resposta do sensor");
-  await expect(dialog.getByRole("combobox", { name: "Projeto", exact: true })).toHaveValue(projectId);
+  const before = await workspaceRecords(page);
+  await agora(page).getByRole("button", { name: "Medir a resposta do sensor", exact: true }).click();
+  const card = page.getByRole("group", { name: "Tarefa Medir a resposta do sensor", exact: true });
+  await expect(card.getByLabel("Título", { exact: true })).toHaveValue("Medir a resposta do sensor");
   await expect(page).toHaveURL(/\/admin\/painel\/projetos/);
-  await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
-  // Fechar deixa você no projeto.
+  await card.getByRole("button", { name: "Fechar tarefa", exact: true }).click();
+  // Fechar deixa você no projeto, e só abrir não grava nada.
   await expect(page.getByRole("heading", { level: 1, name: project.title, exact: true })).toBeVisible();
+  expect(await workspaceRecords(page)).toEqual(before);
 
   await openProject(page);
-  await tasksRegion(page).getByRole("button", { name: "Concluir Medir a resposta do sensor", exact: true }).click();
-  await expect(tasksRegion(page)).toContainText("Nada a fazer.");
+  await agora(page).getByRole("button", { name: "Concluir Medir a resposta do sensor", exact: true }).click();
+  await expect(page.getByText("Todas as tarefas feitas.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "← Projetos", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Bancada de espectroscopia/ })).toContainText("Sem próxima tarefa");
   expect((await projectRecords(page))[0].status).toBe("active");
@@ -274,12 +278,119 @@ test("a failed project link can retry without creating a duplicate task", async 
 test("unlinking a task keeps it in Ideias", async ({ page }) => {
   await seed(page);
   await openProject(page);
-  await tasksRegion(page).getByRole("button", { name: "Desvincular tarefa Medir a resposta do sensor", exact: true }).click();
-  await expect(tasksRegion(page)).toContainText("Nada a fazer.");
+  await agora(page).getByRole("button", { name: "Medir a resposta do sensor", exact: true }).click();
+  await page.getByRole("button", { name: "Tirar Medir a resposta do sensor do projeto", exact: true }).click();
+  await expect(agora(page)).toHaveCount(0);
   const [record] = await projectRecords(page);
   expect(record.task_ids).toEqual(["task-calibrate"]);
   expect(record.next_task_id).toBeNull();
   expect((await workspaceRecords(page)).tasks).toHaveLength(2);
+});
+
+test("the open card saves as he types, and an unsaved step survives leaving the project", async ({ page }) => {
+  await seed(page);
+  await openProject(page);
+  await agora(page).getByRole("button", { name: "Medir a resposta do sensor", exact: true }).click();
+  const card = page.getByRole("group", { name: /^Tarefa Medir a resposta/ });
+  const step = card.getByRole("textbox", { name: "Novo passo ou link", exact: true });
+  await step.fill("Ligar a fonte");
+  await step.press("Enter");
+  await expect(card.getByRole("checkbox", { name: "Ligar a fonte", exact: true })).toBeVisible();
+  await step.fill("https://example.org/manual");
+  await step.press("Enter");
+  await expect(card.getByRole("link", { name: "example.org/manual", exact: true })).toBeVisible();
+  const text = card.getByRole("textbox", { name: "Objetivo ou detalhes", exact: true });
+  const own = await text.inputValue();
+  await text.fill(`${own} Mais isto.`.trim());
+  await card.getByRole("textbox", { name: "Título", exact: true }).fill("Medir a resposta em 5 V");
+  await step.fill("Passo pela metade");
+  // Sai sem fechar o cartão nem esperar gravar.
+  await page.getByRole("button", { name: "← Projetos", exact: true }).click();
+  const saved = async () => (await workspaceRecords(page)).tasks.find((task: { id: string }) => task.id === "task-measure");
+  await expect.poll(async () => (await saved()).title).toBe("Medir a resposta em 5 V");
+  expect((await saved()).notes).toBe(`${`${own} Mais isto.`.trim()}\n- [ ] Ligar a fonte\nhttps://example.org/manual`);
+
+  await openProject(page);
+  await agora(page).getByRole("checkbox", { name: "Ligar a fonte", exact: true }).click();
+  await expect.poll(async () => (await saved()).notes).toContain("- [x] Ligar a fonte\nhttps://example.org/manual");
+  await agora(page).getByRole("button", { name: "Medir a resposta em 5 V", exact: true }).click();
+  await expect(step).toHaveValue("Passo pela metade");
+});
+
+test("finishing a task asks what came out of it, and the answer goes to the notebook", async ({ page }) => {
+  await seed(page);
+  await openProject(page);
+  await agora(page).getByRole("button", { name: "Concluir Medir a resposta do sensor", exact: true }).click();
+  const answer = page.getByRole("textbox", { name: "O que deu em Medir a resposta do sensor?", exact: true });
+  await expect(answer).toBeFocused();
+  await answer.fill("Ruído de 2 mV.");
+  await answer.press("Enter");
+  await expect(answer).toHaveCount(0);
+  const sheet = page.getByRole("region", { name: "Caderno", exact: true });
+  await expect(sheet).toContainText("Ruído de 2 mV.");
+  const [saved] = await projectRecords(page);
+  expect(saved.updates.at(-1)).toMatchObject({
+    body: "Medir a resposta do sensor: Ruído de 2 mV.",
+    task_title: "Medir a resposta do sensor",
+    kind: "progress",
+  });
+});
+
+test("the board drags between columns, writes only the moved task, and Back closes only the board", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await seed(page);
+  await page.goto("/admin/painel/projetos?dev");
+  await page.getByRole("button", { name: /^Bancada de espectroscopia/ }).click();
+  await tasksRegion(page).getByRole("button", { name: "Abrir quadro", exact: true }).click();
+  await expect(page).toHaveURL(/vista=quadro/);
+  const card = page.locator('[data-task="task-measure"]');
+  await expect(column(page, "A fazer")).toContainText("Medir a resposta do sensor");
+  const others = async () => (await workspaceRecords(page)).tasks.filter((task: { id: string }) => task.id !== "task-measure");
+  const before = await others();
+  const drag = async (to: string) => {
+    const from = (await card.boundingBox())!;
+    const target = (await column(page, to).boundingBox())!;
+    await page.mouse.move(from.x + from.width - 12, from.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width + 20, from.y + 20, { steps: 4 });
+    await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+    await expect(column(page, to)).toHaveAttribute("data-over", "true");
+    await page.mouse.up();
+  };
+  const status = async () => (await workspaceRecords(page)).tasks.find((task: { id: string }) => task.id === "task-measure").status;
+  await drag("Fazendo");
+  await expect(column(page, "Fazendo")).toContainText("Medir a resposta do sensor");
+  await expect.poll(status).toBe("doing");
+  await drag("Feitas");
+  await expect.poll(status).toBe("done");
+  await expect(column(page, "Feitas").getByRole("textbox", { name: "O que deu em Medir a resposta do sensor?", exact: true })).toBeVisible();
+  await page.getByRole("status").filter({ hasText: "Tarefa feita" }).getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect.poll(status).toBe("doing");
+  expect(await others()).toEqual(before);
+
+  // Voltar fecha o quadro; de novo, volta para a lista.
+  await page.goBack();
+  await expect(page.getByRole("region", { name: "Quadro", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: project.title, exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projetos");
+});
+
+test("on a phone the board shows one column and moves the task with buttons", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page);
+  await page.goto(`/admin/painel/projetos?dev&item=${projectId}&vista=quadro`);
+  await page.getByRole("button", { name: "A fazer 1", exact: true }).click();
+  await column(page, "A fazer").getByRole("button", { name: "Medir a resposta do sensor", exact: true }).click();
+  await page.getByRole("group", { name: "Mover para", exact: true }).getByRole("button", { name: "Fazendo", exact: true }).click();
+  await page.getByRole("button", { name: "Fazendo 1", exact: true }).click();
+  await expect(column(page, "Fazendo")).toContainText("Medir a resposta do sensor");
+  await expect(column(page, "A fazer")).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // Aberto pelo endereço, fechar fica no projeto.
+  await page.getByRole("button", { name: "Fechar quadro", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: project.title, exact: true })).toBeVisible();
+  await expect(page).not.toHaveURL(/vista=/);
 });
 
 test("unavailable project storage preserves data and does not block other workspace tools", async ({ page }) => {

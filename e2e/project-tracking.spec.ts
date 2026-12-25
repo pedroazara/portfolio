@@ -59,14 +59,16 @@ test.afterEach(async ({ page }) => expect(requests.get(page)).toEqual([]));
 
 const records = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "[]"), projectKey);
 const tasks = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "{}").tasks || [], workspaceKey);
-const registro = (page: Page) => page.getByRole("region", { name: "Registro", exact: true });
+const caderno = (page: Page) => page.getByRole("region", { name: "Caderno", exact: true });
+const historico = (page: Page) => page.getByRole("region", { name: "Histórico", exact: true });
+const agora = (page: Page) => page.getByRole("region", { name: "Agora", exact: true });
 
 async function open(page: Page) {
   await page.goto(`/admin/painel/projetos?dev&item=${project.id}`);
   await expect(page.getByRole("heading", { level: 1, name: project.title, exact: true })).toBeVisible();
 }
 
-test("the old checklist shows read-only, folded; pending items become dated tasks and done ones go to Registro", async ({ page }) => {
+test("the old checklist shows read-only, folded; pending items become dated tasks and done ones go to the notebook", async ({ page }) => {
   await open(page);
   const toggle = page.getByRole("button", { name: "Checklist antigo (3)", exact: true });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -74,15 +76,15 @@ test("the old checklist shows read-only, folded; pending items become dated task
   const legacy = page.getByRole("region", { name: "Checklist antigo (3)", exact: true });
   await expect(legacy).toContainText("Etapa: Protótipo montado");
   await expect(legacy).toContainText("Testar a leitura do sensor");
-  await expect(legacy).toContainText("Os itens feitos vão para o Registro.");
+  await expect(legacy).toContainText("Os itens feitos vão para o caderno.");
   await expect(legacy.getByRole("checkbox")).toHaveCount(0);
   await legacy.getByRole("button", { name: "Mover para tarefas", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "2 itens viraram tarefas · 1 feito foi para o Registro" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "2 itens viraram tarefas · 1 feito foi para o caderno" })).toBeVisible();
 
   await expect.poll(async () => (await records(page))[0].checklist_items).toEqual([]);
   const [saved] = await records(page);
   expect(saved.milestones).toEqual([]);
-  // O item já feito não vira tarefa "feita hoje": vira uma linha do Registro.
+  // O item já feito não vira tarefa "feita hoje": vira uma linha do caderno.
   const created = await tasks(page);
   expect(created.map((task: { title: string; due_date: string | null; status: string }) => [task.title, task.due_date, task.status])).toEqual([
     ["Protótipo montado", "2026-10-20", "todo"],
@@ -93,10 +95,11 @@ test("the old checklist shows read-only, folded; pending items become dated task
     ["blocker", "O sensor satura acima de 40 °C."],
     ["progress", "Do checklist antigo, já feito: Soldar os conectores."],
   ]);
-  await expect(registro(page)).toContainText("Do checklist antigo, já feito: Soldar os conectores.");
+  await expect(caderno(page)).toContainText("Do checklist antigo, já feito: Soldar os conectores.");
   await expect(page.getByRole("button", { name: /^Checklist antigo/ })).toHaveCount(0);
-  const list = page.getByRole("region", { name: "Tarefas do projeto", exact: true }).getByRole("listitem");
-  await expect(list).toHaveText([/Testar a leitura do sensor/, /Protótipo montado/]);
+  // A primeira por data é a da vez; a outra vem depois.
+  await expect(agora(page)).toContainText("Testar a leitura do sensor");
+  await expect(page.getByRole("region", { name: "Tarefas do projeto", exact: true }).getByRole("listitem")).toHaveText([/Protótipo montado/]);
 });
 
 test("if the checklist save fails after the tasks exist, a retry in another tab does not duplicate them", async ({ page }) => {
@@ -142,7 +145,7 @@ test("if the checklist save fails after the tasks exist, a retry in another tab 
   await other.close();
 });
 
-test("a task opens in its own dialog inside the project, and the Data menu dates it there", async ({ page }) => {
+test("a task opens in place inside the project, and the Data menu dates it there", async ({ page }) => {
   await page.addInitScript((key) => {
     const saved = JSON.parse(localStorage.getItem(key)!);
     if (saved.length > 1) return;
@@ -159,7 +162,7 @@ test("a task opens in its own dialog inside the project, and the Data menu dates
     localStorage.setItem(key, JSON.stringify(saved));
   }, workspaceKey);
   await open(page);
-  const region = page.getByRole("region", { name: "Tarefas do projeto", exact: true });
+  const region = agora(page);
   // Atrasada: o botão Data diz "atrasada · seg 5"; o menu não oferece dias passados.
   await region.getByRole("button", { name: "Data de Calibrar o termopar: atrasada · seg 5", exact: true }).click();
   const menu = page.getByRole("menu", { name: "Data de Calibrar o termopar", exact: true });
@@ -168,13 +171,12 @@ test("a task opens in its own dialog inside the project, and the Data menu dates
   await expect(page.getByRole("status").filter({ hasText: "Tarefa para sex 9" })).toBeVisible();
   await expect.poll(async () => (await tasks(page))[0].due_date).toBe("2026-10-09");
 
-  // O título abre o diálogo aqui mesmo; mudar o projeto liga no novo e tira do antigo.
+  // O título abre a tarefa aqui mesmo; mudar o projeto liga no novo e tira do antigo.
   await region.getByRole("button", { name: "Calibrar o termopar", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/painel\/projetos/);
-  const dialog = page.getByRole("dialog", { name: "Tarefa", exact: true });
-  await dialog.getByRole("combobox", { name: "Projeto", exact: true }).selectOption("outro");
-  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(dialog).toHaveCount(0);
+  const card = page.getByRole("group", { name: "Tarefa Calibrar o termopar", exact: true });
+  await card.getByRole("combobox", { name: "Projeto", exact: true }).selectOption("outro");
+  await expect(card).toHaveCount(0);
   await expect.poll(async () => (await records(page)).map((item: { id: string; task_ids: string[] }) => [item.id, item.task_ids])).toEqual([
     [project.id, []],
     ["outro", ["t1"]],
@@ -200,27 +202,31 @@ test("a project without old checklist items shows no checklist at all", async ({
   await expect(page.getByRole("button", { name: /^Checklist antigo/ })).toHaveCount(0);
 });
 
-test("Registro adds, edits and resolves entries and survives a reload", async ({ page }) => {
+test("the notebook adds, edits and resolves entries and survives a reload", async ({ page }) => {
   await open(page);
-  const log = registro(page);
-  await log.getByRole("textbox", { name: "O que aconteceu?", exact: true }).fill("Troquei o resistor de pull-up.");
-  await log.getByRole("button", { name: "Registrar", exact: true }).click();
-  await expect(log.getByRole("listitem").first()).toContainText("Troquei o resistor de pull-up.");
-  await expect(log.getByRole("textbox", { name: "O que aconteceu?", exact: true })).toHaveValue("");
+  const sheet = caderno(page);
+  await expect(sheet).toContainText("Travado desde");
+  await sheet.getByRole("textbox", { name: "O que aconteceu?", exact: true }).fill("Troquei o resistor de pull-up.");
+  await sheet.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(sheet.getByRole("paragraph").first()).toHaveText("Troquei o resistor de pull-up.");
+  await expect(sheet.getByRole("textbox", { name: "O que aconteceu?", exact: true })).toHaveValue("");
 
-  await log.getByRole("button", { name: "Marcar como resolvido", exact: true }).click();
-  await expect(log).toContainText("Impedimento resolvido");
-  await expect(log.getByRole("button", { name: "Reabrir impedimento", exact: true })).toBeVisible();
+  // O impedimento aberto continua na folha até ser resolvido; aí vai para o Histórico.
+  await expect(sheet).toContainText("O sensor satura acima de 40 °C.");
+  await sheet.getByRole("button", { name: "Resolver", exact: true }).click();
+  await expect(historico(page)).toContainText("Impedimento resolvido");
+  await expect(historico(page).getByRole("button", { name: "Reabrir", exact: true })).toBeVisible();
+  await expect(sheet).not.toContainText("O sensor satura");
 
-  await log.getByRole("button", { name: "Editar registro: Troquei o resistor de pull-up.", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Editar registro", exact: true });
-  await dialog.getByRole("textbox", { name: "O que aconteceu?", exact: true }).fill("Troquei o resistor de pull-up por um de 4,7 kΩ.");
-  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(dialog).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Editar registro: Troquei o resistor de pull-up.", exact: true }).click();
+  const field = sheet.getByRole("textbox", { name: "Editar anotação", exact: true });
+  await field.fill("Troquei o resistor de pull-up por um de 4,7 kΩ.");
+  await field.press("Enter");
+  await expect(field).toHaveCount(0);
 
   await page.reload();
-  await expect(registro(page)).toContainText("Troquei o resistor de pull-up por um de 4,7 kΩ.");
-  await expect(registro(page).getByRole("button", { name: "Reabrir impedimento", exact: true })).toBeVisible();
+  await expect(caderno(page)).toContainText("Troquei o resistor de pull-up por um de 4,7 kΩ.");
+  await expect(historico(page).getByRole("button", { name: "Reabrir", exact: true })).toBeVisible();
   const [saved] = await records(page);
   expect(saved.updates.map((entry: { body: string }) => entry.body)).toEqual([
     "O sensor satura acima de 40 °C.",
@@ -228,9 +234,65 @@ test("Registro adds, edits and resolves entries and survives a reload", async ({
   ]);
 });
 
+test("decisions and blockers are saved with their kind, in a row, and a deleted entry comes back with Desfazer", async ({ page }) => {
+  await open(page);
+  const sheet = caderno(page);
+  const field = sheet.getByRole("textbox", { name: "O que aconteceu?", exact: true });
+  await sheet.getByRole("button", { name: "Decisão", exact: true }).click();
+  await field.fill("Fica o laser verde.");
+  await field.press("Enter");
+  await expect(sheet).toContainText("Última decisão");
+  await expect(field).toHaveValue("");
+  await sheet.getByRole("button", { name: "Impedimento", exact: true }).click();
+  await field.fill("Falta a fonte.\nChega na sexta.");
+  await field.press("Enter");
+  await expect(sheet).toContainText("Falta a fonte.");
+  await expect(field).toHaveValue("");
+  const kinds = async () => (await records(page))[0].updates.map((entry: { kind: string; body: string }) => [entry.kind, entry.body]);
+  const all = [
+    ["blocker", "O sensor satura acima de 40 °C."],
+    ["decision", "Fica o laser verde."],
+    ["blocker", "Falta a fonte.\nChega na sexta."],
+  ];
+  expect(await kinds()).toEqual(all);
+
+  await historico(page).getByRole("button", { name: "Editar registro: Fica o laser verde.", exact: true }).click();
+  await historico(page).getByRole("button", { name: "Apagar", exact: true }).click();
+  await expect.poll(kinds).toHaveLength(2);
+  await page.getByRole("status").filter({ hasText: "Anotação apagada" }).getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect.poll(async () => (await kinds()).sort()).toEqual([...all].sort());
+});
+
+test("text left in the notebook is still there after leaving the project", async ({ page }) => {
+  await open(page);
+  const field = caderno(page).getByRole("textbox", { name: "O que aconteceu?", exact: true });
+  await field.fill("Ainda não terminei de escrever");
+  await page.getByRole("button", { name: "← Projetos", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projetos");
+  await open(page);
+  await expect(field).toHaveValue("Ainda não terminei de escrever");
+  expect((await records(page))[0].updates).toHaveLength(1);
+});
+
+test("a pasted address goes to Links, or stays as an entry if he prefers", async ({ page }) => {
+  await open(page);
+  const sheet = caderno(page);
+  const field = sheet.getByRole("textbox", { name: "O que aconteceu?", exact: true });
+  await field.fill("https://example.org/artigo");
+  await sheet.getByRole("button", { name: "Guardar nos links", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Links do projeto", exact: true })).toContainText("example.org");
+  await expect(field).toHaveValue("");
+  expect((await records(page))[0].updates).toHaveLength(1);
+  await field.fill("https://example.org/outro");
+  await sheet.getByRole("button", { name: "Guardar como anotação", exact: true }).click();
+  await sheet.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect.poll(async () => (await records(page))[0].updates.at(-1).body).toBe("https://example.org/outro");
+  expect((await records(page))[0].link_ids).toHaveLength(1);
+});
+
 test("a failed save keeps the text and the retry does not duplicate", async ({ page }) => {
   await open(page);
-  const log = registro(page);
+  const log = caderno(page);
   const field = log.getByRole("textbox", { name: "O que aconteceu?", exact: true });
   await field.fill("Não perder este registro");
   await page.evaluate((key) => {
@@ -244,18 +306,18 @@ test("a failed save keeps the text and the retry does not duplicate", async ({ p
       return original.call(this, name, value);
     };
   }, projectKey);
-  await log.getByRole("button", { name: "Registrar", exact: true }).click();
+  await log.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(log.getByRole("alert")).toContainText("dados anteriores foram preservados");
   await expect(field).toHaveValue("Não perder este registro");
   expect((await records(page))[0].updates).toHaveLength(1);
-  await log.getByRole("button", { name: "Registrar", exact: true }).click();
+  await log.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(field).toHaveValue("");
   expect((await records(page))[0].updates).toHaveLength(2);
 });
 
 test("a conflict keeps the draft and merges the entry written in another session", async ({ page }) => {
   await open(page);
-  const log = registro(page);
+  const log = caderno(page);
   const field = log.getByRole("textbox", { name: "O que aconteceu?", exact: true });
   await field.fill("Registro desta sessão");
   await page.evaluate((key) => {
@@ -267,12 +329,13 @@ test("a conflict keeps the draft and merges the entry written in another session
     ];
     localStorage.setItem(key, JSON.stringify(saved));
   }, projectKey);
-  await log.getByRole("button", { name: "Registrar", exact: true }).click();
+  await log.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(log.getByRole("alert")).toContainText("alterado");
   await log.getByRole("button", { name: "Recarregar dados", exact: true }).click();
   await expect(field).toHaveValue("Registro desta sessão");
+  // Mais novo que o impedimento: vira a frase da folha.
   await expect(log).toContainText("Registro de outra sessão");
-  await log.getByRole("button", { name: "Registrar", exact: true }).click();
+  await log.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(field).toHaveValue("");
   expect((await records(page))[0].updates.map((entry: { body: string }) => entry.body)).toEqual([
     "O sensor satura acima de 40 °C.",
@@ -283,21 +346,23 @@ test("a conflict keeps the draft and merges the entry written in another session
 
 test("an entry deleted in another session is not silently recreated by an edit", async ({ page }) => {
   await open(page);
-  await registro(page).getByRole("button", { name: "Editar registro: O sensor satura acima de 40 °C.", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Editar registro", exact: true });
-  await dialog.getByRole("textbox", { name: "O que aconteceu?", exact: true }).fill("Texto novo");
+  await caderno(page).getByRole("button", { name: "Editar registro: O sensor satura acima de 40 °C.", exact: true }).click();
+  const sheet = caderno(page);
+  const field = sheet.getByRole("textbox", { name: "Editar anotação", exact: true });
+  const save = sheet.locator("form", { has: page.getByRole("textbox", { name: "Editar anotação", exact: true }) }).getByRole("button", { name: "Guardar", exact: true });
+  await field.fill("Texto novo");
   await page.evaluate((key) => {
     const saved = JSON.parse(localStorage.getItem(key)!);
     saved[0].updated_at = new Date(Date.now() + 1000).toISOString();
     saved[0].updates = [];
     localStorage.setItem(key, JSON.stringify(saved));
   }, projectKey);
-  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(dialog.getByRole("alert")).toContainText("alterado");
-  await dialog.getByRole("button", { name: "Recarregar dados", exact: true }).click();
-  await expect(dialog.getByRole("textbox", { name: "O que aconteceu?", exact: true })).toHaveValue("Texto novo");
-  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(dialog.getByRole("alert")).toContainText("excluído em outra sessão");
+  await save.click();
+  await expect(sheet.getByRole("alert")).toContainText("alterado");
+  await sheet.getByRole("button", { name: "Recarregar dados", exact: true }).click();
+  await expect(field).toHaveValue("Texto novo");
+  await save.click();
+  await expect(sheet.getByRole("alert")).toContainText("excluído em outra sessão");
   expect((await records(page))[0].updates).toEqual([]);
 });
 
@@ -309,19 +374,22 @@ for (const width of [320, 1440]) {
       await open(page);
       await page.getByRole("button", { name: "Checklist antigo (3)", exact: true }).click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      for (const [button, dialogName] of [
-        ["Editar", "Editar projeto"],
-        ["Editar registro: O sensor satura acima de 40 °C.", "Editar registro"],
-        ["Excluir projeto Bancada de validação", "Excluir este projeto?"],
-      ]) {
-        await page.getByRole("button", { name: button, exact: true }).click();
-        const dialog = page.getByRole("dialog", { name: dialogName, exact: true });
+      const fits = async (dialog: ReturnType<Page["getByRole"]>) => {
         const box = await dialog.boundingBox();
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-        await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
-        await expect(dialog).toHaveCount(0);
-      }
+      };
+      await page.getByRole("button", { name: "Editar", exact: true }).click();
+      const editor = page.getByRole("dialog", { name: "Editar projeto", exact: true });
+      await fits(editor);
+      await editor.getByRole("button", { name: "Excluir projeto", exact: true }).click();
+      const removal = page.getByRole("dialog", { name: "Excluir este projeto?", exact: true });
+      await fits(removal);
+      await removal.getByRole("button", { name: "Cancelar", exact: true }).click();
+      await expect(removal).toHaveCount(0);
+      await page.getByRole("button", { name: "Editar registro: O sensor satura acima de 40 °C.", exact: true }).click();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await caderno(page).getByRole("button", { name: "Cancelar", exact: true }).click();
       await page.screenshot({ path: `test-results/tracking-${width}-${dark ? "dark" : "light"}.png`, fullPage: true });
     });
   }

@@ -333,10 +333,10 @@ function Hub({
                 workspaceError={error}
                 requestedId={requestedId}
                 onOpenItem={(target, id) => go(target === "tarefas" ? "ideias" : target, id)}
-                onSelectProject={(id) => {
+                onSelectProject={(id, options) => {
                   navigate(
                     `${path("projetos")}${id ? `?item=${encodeURIComponent(id)}` : ""}`,
-                    { replace: true },
+                    { replace: !options?.push },
                   );
                 }}
               />

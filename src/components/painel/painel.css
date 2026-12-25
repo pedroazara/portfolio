@@ -3040,8 +3040,7 @@ button.pn-check:hover .pn-check-mark {
 
 /* No desktop, Data e Projeto vazios só aparecem com o cartão apontado ou focado. */
 @media (hover: hover) and (pointer: fine) {
-  .pn-task:not(:hover):not(:focus-within) .pn-meta-button:not([data-set]):not([aria-expanded="true"]),
-  .pn-project-task:not(:hover):not(:focus-within) .pn-meta-button:not([data-set]):not([aria-expanded="true"]) {
+  .pn-task:not(:hover):not(:focus-within) .pn-meta-button:not([data-set]):not([aria-expanded="true"]) {
     opacity: 0;
   }
 
@@ -4193,12 +4192,6 @@ button.pn-check:hover .pn-check-mark {
   min-height: 36px;
 }
 
-.pn-detail-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
 /* Lista de projetos: cartões com o acabamento dos cartões do portfólio. */
 .pn-project-list {
   display: grid;
@@ -4420,120 +4413,13 @@ button.pn-check:hover .pn-check-mark {
   container-type: inline-size;
 }
 
-.pn-project-head {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 /* Estado e prazo sobem para o sobretítulo (a ordem de leitura continua a do código). */
-.pn-project-head > .pn-project-meta {
-  order: -1;
-  align-items: center;
-  gap: 4px 16px;
-  margin-bottom: 4px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.04em;
-}
-
-.pn-project-head > .pn-project-meta .pn-project-state {
-  font-size: 12px;
-}
-
 /* O detalhe é leitura: a coluna do texto, como a página de projeto do site. */
-.pn-project-detail {
-  max-width: var(--pn-col-leitura);
-}
-
 /* Os blocos do projeto (tarefas, registro, links) são cartões; o título é o
    rótulo mono com a régua até a borda, sem faixa. */
-.pn-projects > .pn-section:not(.pn-projects-completed) {
-  margin-top: 20px;
-  padding: 14px 16px 8px;
-  border: 1px solid var(--borda);
-  border-radius: 14px;
-  background: var(--superficie);
-}
-
-.pn-projects > .pn-section:not(.pn-projects-completed) > .pn-section-title,
-.pn-projects > .pn-section:not(.pn-projects-completed) > .pn-section-head > .pn-section-title {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 12px;
-  min-height: 20px;
-  margin: 0 0 4px;
-  color: var(--tinta-fraca);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 16px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.pn-projects > .pn-section:not(.pn-projects-completed) > .pn-section-title::after,
-.pn-projects > .pn-section:not(.pn-projects-completed) > .pn-section-head > .pn-section-title::after {
-  flex: 1;
-  height: 1px;
-  background: var(--borda);
-  content: "";
-}
-
-.pn-projects > .pn-section:not(.pn-projects-completed) > .pn-section-head {
-  gap: 12px;
-  margin-bottom: 4px;
-}
-
-.pn-projects > .pn-section:not(.pn-projects-completed) > .pn-section-head > .pn-section-title {
-  margin: 0;
-}
-
-.pn-projects > .pn-section:not(.pn-projects-completed) > .pn-section-head .pn-link {
-  font-size: 13px;
-}
-
-.pn-projects > .pn-section > .pn-quiet {
-  padding: 10px 0 4px;
-}
-
 .pn-projects .pn-project-add {
   margin: 0 -16px -8px;
   padding: 8px 16px 8px 8px;
-}
-
-.pn-projects .pn-log-form {
-  padding-top: 8px;
-}
-
-.pn-project-head .pn-title {
-  margin: 0;
-}
-
-.pn-project-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 12px;
-  margin: 0;
-  color: var(--tinta-fraca);
-  font-size: 13px;
-}
-
-/* O objetivo em serifa, como o subtítulo do blog. */
-.pn-project-goal {
-  max-width: 640px;
-  margin: 8px 0 0;
-  color: var(--tinta-suave);
-  font-family: var(--font-serif);
-  font-size: 18px;
-  line-height: 28px;
-  white-space: pre-line;
-}
-
-.pn-project-goal-empty {
-  align-self: flex-start;
-  font-size: 13px;
 }
 
 .pn-portfolio-line {
@@ -4565,102 +4451,11 @@ button.pn-check:hover .pn-check-mark {
   overflow-wrap: anywhere;
 }
 
-.pn-log-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.pn-log-form textarea,
-.dark .pn-log-form textarea {
-  flex: 1 1 240px;
-  min-width: 0;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px dashed var(--borda-forte) !important;
-  border-radius: 8px;
-  background: transparent !important;
-  color: var(--tinta) !important;
-  font: inherit;
-  resize: vertical;
-}
-
-.pn-log-form textarea:focus,
-.dark .pn-log-form textarea:focus {
-  border-style: solid !important;
-  border-color: var(--acento) !important;
-  outline: none;
-}
-
-.pn-log-form textarea:focus-visible,
-.dark .pn-log-form textarea:focus-visible {
-  outline: 2px solid var(--acento);
-  outline-offset: 1px;
-}
-
-.pn-log {
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pn-log-entry {
-  padding: 8px 0;
-  border-bottom: 1px solid var(--borda-suave);
-}
-
-.pn-log-entry:last-child {
-  border-bottom: 0;
-}
-
-.pn-log-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  color: var(--tinta-fraca);
-  font-size: 12px;
-}
-
-.pn-log-kind {
-  color: var(--acento-tinta);
-  font-weight: 600;
-}
-
-.pn-log-entry[data-resolved] .pn-log-kind {
-  color: var(--tinta-fraca);
-}
-
-.pn-log-actions {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  margin-left: auto;
-}
-
 /* Com mouse, desvincular, lápis e lixeira só aparecem na linha apontada ou com foco; no toque, sempre. */
 @media (hover: hover) and (pointer: fine) {
-  .pn-project-task:not(:hover):not(:focus-within) .pn-item-actions,
-  .pn-projects .pn-link-row:not(:hover):not(:focus-within) .pn-item-actions,
-  .pn-log-entry:not(:hover):not(:focus-within) .pn-log-actions .pn-icon-button {
+    .pn-projects .pn-link-row:not(:hover):not(:focus-within) .pn-item-actions {
     opacity: 0;
   }
-}
-
-.pn-log-body {
-  margin: 4px 0 0;
-  color: var(--tinta);
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
-.pn-log-quote {
-  margin: 0;
-  padding: 8px 12px;
-  border-left: 2px solid var(--borda-forte);
-  color: var(--tinta-suave);
-  white-space: pre-line;
 }
 
 .pn-link-paste {
@@ -4902,13 +4697,6 @@ button.pn-check:hover .pn-check-mark {
 
 /* Detalhe do projeto: a data da tarefa à direita na linha, e o botão de data
    da tarefa nova como os outros botões de ícone (32 px, com borda). */
-.pn-project-task > .pn-task-date {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  padding: 8px 0;
-}
-
 .pn-project-add .pn-icon-button {
   width: auto;
   min-width: 32px;
@@ -4947,4 +4735,951 @@ button.pn-check:hover .pn-check-mark {
 
 .pn-form .pn-field > .pn-menu-anchor {
   position: relative;
+}
+
+/* ------------------------------------------------------------ Projeto aberto: caderno e quadro */
+
+:root {
+  /* As linhas do papel milimetrado: o violeta do site, bem claro. */
+  --pn-pauta: #e4dff6;
+}
+
+.dark {
+  --pn-pauta: #30335a;
+}
+
+.pn-cad .pn-back {
+  margin: 0;
+  min-height: 36px;
+}
+
+.pn-cad-head {
+  margin: 8px 0 16px;
+}
+
+.pn-cad-head > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+}
+
+.pn-cad-head .pn-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 36px;
+  letter-spacing: -0.03em;
+}
+
+.pn-cad-head .pn-mono,
+.pn-cad-column > h2 > .pn-mono {
+  color: var(--tinta-fraca);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.pn-cad-goal {
+  max-width: 68ch;
+  margin: 4px 0 0;
+  color: var(--tinta-suave);
+  font-size: 15px;
+  line-height: 22px;
+  white-space: pre-line;
+}
+
+/* A folha, o que vem depois ao lado, o histórico embaixo da folha. */
+.pn-cad-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px 48px;
+  align-items: start;
+}
+
+@container (min-width: 960px) {
+  .pn-cad-layout:not([data-board]) {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-rows: auto 1fr;
+  }
+
+  .pn-cad-layout:not([data-board]) > .pn-cad-side {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+
+  .pn-cad-layout:not([data-board]) > .pn-cad-history {
+    grid-column: 1;
+  }
+}
+
+.pn-cad-layout[data-board] {
+  gap: 16px;
+}
+
+.pn-cad-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.pn-cad-label > b {
+  color: var(--acento-tinta);
+  font-weight: 500;
+}
+
+.pn-cad-label[data-quiet] > b {
+  color: var(--tinta-fraca);
+}
+
+/* O nome de uma tarefa é texto dele, não uma etiqueta. */
+.pn-cad-label > .pn-cad-task-name {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.pn-cad-label .pn-link {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* --- a folha */
+.pn-cad-sheet {
+  min-width: 0;
+  border: 1px solid var(--borda-forte);
+  border-radius: 16px;
+  background: var(--superficie);
+}
+
+.pn-cad-paper {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 15px 15px 0 0;
+}
+
+.pn-cad-paper:last-child {
+  border-radius: 15px;
+}
+
+.pn-cad-grid {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  color: var(--pn-pauta);
+}
+
+/* O papel clareia atrás do texto, para a linha não atrapalhar a leitura. */
+.pn-cad-paper::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, var(--superficie), color-mix(in srgb, var(--superficie) 62%, transparent) 60%, transparent);
+  content: "";
+  opacity: 0.8;
+}
+
+.pn-cad-open {
+  padding: 22px 32px 6px;
+}
+
+.pn-cad-open-head {
+  display: flex;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 32px;
+}
+
+.pn-cad-open-head > .pn-cad-label {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.pn-cad-open-head > .pn-cad-edit {
+  flex: none;
+  margin: -6px 0 -6px auto;
+}
+
+.pn-cad-phrase {
+  margin: 0;
+  padding-top: 12px;
+  color: var(--tinta);
+  font-family: var(--font-serif);
+  font-size: 56px;
+  line-height: 1.12;
+  letter-spacing: -0.022em;
+  text-shadow: 0 0 5px var(--superficie), 0 0 9px var(--superficie);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.pn-cad-phrase[data-cut] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--linhas, 4);
+}
+
+.pn-cad-phrase .pn-link,
+.pn-cad-entry p .pn-link {
+  display: inline;
+  font: inherit;
+}
+
+/* Campos sem caixa: só a linha embaixo, que engrossa com o foco. */
+.pn-cad textarea,
+.dark .pn-cad textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 0;
+  overflow: hidden;
+  border: 0 !important;
+  border-radius: 0;
+  outline: 0;
+  background: transparent !important;
+  box-shadow: 0 1px var(--borda-forte);
+  color: var(--tinta) !important;
+  caret-color: var(--acento);
+  resize: none;
+  scroll-margin: 80px 0 110px;
+}
+
+.pn-cad textarea:focus,
+.dark .pn-cad textarea:focus {
+  outline: 0;
+  box-shadow: 0 2px var(--acento);
+}
+
+.pn-cad textarea::placeholder {
+  color: var(--tinta-fraca);
+  opacity: 1;
+}
+
+.pn-cad-write {
+  padding: 14px 32px 20px;
+}
+
+.pn-cad-write textarea {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  line-height: 36px;
+}
+
+.pn-cad-write .pn-alert {
+  margin: 12px 0 0;
+}
+
+.pn-cad-kinds {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 6px -10px;
+}
+
+.pn-cad-kinds button {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: var(--tinta-suave);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pn-cad-kinds button:hover {
+  color: var(--acento-tinta);
+}
+
+.pn-cad-kinds button[aria-pressed="true"],
+.pn-cad-move button[aria-pressed="true"] {
+  background: var(--acento-suave);
+  color: var(--acento-tinta);
+}
+
+.pn-cad-write-foot,
+.pn-cad-new-task-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.pn-cad-first,
+.pn-cad-new-task-foot > .pn-link {
+  margin-right: auto;
+}
+
+.pn-cad-goal-field {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.pn-cad-foot {
+  border-top: 1px solid var(--borda-forte);
+}
+
+.pn-cad-foot + .pn-cad-foot {
+  border-top-color: var(--borda);
+}
+
+.pn-cad-blocker,
+.pn-cad-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 32px;
+}
+
+.pn-cad-blocker > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* --- agora */
+.pn-cad-now-main {
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+}
+
+.pn-cad-now-head,
+.pn-cad-now-step,
+.pn-cad-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+
+.pn-cad .pn-meta-button {
+  margin: 0;
+  padding: 0;
+  min-height: 24px;
+  font-size: 12px;
+}
+
+.pn-cad-count {
+  font-size: 12px;
+}
+
+.pn-cad-task-title {
+  display: block;
+  width: 100%;
+  color: var(--tinta);
+  font-weight: 500;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.pn-cad-task-title:hover {
+  color: var(--acento-tinta);
+}
+
+.pn-cad-now-title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.pn-cad-now-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pn-cad-step {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding: 5px 0;
+  color: var(--tinta-suave);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.pn-cad-box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border: 1.5px solid var(--tinta-fraca);
+  border-radius: 4px;
+  color: #fff;
+}
+
+.pn-cad-step:hover .pn-cad-box {
+  border-color: var(--acento);
+}
+
+.pn-cad-step[aria-checked="true"] .pn-cad-box {
+  border-color: var(--acento-solido);
+  background: var(--acento-solido);
+}
+
+.pn-cad-step[aria-checked="true"] {
+  color: var(--tinta-fraca);
+  text-decoration: line-through;
+}
+
+/* O círculo da tarefa: 18 px à vista, 36 de área de toque, com contraste de controle. */
+.pn-cad .pn-cad-check {
+  width: 36px;
+  height: 36px;
+  margin: -8px -9px;
+}
+
+.pn-cad .pn-cad-check[aria-pressed="false"] .pn-check-mark {
+  border-color: var(--tinta-fraca);
+}
+
+.pn-cad .pn-cad-check[aria-pressed="true"] .pn-check-mark {
+  border-color: var(--acento-solido);
+  background: var(--acento-solido);
+}
+
+/* --- "o que deu?" */
+.pn-cad-result {
+  padding: 14px 32px;
+  background: var(--acento-suave);
+  scroll-margin: 70px 0 100px;
+}
+
+.pn-cad-result label {
+  display: block;
+  font-weight: 500;
+}
+
+.pn-cad-result label b {
+  color: var(--acento-tinta);
+  font-weight: 500;
+}
+
+.pn-cad-result > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin-top: 6px;
+}
+
+.pn-cad-result textarea {
+  flex: 1 1 200px;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 24px;
+}
+
+.pn-cad-result[data-short] {
+  flex-basis: 100%;
+  padding: 0;
+  background: none;
+}
+
+.pn-cad-result[data-short] label {
+  color: var(--acento-tinta);
+  font-size: 13px;
+}
+
+/* --- ao lado */
+.pn-cad-side {
+  display: grid;
+  gap: 30px;
+  min-width: 0;
+}
+
+.pn-cad-side > .pn-section {
+  margin: 0;
+}
+
+.pn-cad-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 32px;
+}
+
+.pn-cad-side-head h2,
+.pn-cad-column > h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+}
+
+.pn-cad ul,
+.pn-cad ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pn-cad-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--borda);
+}
+
+.pn-cad-task-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.pn-cad-new-task {
+  margin-top: 10px;
+}
+
+.pn-cad .pn-cad-new-task > .pn-add-row {
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pn-cad-more {
+  margin-top: 10px;
+}
+
+.pn-cad-links .pn-link-row {
+  min-height: 40px;
+  padding: 4px 0;
+}
+
+.pn-cad-links .pn-link-row .pn-item-body {
+  padding-left: 0;
+}
+
+/* --- histórico */
+.pn-cad-history {
+  min-width: 0;
+}
+
+.pn-cad-history .pn-search {
+  max-width: 220px;
+}
+
+.pn-cad-day {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 0 20px;
+  padding-top: 20px;
+}
+
+.pn-cad-date {
+  margin: 0;
+  padding-top: 4px;
+  color: var(--tinta-fraca);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: right;
+}
+
+.pn-cad-date b {
+  display: block;
+  color: var(--tinta);
+  font-weight: 500;
+}
+
+.pn-cad-day > ol {
+  padding-left: 22px;
+  border-left: 1px solid var(--borda-forte);
+}
+
+.pn-cad-entry {
+  position: relative;
+  padding: 0 36px 16px 0;
+}
+
+.pn-cad-entry:last-child {
+  padding-bottom: 4px;
+}
+
+.pn-cad-entry p {
+  max-width: 60ch;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.pn-cad-entry > .pn-cad-edit {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.pn-cad-history .pn-cad-write {
+  padding: 0 0 20px;
+}
+
+.pn-cad-history .pn-cad-write textarea {
+  font-size: 18px;
+  line-height: 28px;
+}
+
+/* --- cartão aberto */
+.pn-cad-open-task {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  outline: 0;
+}
+
+.pn-cad-open-task-head,
+.pn-cad-steps > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.pn-cad-steps > li > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pn-cad-steps > li > a {
+  padding: 5px 0;
+}
+
+.pn-cad-open-task textarea {
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.pn-cad .pn-cad-title-field {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.pn-cad-move {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie);
+}
+
+.pn-cad-move button {
+  flex: 1;
+  min-height: 34px;
+  padding: 0 6px;
+  color: var(--tinta-suave);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pn-cad-move button:hover {
+  color: var(--acento-tinta);
+}
+
+.pn-cad-open-task-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: 13px;
+}
+
+.pn-cad-open-task-foot label {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.pn-cad-open-task-foot select {
+  width: 100%;
+  min-height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--borda);
+  border-radius: 7px;
+  background: var(--superficie);
+  color: var(--tinta-suave);
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+
+.pn-cad-open-task-foot [data-danger] {
+  color: var(--pn-erro);
+}
+
+/* --- quadro: a folha vira faixa */
+.pn-cad-sheet[data-board] > .pn-cad-paper {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+}
+
+.pn-cad-sheet[data-board] .pn-cad-open {
+  padding: 18px 32px;
+}
+
+.pn-cad-sheet[data-board] .pn-cad-phrase {
+  padding-top: 4px;
+}
+
+.pn-cad-sheet[data-board] .pn-cad-write {
+  padding: 16px 32px 18px 0;
+}
+
+.pn-cad-sheet[data-board] .pn-cad-write:not([data-new]) {
+  padding-left: 32px;
+}
+
+.pn-cad-sheet[data-board] .pn-cad-write textarea {
+  font-size: 20px;
+  line-height: 29px;
+}
+
+.pn-cad-board {
+  min-width: 0;
+}
+
+.pn-cad-board-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.pn-cad-tabs {
+  display: none;
+}
+
+.pn-cad-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.pn-cad-column {
+  min-width: 0;
+  min-height: 320px;
+  padding: 14px;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--superficie-alta);
+}
+
+.dark .pn-cad-column {
+  background: #131726;
+}
+
+/* Violeta só na coluna que vai receber o cartão. */
+.pn-cad-column[data-over],
+.dark .pn-cad-column[data-over] {
+  border-color: var(--acento);
+  background: var(--acento-suave);
+}
+
+.pn-cad-column > ul {
+  display: grid;
+  gap: 8px;
+}
+
+.pn-cad-column > .pn-cad-new-task {
+  margin: 0 0 10px;
+}
+
+.pn-cad-column > h2 {
+  margin-bottom: 10px;
+  font-size: 15px;
+}
+
+.pn-cad-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--superficie);
+}
+
+.pn-cad-card[data-now],
+.pn-cad-card[data-open] {
+  border-color: var(--acento);
+}
+
+.pn-cad-card[data-now] {
+  display: block;
+}
+
+.pn-cad-card[data-now] .pn-cad-now-title {
+  font-size: 18px;
+  line-height: 25px;
+}
+
+.pn-cad-card[data-now] .pn-cad-now-actions {
+  margin-top: 12px;
+}
+
+.pn-cad-card[data-status="done"] .pn-cad-task-title {
+  color: var(--tinta-suave);
+}
+
+.pn-cad-card[data-dragging] {
+  opacity: 0.35;
+}
+
+.pn-cad-ghost {
+  border-color: var(--acento);
+  font-weight: 500;
+  cursor: grabbing;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pn-cad-card:not([data-open]) {
+    cursor: grab;
+    user-select: none;
+  }
+
+  .pn-cad-card:not([data-open]) textarea {
+    user-select: text;
+  }
+
+  .pn-cad-open:not(:hover):not(:focus-within) .pn-cad-edit,
+  .pn-cad-entry:not(:hover):not(:focus-within) > .pn-cad-edit {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .pn-cad-open {
+    padding: 12px 18px 4px;
+  }
+
+  .pn-cad-write,
+  .pn-cad-sheet[data-board] .pn-cad-write,
+  .pn-cad-sheet[data-board] .pn-cad-write:not([data-new]) {
+    padding: 8px 18px 14px;
+  }
+
+  .pn-cad-write textarea {
+    font-size: 20px;
+    line-height: 29px;
+  }
+
+  .pn-cad-sheet[data-board] > .pn-cad-paper {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pn-cad-sheet[data-board] .pn-cad-open {
+    padding: 12px 18px 0;
+  }
+
+  .pn-cad-blocker,
+  .pn-cad-now,
+  .pn-cad-result {
+    padding: 12px 18px;
+  }
+
+  .pn-cad-now-main {
+    flex-basis: 100%;
+  }
+
+  .pn-cad-now-actions {
+    width: 100%;
+  }
+
+  .pn-cad-now-actions > .pn-button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .pn-cad-day {
+    grid-template-columns: 50px minmax(0, 1fr);
+    gap: 0 12px;
+  }
+
+  .pn-cad-day > ol {
+    padding-left: 14px;
+  }
+
+  .pn-cad-entry p {
+    font-size: 17px;
+    line-height: 26px;
+  }
+
+  .pn-cad-board-bar {
+    justify-content: space-between;
+  }
+
+  .pn-cad-tabs {
+    display: flex;
+    flex: 1;
+  }
+
+  .pn-cad-columns {
+    display: block;
+  }
+
+  .pn-cad-column:not([data-current]) {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .pn-cad .pn-button,
+  .pn-cad .pn-cad-kinds button,
+  .pn-cad .pn-cad-move button,
+  .pn-cad .pn-cad-step,
+  .pn-cad .pn-cad-open-task-foot select {
+    min-height: 44px;
+  }
+
+  .pn-cad .pn-cad-step {
+    align-items: center;
+  }
+
+  .pn-cad .pn-cad-box {
+    margin: 0;
+  }
+
+  .pn-cad .pn-cad-check {
+    width: 44px;
+    height: 44px;
+    margin: -12px -13px;
+  }
+
+  .pn-cad .pn-icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .pn-cad-entry {
+    padding-right: 48px;
+  }
 }

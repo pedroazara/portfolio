@@ -97,6 +97,18 @@ export function useProjectWriter(
     [enqueue, keepTask, latestTask],
   );
 
+  /** Cria uma tarefa na vez dela, com as posições mais novas. */
+  const createTask = useCallback(
+    (create: (all: AdminTask[]) => Promise<AdminTask>) =>
+      enqueue(async () => {
+        const task = await create(tasksRef.current.map((item) => latestTask(item.id) ?? item));
+        savedTasks.current.set(task.id, task);
+        keepTask(task);
+        return task;
+      }),
+    [enqueue, keepTask, latestTask],
+  );
+
   /** Relê tudo depois de um conflito; a fila espera a leitura terminar. */
   const reload = useCallback(() => enqueue(onReload), [enqueue, onReload]);
 
@@ -112,7 +124,7 @@ export function useProjectWriter(
     return () => window.removeEventListener("admin-workspace-before-leave", beforeLeave);
   }, []);
 
-  return { project: current, projectRef, writing: writing > 0, enqueue, adopt, latestTask, writeProject, writeTask, reload };
+  return { project: current, projectRef, writing: writing > 0, enqueue, adopt, latestTask, writeProject, writeTask, createTask, reload };
 }
 
 export type ProjectWriter = ReturnType<typeof useProjectWriter>;
