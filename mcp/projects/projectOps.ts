@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { Project, ProjectCategory } from "../../src/types";
-import { findBySlug, slugify, slugOf } from "../../src/utils/slug";
+import type { Project, ProjectCategory } from "../../src/types.js";
+import { findBySlug, slugify, slugOf } from "../../src/utils/slug.js";
 
 /**
  * Regras de edição de projetos, sem rede nem Supabase — o servidor MCP só

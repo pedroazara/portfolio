@@ -5,12 +5,16 @@ import { createServer as createViteServer } from "vite";
 import translate from "./server/translate";
 import image from "./server/image";
 import googleAgenda, { googleAgendaCallback } from "./server/googleAgenda";
+import mcp, { protectedResourceMetadata } from "./server/mcp";
 import { securityHeaders } from "./server/securityHeaders";
 
 const app = express();
 if (process.argv.includes("--production")) process.env.NODE_ENV = "production";
 app.disable("x-powered-by");
 app.use((_req, res, next) => { res.set(securityHeaders); next(); });
+// Antes do limite geral: um post inteiro em Markdown passa de 128 kB.
+app.all("/api/mcp", express.json({ limit: "4mb" }), mcp);
+app.get(["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/api/mcp"], protectedResourceMetadata);
 app.use(express.json({ limit: "128kb" }));
 app.all("/api/translate", translate);
 app.all("/api/image", image);

@@ -1,4 +1,4 @@
-import type { ResumeData } from "../../src/types";
+import type { ResumeData } from "../../src/types.js";
 
 /**
  * Referências `db:<caminho>` espalhadas pelo documento do portfólio: capas,

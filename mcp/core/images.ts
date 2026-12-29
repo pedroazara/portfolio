@@ -2,8 +2,9 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { slugify } from "../../src/utils/slug";
-import { getSupabase } from "./supabase";
+import { slugify } from "../../src/utils/slug.js";
+import { requestContext } from "./requestContext.js";
+import { getSupabase } from "./supabase.js";
 
 /**
  * Arquivos do bucket `images`, com as mesmas convenções do painel
@@ -92,6 +93,8 @@ export async function prepareImage(body: Buffer, ext: string, { keepFormat = fal
 /** Lê a imagem de um arquivo local ou de uma URL https. */
 export async function readSource(source: { filePath?: string; url?: string }): Promise<{ body: Buffer; ext: string; name: string }> {
   if (source.filePath) {
+    // No servidor remoto, um caminho apontaria para o disco da nuvem.
+    if (requestContext.getStore()) throw new Error("O servidor remoto não lê arquivos: informe `url`.");
     const stat = await fs.stat(source.filePath).catch(() => null);
     if (!stat?.isFile()) throw new Error(`Arquivo não encontrado: ${source.filePath}`);
     if (stat.size > MAX_BYTES) throw new Error("A imagem passa de 20 MB.");

@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import "./env";
+import "./env.js";
+import { requestContext } from "./requestContext.js";
 
 /**
  * Cliente do Supabase para os servidores MCP.
@@ -14,7 +15,8 @@ import "./env";
  *      estiver configurado.
  *
  * Nenhuma das duas sai desta máquina: o servidor roda localmente e só fala
- * com o Supabase.
+ * com o Supabase. O servidor remoto não usa nenhuma delas: cada requisição
+ * traz o token de quem chamou (ver requestContext.ts).
  */
 
 const url = process.env.VITE_SUPABASE_URL
@@ -49,6 +51,8 @@ async function connect(): Promise<SupabaseClient> {
 
 /** Cliente autenticado, criado na primeira chamada e reaproveitado depois. */
 export function getSupabase(): Promise<SupabaseClient> {
+  const context = requestContext.getStore();
+  if (context) return Promise.resolve(context.supabase);
   // Uma falha (senha errada, rede) não fica guardada: a próxima tentativa
   // conecta de novo, sem precisar reiniciar o servidor.
   clientPromise ??= connect().catch((error) => {

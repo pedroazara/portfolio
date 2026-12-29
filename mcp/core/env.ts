@@ -3,7 +3,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Raiz do repositório do portfólio, seja qual for a pasta atual do processo. */
-export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+// No bundle CommonJS de `npm start` não há import.meta.url; ele roda da raiz.
+export const REPO_ROOT = import.meta.url
+  ? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
+  : process.cwd();
 
 // O .env é o mesmo que os scripts de manutenção já usam. Lido pelo caminho do
 // repositório porque o servidor roda com a pasta de outro projeto como atual.

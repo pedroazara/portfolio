@@ -12,6 +12,10 @@ reorganizar o banco de imagens.
 | `portfolio-media` | `node mcp/run.mjs media` | Imagens do site inteiro: listar, ver, enviar, editar, recortar capa, mover, apagar, colocar em qualquer lugar do conteúdo |
 | `portfolio-painel` | `node mcp/run.mjs painel` | Dicas do dia no Hoje do painel pessoal (inglês e outras séries) e o Plano da Sapê: ver, registrar estudo, marcar temas e remarcar o atrasado |
 
+Para usar de fora desta máquina (Claude Duet, claude.ai, celular), há uma versão
+remota com as ferramentas de posts e projetos: [docs/mcp-remoto.md](../docs/mcp-remoto.md).
+O resto deste arquivo trata dos servidores locais.
+
 ## Como funciona
 
 ```
@@ -266,9 +270,9 @@ fixo a um agente (ex.: "Claude no notebook"), defina `PORTFOLIO_MCP_AGENT` no
 
 ## Vercel e Supabase
 
-- **Vercel:** nada a configurar. Os servidores não são publicados — o SDK do
-  MCP é dependência de desenvolvimento e nenhum arquivo de `mcp/` entra no
-  build. O Histórico de edições vai junto com o próximo deploy do site.
+- **Vercel:** nada a configurar para os servidores locais. Só a versão remota
+  (`api/mcp.ts`) é publicada; ver [docs/mcp-remoto.md](../docs/mcp-remoto.md). O Histórico de edições
+  vai junto com o próximo deploy do site.
 - **Supabase:** rode **uma vez** `supabase/edit_log.sql` no SQL Editor (cria a
   tabela do registro e o gatilho; pode rodar de novo sem problema). Sem ele,
   os MCPs funcionam normalmente e o Histórico de edições mostra como ativar. O resto
@@ -281,5 +285,5 @@ A pasta `core/` concentra o que é comum: credenciais (`supabase.ts`), leitura
 e gravação segura do documento (`portfolioDocument.ts`), arquivos do bucket
 (`images.ts`) e referências `db:` (`references.ts`). Um servidor novo só
 precisa das próprias regras e de uma linha em `run.mjs`. As regras de cada
-servidor ficam em funções puras (`projectOps.ts`, `blogOps.ts`, `mediaOps.ts`)
+servidor ficam em `tools.ts` (ferramentas, sem o transporte) e em funções puras (`projectOps.ts`, `blogOps.ts`, `mediaOps.ts`)
 testadas com `npm test`, sem rede.

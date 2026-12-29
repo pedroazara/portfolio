@@ -1,7 +1,7 @@
 import { z } from "zod";
-import type { BlogPost, Project } from "../../src/types";
-import { findBySlug, slugify, slugOf } from "../../src/utils/slug";
-import { estimateReadTime } from "../../src/utils/readTime";
+import type { BlogPost, Project } from "../../src/types.js";
+import { findBySlug, slugify, slugOf } from "../../src/utils/slug.js";
+import { estimateReadTime } from "../../src/utils/readTime.js";
 
 /**
  * Regras de edição dos posts do blog, sem rede nem Supabase — o servidor MCP

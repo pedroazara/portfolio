@@ -1,6 +1,6 @@
-import type { CoverArt, CoverPack, Project } from "../types";
-import { COVER_ASPECT_CLASS } from "./coverAspect";
-import { SHARE_IMAGE_SIZE } from "./siteMeta";
+import type { CoverArt, CoverPack, Project } from "../types.js";
+import { COVER_ASPECT_CLASS } from "./coverAspect.js";
+import { SHARE_IMAGE_SIZE } from "./siteMeta.js";
 
 /**
  * Pacote de capas: uma arte desenhada para cada lugar do site, em tema claro
