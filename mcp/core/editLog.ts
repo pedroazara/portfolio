@@ -2,7 +2,8 @@ import os from "node:os";
 import { randomUUID } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { getSupabase } from "./supabase";
+import { requestContext } from "./requestContext.js";
+import { getSupabase } from "./supabase.js";
 
 /**
  * Autoria das edições feitas pelos servidores MCP.
@@ -57,11 +58,13 @@ export function trackClient(server: McpServer, serverName: string) {
 }
 
 export function agentLabel(): string {
+  const context = requestContext.getStore();
+  if (context) return context.agent;
   return process.env.PORTFOLIO_MCP_AGENT?.trim() || `${identity.client} · ${identity.server}`;
 }
 
 function entry(edit: EditInfo) {
-  return { agent: agentLabel(), session: identity.session, tool: edit.tool, note: edit.note?.slice(0, 500), files: edit.files };
+  return { agent: agentLabel(), session: requestContext.getStore()?.session ?? identity.session, tool: edit.tool, note: edit.note?.slice(0, 500), files: edit.files };
 }
 
 /** Valor do cabeçalho `x-portfolio-edit`: JSON em base64 (cabeçalhos não aceitam acentos). */

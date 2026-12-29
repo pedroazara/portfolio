@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ResumeData, Project } from "../types";
+import type { ResumeData, Project } from "../types.js";
 
 const text = z.string().max(250000);
 const strings = z.array(text).max(2000);

@@ -1,10 +1,12 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { ResumeData } from "../../src/types";
-import { parseResumeData } from "../../src/lib/contentSchema";
-import { editHeader, type EditInfo } from "./editLog";
-import { REPO_ROOT } from "./env";
-import { getSupabase } from "./supabase";
+import type { ResumeData } from "../../src/types.js";
+import { parseResumeData } from "../../src/lib/contentSchema.js";
+import { editHeader, type EditInfo } from "./editLog.js";
+import { REPO_ROOT } from "./env.js";
+import { discardRemoteBackup, listRemoteBackups, readRemoteBackup, saveRemoteBackup } from "./remoteBackups.js";
+import { requestContext } from "./requestContext.js";
+import { getSupabase } from "./supabase.js";
 
 /**
  * Leitura e gravação do documento único do portfólio (`portfolio.main`).
@@ -22,7 +24,10 @@ const TABLE = "portfolio";
 const ROW_ID = "main";
 const MAX_ATTEMPTS = 3;
 
-/** Cópias locais do documento anterior a cada gravação — o "desfazer". */
+/**
+ * Cópias do documento anterior a cada gravação — o "desfazer". Nesta pasta
+ * quando o servidor é local; no Supabase quando é remoto (remoteBackups.ts).
+ */
 export const HISTORY_DIR = path.join(REPO_ROOT, "mcp", ".history");
 const HISTORY_LIMIT = 50;
 
@@ -54,7 +59,7 @@ export interface Mutation<T> {
 export interface UpdateOutcome<T> {
   result: T;
   written: boolean;
-  /** Arquivo com o documento como estava antes da gravação. */
+  /** Arquivo (ou nome da cópia, no servidor remoto) com o documento como estava antes da gravação. */
   backupPath?: string;
 }
 
@@ -82,6 +87,9 @@ export async function updatePortfolio<T>(
     if (!changed || dryRun) return { result, written: false };
 
     const next = parseResumeData(draft);
+    const label = `${edit.tool}-${edit.target}`;
+    // Na nuvem a cópia vem antes: sem ela, nada é gravado.
+    const remoteBackup = requestContext.getStore() ? await saveRemoteBackup(backupName(label), current.data) : undefined;
     const { data: rows, error } = await supabase
       .from(TABLE)
       .update({ data: next, updated_at: new Date().toISOString() })
@@ -89,10 +97,12 @@ export async function updatePortfolio<T>(
       .eq("updated_at", current.version)
       .select("updated_at")
       .setHeader("x-portfolio-edit", editHeader(edit));
+    if (remoteBackup && (error || !rows?.length)) await discardRemoteBackup(remoteBackup);
     if (error) throw new Error(`Não foi possível salvar o portfólio: ${error.message}`);
     if (!rows?.length) continue; // outra gravação venceu; relê e tenta de novo
+    if (remoteBackup) return { result, written: true, backupPath: remoteBackup };
 
-    const backupPath = await saveBackup(`${edit.tool}-${edit.target}`, current.data).catch((err) => {
+    const backupPath = await saveBackup(label, current.data).catch((err) => {
       console.error("Cópia local do documento anterior falhou:", err);
       return undefined;
     });
@@ -102,11 +112,15 @@ export async function updatePortfolio<T>(
   throw new Error("O portfólio foi alterado várias vezes durante a gravação. Tente de novo.");
 }
 
-async function saveBackup(label: string, data: ResumeData): Promise<string> {
-  await fs.mkdir(HISTORY_DIR, { recursive: true });
+function backupName(label: string): string {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const safeLabel = label.replace(/[^a-z0-9_-]+/gi, "-").slice(0, 80);
-  const file = path.join(HISTORY_DIR, `${stamp}_${safeLabel}.json`);
+  return `${stamp}_${safeLabel}.json`;
+}
+
+async function saveBackup(label: string, data: ResumeData): Promise<string> {
+  await fs.mkdir(HISTORY_DIR, { recursive: true });
+  const file = path.join(HISTORY_DIR, backupName(label));
   await fs.writeFile(file, JSON.stringify(data, null, 2));
 
   const old = (await fs.readdir(HISTORY_DIR)).filter((f) => f.endsWith(".json")).sort().slice(0, -HISTORY_LIMIT);
@@ -114,8 +128,9 @@ async function saveBackup(label: string, data: ResumeData): Promise<string> {
   return file;
 }
 
-/** Cópias locais disponíveis, da mais recente para a mais antiga. */
+/** Cópias disponíveis, da mais recente para a mais antiga. */
 export async function listBackups(): Promise<string[]> {
+  if (requestContext.getStore()) return listRemoteBackups();
   const files = await fs.readdir(HISTORY_DIR).catch(() => [] as string[]);
   return files.filter((f) => f.endsWith(".json")).sort().reverse();
 }
@@ -125,9 +140,15 @@ export async function listBackups(): Promise<string[]> {
  * gravação. Só arquivos da pasta de histórico: o nome é reduzido ao final.
  */
 export async function readBackup(nameOrPath: string): Promise<ResumeData> {
+  const missing = () => new Error(`Cópia "${nameOrPath}" não encontrada. Veja as disponíveis com list_backups.`);
+  if (requestContext.getStore()) {
+    const saved = await readRemoteBackup(nameOrPath);
+    if (!saved) throw missing();
+    return parseResumeData(saved);
+  }
   const file = path.join(HISTORY_DIR, path.basename(nameOrPath));
   const raw = await fs.readFile(file, "utf8").catch(() => {
-    throw new Error(`Cópia "${nameOrPath}" não encontrada. Veja as disponíveis com list_backups.`);
+    throw missing();
   });
   return parseResumeData(JSON.parse(raw));
 }

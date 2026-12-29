@@ -2,8 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import JSZip from "jszip";
 import sharp from "sharp";
-import { COVER_OG, COVER_SLOTS, type CoverSlot } from "../../src/lib/coverPack";
-import type { CoverPack } from "../../src/types";
+import { COVER_OG, COVER_SLOTS, type CoverSlot } from "../../src/lib/coverPack.js";
+import type { CoverPack } from "../../src/types.js";
 
 /**
  * Pacote de capas vindo do Claude Design (skill portfolio-capas): lê a pasta
