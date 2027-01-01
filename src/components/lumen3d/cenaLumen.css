@@ -1,0 +1,118 @@
+/* Cena 3D do LumeN. A altura já nasce reservada, para o texto não pular quando o modelo chega. */
+.lumen3d {
+  --feixe: #d3222f;
+  --fio: var(--acento);
+  --lumen-palco: max(30rem, calc(100svh - 9.5rem));
+  position: relative;
+  height: calc(var(--lumen-palco) + 460vh);
+  margin-bottom: 2.5rem;
+  color: var(--tinta);
+}
+.dark .lumen3d { --feixe: #ff5a5f; }
+.lumen3d-palco { position: sticky; top: 4.5rem; height: var(--lumen-palco); container-type: inline-size; user-select: none; }
+.lumen3d-vista { position: absolute; inset: 0; touch-action: pan-y; cursor: grab; opacity: 0; transition: opacity 400ms; }
+.lumen3d[data-pronta] .lumen3d-vista { opacity: 1; }
+.lumen3d-vista[data-arrastando] { cursor: grabbing; }
+.lumen3d canvas, .lumen3d-fios { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lumen3d-fios, .lumen3d-rotulos { pointer-events: none; opacity: 0; }
+.lumen3d-fios line { stroke: var(--tinta-fraca); stroke-width: 1; }
+.lumen3d-fios circle { fill: var(--acento); }
+.lumen3d-rotulos span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 14px; font-weight: 500; line-height: 20px; }
+
+.lumen3d-textos { position: absolute; inset: 0; pointer-events: none; font-size: 17px; line-height: 1.6; }
+.lumen3d [data-capitulo], .lumen3d-detalhe { position: absolute; left: 1.5cqw; top: 50%; width: min(25rem, 36cqw); transform: translateY(calc(-50% + var(--desce, 0px))); }
+/* antes de a cena chegar, só a abertura aparece; depois, quem manda é cena.ts */
+.lumen3d:not([data-pronta]) [data-capitulo]:not(:first-child) { visibility: hidden; }
+.lumen3d [data-capitulo] > p, .lumen3d-detalhe > p { color: var(--tinta-suave); max-width: 36ch; }
+.lumen3d [data-capitulo] > .lumen3d-titulo, .lumen3d-detalhe > .lumen3d-titulo {
+  font-family: var(--font-display); font-weight: 800; letter-spacing: -0.015em; text-wrap: balance; color: var(--tinta); max-width: none;
+}
+.lumen3d-titulo { font-size: clamp(1.7rem, 3.2cqw, 2.75rem); line-height: 1.1; margin-bottom: 16px; }
+.lumen3d [data-capitulo] > .lumen3d-dica { margin-top: 20px; font-size: 15px; color: var(--tinta-fraca); }
+.lumen3d-leitura { display: flex; gap: 36px; margin-top: 24px; }
+.lumen3d-leitura dt, .lumen3d-angulo label { font-size: 14px; color: var(--tinta-fraca); }
+.lumen3d-leitura dd, .lumen3d-angulo output { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; }
+.lumen3d-leitura dd { font-size: 30px; line-height: 1.2; }
+.lumen3d-angulo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; }
+.lumen3d-angulo output { font-size: 26px; }
+.lumen3d-angulo input { width: 100%; height: 32px; accent-color: var(--acento); pointer-events: auto; cursor: pointer; }
+
+.lumen3d-grafico { display: block; width: 100%; margin-top: 20px; overflow: visible; }
+.lumen3d-grafico text { font: 500 12px var(--font-sans); fill: var(--tinta-fraca); }
+.lumen3d-grafico .lumen3d-tb { fill: var(--acento-tinta); }
+.lumen3d-eixo { stroke: var(--borda-forte); }
+.lumen3d-previa { stroke: var(--borda-forte); stroke-width: 1.5; fill: none; }
+.lumen3d-medida { stroke: var(--feixe); stroke-width: 2.5; fill: none; stroke-linejoin: round; }
+.lumen3d-ponto { fill: var(--feixe); }
+.lumen3d-brewster { stroke: var(--acento); stroke-dasharray: 3 4; }
+
+.lumen3d-pular {
+  position: absolute; z-index: 1; right: 0; top: 0; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px;
+  border-radius: 12px; cursor: pointer; font-size: 13px; font-weight: 600; white-space: nowrap; color: #fff; background: var(--acento-solido);
+}
+.lumen3d-pular:hover { background: var(--acento-solido-hover); }
+.lumen3d button svg { width: 14px; height: 14px; flex: none; }
+
+/* Botões presos ao aparelho e painel do conjunto aberto */
+.lumen3d-abrir, .lumen3d-detalhe button {
+  display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 12px; cursor: pointer;
+  font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--acento-tinta); background: var(--superficie); border: 1px solid var(--acento);
+}
+/* sem transição: ela atrasaria a volta da visibilidade, e o botão não aceitaria o foco */
+.lumen3d-abrir { position: absolute; left: 0; top: 0; opacity: 0; visibility: hidden; transition: none; height: 36px; padding: 0 12px 0 10px; }
+.lumen3d-abrir:hover, .lumen3d-detalhe button:hover, .lumen3d-detalhe button[aria-pressed="true"] { background: var(--acento-suave); }
+.lumen3d-detalhe { font-size: 17px; line-height: 1.6; animation: lumen3d-entra 350ms 150ms both; }
+.lumen3d-detalhe[hidden], .lumen3d-mover[hidden] { display: none; }
+.lumen3d-detalhe > .lumen3d-titulo:focus { outline: none; }
+.lumen3d-detalhe ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 16px; }
+.lumen3d-detalhe > .lumen3d-explica { min-height: 4.8em; }
+.lumen3d-mover { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.lumen3d-mover span { font-size: 14px; color: var(--tinta-fraca); }
+.lumen3d-mover input { flex: 1; height: 32px; accent-color: var(--acento); cursor: pointer; }
+.lumen3d-acoes { display: flex; gap: 8px; margin-top: 16px; }
+.lumen3d-acoes button { color: var(--tinta-suave); border-color: var(--borda-forte); }
+@keyframes lumen3d-entra { from { opacity: 0; } }
+.lumen3d :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+/* Logo: as cores são as da capa do projeto, não as do site */
+.lumen3d-logo { --marca: #0b3d91; --luz: #f5b300; display: block; width: 100%; margin-bottom: 20px; overflow: visible; fill: var(--marca); }
+.dark .lumen3d-logo { --marca: #6e9cff; --luz: #ffc21a; }
+.logo-guia { fill: none; stroke: var(--marca); stroke-opacity: .35; animation: logo-some 900ms both; }
+.logo-arco, .logo-traco { stroke: var(--marca); fill: none; }
+.logo-feixe { stroke: var(--luz); }
+.logo-luz { fill: var(--luz); transform-box: fill-box; transform-origin: left; animation: logo-cresce 300ms 2000ms ease-out both; }
+.logo-arco, .logo-feixe { stroke-dasharray: 1 1.1; animation: logo-risca 1000ms 100ms cubic-bezier(.4,0,.2,1) both; }
+.logo-feixe { animation-duration: 550ms; animation-delay: 1150ms; animation-timing-function: linear; }
+/* θ–2θ: o detector anda o dobro do que a amostra gira */
+.logo-detector { transform-origin: 200px 200px; animation: logo-gira 1100ms 150ms cubic-bezier(.3,0,.1,1) both; --de: -84deg; }
+.logo-amostra { transform-origin: 182.3px 254.1px; animation: logo-gira 1100ms 150ms cubic-bezier(.3,0,.1,1) both; --de: -42deg; }
+.logo-letra { animation: logo-sobe 550ms cubic-bezier(.16,1,.3,1) both; }
+.logo-letra:nth-child(1) { animation-delay: 1350ms; }
+.logo-letra:nth-child(2) { animation-delay: 1430ms; }
+.logo-letra:nth-child(3) { animation-delay: 1510ms; }
+.logo-letra:nth-child(4) { animation-delay: 1590ms; }
+.logo-letra:nth-child(5) { animation-delay: 1670ms; }
+@keyframes logo-some { from { opacity: 0; } }
+@keyframes logo-risca { from { stroke-dashoffset: 1.05; } to { stroke-dashoffset: 0; } }
+@keyframes logo-gira { from { transform: rotate(var(--de)); opacity: 0; } 25% { opacity: 1; } to { transform: none; } }
+@keyframes logo-sobe { from { opacity: 0; transform: translateY(26px); } }
+@keyframes logo-cresce { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .lumen3d-logo * { animation: none; } }
+
+/* Mesmo limite de LARGURA_EMPILHADA em cena.ts. */
+@container (max-width: 960px) {
+  .lumen3d-textos { font-size: 16px; line-height: 1.5; }
+  .lumen3d [data-capitulo], .lumen3d-detalhe { left: 0; right: 0; width: auto; top: auto; bottom: 12px; transform: none; }
+  .lumen3d-logo { max-width: 260px; margin-bottom: 10px; }
+  .lumen3d-titulo { margin-bottom: 8px; }
+  .lumen3d [data-capitulo] > .lumen3d-dica { margin-top: 10px; }
+  .lumen3d-leitura { margin-top: 12px; }
+  .lumen3d-leitura dd { font-size: 24px; }
+  .lumen3d-grafico { margin-top: 10px; max-height: 130px; }
+  .lumen3d-pular { height: 44px; }
+  .lumen3d-rotulos span { font-size: 12px; }
+  .lumen3d-detalhe { font-size: 15px; line-height: 1.5; }
+  .lumen3d-detalhe ul { margin: 10px 0 8px; }
+  .lumen3d-detalhe button, .lumen3d-abrir { height: 44px; padding: 0 12px; }
+  .lumen3d-acoes { margin-top: 8px; }
+}

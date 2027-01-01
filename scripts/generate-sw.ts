@@ -2,6 +2,8 @@ import { generateSW } from 'workbox-build';
 const result = await generateSW({
   globDirectory: 'dist', swDest: 'dist/sw.js',
   globPatterns: ['assets/**/*.{js,css,woff2}', 'offline.html', 'pwa-*.png', 'favicon.svg', 'site.webmanifest'],
+  // O three.js só serve à página do LumeN: não faz sentido todo visitante baixá-lo para o modo offline.
+  globIgnores: ['assets/vendor-3d-*.js'],
   maximumFileSizeToCacheInBytes: 5000000, cleanupOutdatedCaches: true,
   skipWaiting: false, clientsClaim: true,
   runtimeCaching: [

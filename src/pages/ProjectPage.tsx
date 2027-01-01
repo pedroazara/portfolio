@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import ProjectGallery from "../components/ProjectGallery";
 import {
@@ -24,6 +24,9 @@ import { previaLiberada } from "../lib/previewLink";
 import ProgressoLeitura from "../components/ProgressoLeitura";
 import { useLocalePath } from "../lib/routes";
 import { editTargetFromViewport } from "../utils/editTarget";
+
+/** Só a página do LumeN tem cena 3D; as outras não baixam nada dela. */
+const CenaLumen = lazy(() => import("../components/lumen3d/CenaLumen"));
 
 interface ProjectPageProps {
   /** Trecho da URL: o `codigo` ou `id` do projeto. */
@@ -68,6 +71,9 @@ export default function ProjectPage({
   const location = useLocation();
   const listSearch = typeof location.state?.projectListSearch === "string" && location.state.projectListSearch.startsWith("?") ? location.state.projectListSearch : "";
   const leituraRef = useRef<HTMLDivElement>(null);
+
+  const topoRef = useRef<HTMLDivElement>(null);
+  const [cenaFalhou, setCenaFalhou] = useState(false);
 
   const project = findBySlug(projects, slug);
 
@@ -138,7 +144,9 @@ export default function ProjectPage({
   }
 
   const title = (language === "en" && project.titleEn) ? project.titleEn : project.title;
-  const hasCover = Boolean(project.imageUrl || project.coverPack?.card);
+  // A cena 3D entra no lugar da capa. Se o navegador não der conta, a capa volta.
+  const temCena = slugOf(project) === "lumen" && !cenaFalhou;
+  const hasCover = !temCena && Boolean(project.imageUrl || project.coverPack?.card);
   const summary = (language === "en" && project.descriptionEn) ? project.descriptionEn : project.description;
   const relevance = (language === "en" && project.scientificRelevanceEn)
     ? project.scientificRelevanceEn
@@ -214,11 +222,68 @@ export default function ProjectPage({
     url: `${window.location.origin}${lp(`/project/${slugOf(project)}`)}`,
   };
 
+  const barra = (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 no-print">
+      <Link
+        to={lp("/projetos") + listSearch}
+        className="flex items-center gap-1.5 rounded-xl border border-borda px-3 py-2 text-xs font-semibold text-tinta-suave transition-colors hover:bg-superficie-alta"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        {language === "en" ? "All projects" : "Todos os projetos"}
+      </Link>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <CitarBotao source={citationSource} shareUrl={citationSource.url} language={language} />
+
+        {canManage && (
+          <Link
+            to={`${lp("/admin/painel/projetos")}?portfolio=${encodeURIComponent(project.id)}`}
+            className="flex items-center gap-1.5 rounded-xl border border-borda px-3 py-2 text-xs font-semibold text-acento-tinta transition-colors hover:bg-acento-suave"
+          >
+            <FolderKanban className="h-3.5 w-3.5" />
+            {language === "en" ? "Track project" : "Acompanhar projeto"}
+          </Link>
+        )}
+
+        {isEditMode && (
+          <button
+            type="button"
+            // O alvo leva o editor ao trecho que estava na tela.
+            onClick={() =>
+              navigate(`/admin/projetos/${encodeURIComponent(slugOf(project))}`, {
+                state: { editTarget: editTargetFromViewport() },
+              })
+            }
+            className="flex items-center gap-1.5 rounded-xl bg-acento-solido px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-acento-solido-hover"
+          >
+            <Edit2 className="h-3.5 w-3.5" />
+            {language === "en" ? "Edit" : "Editar"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
   return (
-    // Duas colunas em telas largas: sumário | leitura. Sem largura máxima
-    // própria — usa todo o espaço que `<main>` já reserva, em vez de abrir
-    // mais uma margem centralizada por cima da que a página já tem.
-    // Abaixo de `xl` o sumário some e sobra só a coluna de leitura.
+    <>
+    {/* Com a cena, a barra fica acima dela: abaixo, só apareceria depois de muita rolagem. */}
+    {temCena && (
+      <div ref={topoRef}>
+        {barra}
+        <Suspense fallback={<div className="min-h-screen" />}>
+          <CenaLumen
+            language={language}
+            onFalha={() => setCenaFalhou(true)}
+            topoRef={topoRef}
+            leituraRef={leituraRef}
+          />
+        </Suspense>
+      </div>
+    )}
+    {/* Duas colunas em telas largas: sumário | leitura. Sem largura máxima
+        própria — usa todo o espaço que `<main>` já reserva, em vez de abrir
+        mais uma margem centralizada por cima da que a página já tem.
+        Abaixo de `xl` o sumário some e sobra só a coluna de leitura. */}
     <div className="grid grid-cols-1 gap-10 xl:grid-cols-[13rem_minmax(0,1fr)]">
       {/* Sumário (esquerda) */}
       <aside className="min-w-0">
@@ -228,49 +293,10 @@ export default function ProjectPage({
       <article className="min-w-0">
         <ProgressoLeitura targetRef={leituraRef} />
 
-        {/* Barra de navegação do projeto */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 no-print">
-          <Link
-            to={lp("/projetos") + listSearch}
-            className="flex items-center gap-1.5 rounded-xl border border-borda px-3 py-2 text-xs font-semibold text-tinta-suave transition-colors hover:bg-superficie-alta"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            {language === "en" ? "All projects" : "Todos os projetos"}
-          </Link>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <CitarBotao source={citationSource} shareUrl={citationSource.url} language={language} />
-
-            {canManage && (
-              <Link
-                to={`${lp("/admin/painel/projetos")}?portfolio=${encodeURIComponent(project.id)}`}
-                className="flex items-center gap-1.5 rounded-xl border border-borda px-3 py-2 text-xs font-semibold text-acento-tinta transition-colors hover:bg-acento-suave"
-              >
-                <FolderKanban className="h-3.5 w-3.5" />
-                {language === "en" ? "Track project" : "Acompanhar projeto"}
-              </Link>
-            )}
-
-            {isEditMode && (
-              <button
-                type="button"
-                // O alvo leva o editor ao trecho que estava na tela.
-                onClick={() =>
-                  navigate(`/admin/projetos/${encodeURIComponent(slugOf(project))}`, {
-                    state: { editTarget: editTargetFromViewport() },
-                  })
-                }
-                className="flex items-center gap-1.5 rounded-xl bg-acento-solido px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-acento-solido-hover"
-              >
-                <Edit2 className="h-3.5 w-3.5" />
-                {language === "en" ? "Edit" : "Editar"}
-              </button>
-            )}
-          </div>
-        </div>
+        {!temCena && barra}
 
         {/* Da abertura ao fim do corpo: o que a barra de progresso mede. */}
-        <div ref={leituraRef}>
+        <div ref={leituraRef} tabIndex={temCena ? -1 : undefined} className="scroll-mt-20 outline-none">
 
         {/* Abertura.
 
@@ -451,5 +477,6 @@ export default function ProjectPage({
         )}
       </article>
     </div>
+    </>
   );
 }
