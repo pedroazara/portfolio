@@ -154,6 +154,7 @@ Abre uma página onde dá para chamar cada ferramenta à mão.
 | `list_images` | Imagens do bucket com **onde cada uma é usada**; filtros por pasta e "só as não usadas" |
 | `get_image` | Dimensões, formato, URL, usos, recorte de capa — e uma **cópia local** que a IA pode abrir para ver |
 | `upload_image` | Envia para qualquer pasta (`geral/` por padrão) |
+| `upload_video` | Envia uma animação em MP4, com todas as versões de tema e idioma juntas (`-claro-pt`, `-escuro-pt`, `-claro-en`, `-escuro-en`); o player do site escolhe a certa |
 | `edit_image` | Girar, espelhar, recortar, redimensionar, converter. Cria arquivo novo; `replaceReferences` faz o site usar a versão nova |
 | `crop_cover` | Recorte de capa 16:9 (1600×900), por foco + zoom ou região exata |
 | `move_image` | Move/renomeia, leva junto o recorte de capa e **atualiza todas as referências** |

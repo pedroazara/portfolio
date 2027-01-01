@@ -20,6 +20,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
+import { videoVariantPaths } from "../src/utils/videoVariants";
 
 dotenv.config();
 
@@ -74,9 +75,11 @@ async function referencedPaths(): Promise<Set<string>> {
   const refs = new Set<string>();
   if (!data?.data) return refs;
 
-  for (const match of JSON.stringify(data.data).matchAll(/db:([^"',\s\\]+)/g)) {
+  for (const match of JSON.stringify(data.data).matchAll(/db:([^"',\s\\()]+)/g)) {
     const path = match[1];
     refs.add(path);
+    // De um vídeo o texto cita uma versão só; as outras também estão em uso.
+    for (const variant of videoVariantPaths(path)) refs.add(variant);
     // Um recorte em uso mantém o original vivo: ele é a fonte de qualquer
     // reenquadramento futuro.
     if (path.endsWith(".capa.webp")) {

@@ -28,6 +28,8 @@ const EXTENSION_MIME: Record<string, string> = {
   jpeg: "image/jpeg",
   gif: "image/gif",
   svg: "image/svg+xml",
+  pdf: "application/pdf",
+  mp4: "video/mp4",
 };
 
 function mimeFromPath(path: string): string {
@@ -85,7 +87,7 @@ export async function createFullBackup(
   }
 
   onProgress?.("Listando imagens…");
-  const images = await listImages(undefined, { includeCrops: true });
+  const images = await listImages(undefined, { includeCrops: true, includeVideos: true });
 
   const zip = new JSZip();
   zip.file("content.json", JSON.stringify(resumeData, null, 2));

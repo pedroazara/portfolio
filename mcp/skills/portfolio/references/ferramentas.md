@@ -31,6 +31,7 @@ Campos aceitos por `edit_project_text`: `detailedDescription`,
 | `list_images` | Banco de imagens com `usedIn` (onde cada uma aparece); `folder`, `unusedOnly` |
 | `get_image` | Dimensões, formato, URL, usos, recorte de capa e `localPath` — abra esse arquivo para **ver** a imagem |
 | `upload_image` | Envia para qualquer pasta (padrão `geral/`) |
+| `upload_video` | `sources` (caminhos ou URLs; todas as versões do MP4 juntas: `-claro-pt`, `-escuro-pt`, `-claro-en`, `-escuro-en`), `folder`, `fileName`, `alt`; o Markdown devolvido cita uma e vale para `content` e `contentEn` |
 | `edit_image` | `rotate`, `flipHorizontal`, `flipVertical`, `crop {left,top,width,height}`, `resize {width,height}`, `format`, `quality`; cria arquivo novo; `replaceReferences: true` troca no site todo |
 | `crop_cover` | Capa 16:9 (1600×900): `focusX`/`focusY` (0–1), `zoom` (≥1) ou `region`; salva `<original>.capa.webp` |
 | `set_image` | `slot`: `profile.avatar`, `profile.badge`, `project.cover`, `project.gallery`, `post.cover`, `experience.gallery`, `activity.gallery`; `slug`; `ref` (`null` limpa); galeria: `remove`, `position`, `caption`, `captionEn` |
