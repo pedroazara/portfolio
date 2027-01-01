@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { slugify } from "../../src/utils/slug.js";
+import { buildVideoPath, parseVideoSet } from "../../src/utils/videoVariants.js";
 import { requestContext } from "./requestContext.js";
 import { getSupabase } from "./supabase.js";
 
@@ -41,7 +42,9 @@ const MIME: Record<string, string> = {
   ".gif": "image/gif",
   ".svg": "image/svg+xml",
   ".pdf": "application/pdf",
+  ".mp4": "video/mp4",
 };
+const IMAGE_EXTS = Object.keys(MIME).filter((ext) => ext !== ".mp4");
 const EXT_BY_MIME = Object.fromEntries(Object.entries(MIME).map(([ext, mime]) => [mime, ext]));
 /** Formatos que passam pelo sharp. GIF (animação), SVG e PDF sobem intactos. */
 const RASTER = new Set([".png", ".jpg", ".webp"]);
@@ -79,7 +82,8 @@ export interface PreparedImage {
  */
 export async function prepareImage(body: Buffer, ext: string, { keepFormat = false } = {}): Promise<PreparedImage> {
   ext = normalizeExt(ext);
-  if (!MIME[ext]) throw new Error(`Formato não aceito: "${ext || "sem extensão"}". Use ${Object.keys(MIME).join(", ")}.`);
+  if (ext === ".mp4") throw new Error("Vídeo MP4 não entra como imagem. Envie com upload_video (servidor portfolio-media).");
+  if (!MIME[ext]) throw new Error(`Formato não aceito: "${ext || "sem extensão"}". Use ${IMAGE_EXTS.join(", ")}.`);
   if (body.length > MAX_BYTES) throw new Error("A imagem passa de 20 MB.");
   if (!RASTER.has(ext)) return { body, ext };
 
@@ -97,7 +101,7 @@ export async function readSource(source: { filePath?: string; url?: string }): P
     if (requestContext.getStore()) throw new Error("O servidor remoto não lê arquivos: informe `url`.");
     const stat = await fs.stat(source.filePath).catch(() => null);
     if (!stat?.isFile()) throw new Error(`Arquivo não encontrado: ${source.filePath}`);
-    if (stat.size > MAX_BYTES) throw new Error("A imagem passa de 20 MB.");
+    if (stat.size > MAX_BYTES) throw new Error("O arquivo passa de 20 MB.");
     const parsed = path.parse(source.filePath);
     return { body: await fs.readFile(source.filePath), ext: parsed.ext, name: parsed.name };
   }
@@ -152,6 +156,44 @@ export async function uploadImage(
   const base = slugify(path.parse(fileName || raw.name).name) || "imagem";
   const finalPath = await putObject(`${refToPath(folder)}/${base}${image.ext}`, image.body);
   return { ref: `db:${finalPath}`, path: finalPath, bytes: image.body.length };
+}
+
+/**
+ * Envia um vídeo, ou todas as versões dele de uma vez (ver `videoVariants`).
+ *
+ * As versões se acham pelo nome comum, então um nome ocupado recebe o mesmo
+ * carimbo em todas, antes do sufixo. Se um envio falhar, os anteriores saem.
+ */
+export async function uploadVideoSet(
+  sources: string[],
+  folder: string,
+  { fileName }: { fileName?: string } = {},
+): Promise<UploadedImage[]> {
+  const raws = await Promise.all(
+    sources.map((source) => readSource(/^https?:\/\//i.test(source) ? { url: source } : { filePath: source })),
+  );
+  const parts = parseVideoSet(raws.map((raw) => `${raw.name}${normalizeExt(raw.ext)}`));
+  const heavy = raws.find((raw) => raw.body.length > MAX_BYTES);
+  if (heavy) throw new Error(`O vídeo "${heavy.name}" passa de 20 MB.`);
+
+  const name = slugify(fileName ? path.parse(fileName).name : parts[0].base) || "video";
+  const pathsFor = (base: string) => parts.map((part) => buildVideoPath({ ...part, base: `${refToPath(folder)}/${base}` }));
+  let targets = pathsFor(name);
+  if ((await Promise.all(targets.map(objectExists))).some(Boolean)) targets = pathsFor(`${name}-${Date.now().toString(36)}`);
+
+  const supabase = await getSupabase();
+  const sent: string[] = [];
+  for (const [i, target] of targets.entries()) {
+    const { error } = await supabase.storage
+      .from(BUCKET)
+      .upload(target, raws[i].body, { contentType: "video/mp4", upsert: false, cacheControl: "31536000" });
+    if (error) {
+      if (sent.length) await supabase.storage.from(BUCKET).remove(sent);
+      throw new Error(`Envio do vídeo falhou: ${error.message}`);
+    }
+    sent.push(target);
+  }
+  return targets.map((target, i) => ({ ref: `db:${target}`, path: target, bytes: raws[i].body.length }));
 }
 
 export async function downloadObject(objectPath: string): Promise<Buffer> {

@@ -10,9 +10,11 @@ import { motion, AnimatePresence } from "motion/react";
 import LocalImage from "./LocalImage";
 import { headingIdsByLine } from "../utils/toc";
 import { parseYouTubeUrl, YouTubeVideo } from "../utils/videoEmbed";
+import { isVideoRef } from "../utils/videoVariants";
 import { PyCodeBlock, PyOutputBlock } from "./PyBlocks";
 import { codeTheme } from "../lib/codeTheme";
 import FluxogramaBlock from "./FluxogramaBlock";
+import VideoBlock from "./VideoBlock";
 import { pareceFluxograma, parseFluxograma } from "../utils/fluxograma";
 
 interface MarkdownRendererProps {
@@ -340,6 +342,9 @@ const RENDERERS = {
     img({ node, src, alt, ...props }: any) {
       const { onImageClick } = React.useContext(MarkdownContext);
       if (!src) return null;
+      const caption = alt && !["Legenda da Imagem", "imagem", "alt"].includes(alt) ? alt : undefined;
+      // `![legenda](db:animacao.mp4)`: a mesma marcação serve para vídeo.
+      if (isVideoRef(src)) return <VideoBlock src={src} caption={caption} mdLine={lineOf(node)} />;
       return (
         <figure data-md-line={lineOf(node)} className="my-6 space-y-2 text-center">
           <div
@@ -362,9 +367,9 @@ const RENDERERS = {
               </span>
             </div>
           </div>
-          {alt && alt !== "Legenda da Imagem" && alt !== "imagem" && alt !== "alt" && (
+          {caption && (
             <figcaption className="text-xs text-slate-500 dark:text-slate-400 font-sans italic text-center">
-              {alt}
+              {caption}
             </figcaption>
           )}
         </figure>

@@ -4,6 +4,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import sharp from "sharp";
 import { z } from "zod";
 import { findBySlug, slugify } from "../../src/utils/slug";
+import { buildVideoPath, parseVideoPath, videoVariantPaths } from "../../src/utils/videoVariants";
 import { logFileEdit, noteParam, trackClient, type EditInfo } from "../core/editLog";
 import { SITE_URL } from "../core/env";
 import {
@@ -22,9 +23,10 @@ import {
   removeObjects,
   saveLocalCopy,
   uploadImage,
+  uploadVideoSet,
 } from "../core/images";
 import { readPortfolio, updatePortfolio } from "../core/portfolioDocument";
-import { findImageUsage, replaceImageRef } from "../core/references";
+import { findImageUsage, replaceImageRef, usageViaVideoVariants } from "../core/references";
 import { reply } from "../core/reply";
 import {
   IMAGE_SLOTS,
@@ -54,6 +56,7 @@ Regras:
 - move_image e delete_image cuidam das referências: mover atualiza o conteúdo; apagar recusa imagens em uso (a não ser com force).
 - Capas usam recorte 16:9 (crop_cover), salvo como "<original>.capa.webp". Depois aplique com set_image.
 - Imagens no Markdown: insert_image_in_text. O texto alternativo vira a legenda exibida no site.
+- Animações em MP4: upload_video, com todas as versões (-claro-pt, -escuro-pt, -claro-en, -escuro-en) na mesma chamada. O texto cita uma só, e o site toca a do tema e idioma do leitor.
 - Ao mexer em conteúdo, cada gravação guarda localmente uma cópia do documento anterior (backupPath).`;
 
 const server = new McpServer({ name: "portfolio-media", version: "0.1.0" }, { instructions: INSTRUCTIONS });
@@ -72,7 +75,7 @@ function usageOf(usage: Map<string, string[]>, objectPath: string): string[] {
   const direct = usage.get(objectPath) ?? [];
   if (isCoverCrop(objectPath)) return direct;
   const viaCrop = (usage.get(coverPathFor(objectPath)) ?? []).map((location) => `${location} (pelo recorte de capa)`);
-  return [...direct, ...viaCrop];
+  return [...direct, ...viaCrop, ...usageViaVideoVariants(usage, objectPath)];
 }
 
 async function assertStored(ref: string | null) {
@@ -160,6 +163,35 @@ server.registerTool(
     const image = await uploadImage({ filePath, url }, folder, { fileName, keepFormat });
     await logFileEdit({ tool: "upload_image", target: image.path, note, files: [{ collection: "images", id: image.path, action: "enviado" }] });
     return reply({ ...image, url: await publicUrl(image.path), markdown: markdownImage(image.ref) });
+  },
+);
+
+server.registerTool(
+  "upload_video",
+  {
+    title: "Enviar vídeo",
+    description:
+      "Envia uma animação em MP4 (até 20 MB cada) para o bucket, como ela está. Se o vídeo tem versões por tema e idioma, mande todas juntas, " +
+      "com o mesmo nome e os finais -claro-pt, -escuro-pt, -claro-en e -escuro-en. O Markdown devolvido cita uma só e serve para o texto em " +
+      "português e em inglês: o player escolhe a versão. Depois use insert_image_in_text.",
+    inputSchema: {
+      sources: z.array(z.string().min(1)).min(1).max(4).describe("Caminhos absolutos nesta máquina ou URLs https, um por versão."),
+      folder: z.string().optional().describe(`Pasta de destino. Padrão: ${GENERAL_FOLDER}. Posts: posts/<codigo>. Projetos: projects/<codigo>.`),
+      fileName: z.string().optional().describe("Nome comum, sem o sufixo de versão. Padrão: o nome original."),
+      alt: z.string().optional().describe("Legenda para o Markdown devolvido."),
+      note: noteParam,
+    },
+    annotations: { destructiveHint: false },
+  },
+  async ({ sources, folder = GENERAL_FOLDER, fileName, alt, note }) => {
+    const videos = await uploadVideoSet(sources, folder, { fileName });
+    await logFileEdit({
+      tool: "upload_video",
+      target: videos[0].path,
+      note,
+      files: videos.map((video) => ({ collection: "images", id: video.path, action: "enviado" })),
+    });
+    return reply({ videos, url: await publicUrl(videos[0].path), markdown: markdownImage(videos[0].ref, alt) });
   },
 );
 
@@ -264,13 +296,27 @@ server.registerTool(
     const from = refToPath(ref);
     if (isCoverCrop(from)) throw new Error("Mova a imagem original; o recorte de capa vai junto.");
     const ext = path.extname(from);
-    const name = fileName ? `${slugify(path.parse(fileName).name) || "imagem"}${ext}` : path.basename(from);
+    const video = parseVideoPath(path.basename(from));
+    // Num vídeo, o nome novo vale para a parte comum; o sufixo de versão fica.
+    const newBase = fileName && slugify(path.parse(fileName).name);
+    const name = !fileName
+      ? path.basename(from)
+      : video
+        ? buildVideoPath({ ...video, base: newBase || "video" })
+        : `${newBase || "imagem"}${ext}`;
     const destinationFolder = folder !== undefined ? refToPath(folder).replace(/\/+$/, "") : folderOf(from);
     const to = destinationFolder ? `${destinationFolder}/${name}` : name;
     if (to === from) throw new Error("O destino é igual à origem.");
-    if (await objectExists(to)) throw new Error(`Já existe "${to}". Escolha outro nome.`);
 
     const moves: [string, string][] = [[from, to]];
+    // As versões de um vídeo só se acham pelo nome comum: vão todas juntas.
+    const targets = videoVariantPaths(to);
+    for (const [i, variant] of videoVariantPaths(from).entries()) {
+      if (variant !== from && (await objectExists(variant))) moves.push([variant, targets[i]]);
+    }
+    for (const [, target] of moves) {
+      if (await objectExists(target)) throw new Error(`Já existe "${target}". Escolha outro nome.`);
+    }
     if (await objectExists(coverPathFor(from))) moves.push([coverPathFor(from), coverPathFor(to)]);
 
     const done: [string, string][] = [];

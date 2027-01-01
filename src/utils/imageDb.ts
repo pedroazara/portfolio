@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured, IMAGES_BUCKET } from "../lib/supabase";
+import { isVideoRef } from "./videoVariants";
 
 /**
  * Banco de imagens sobre o Supabase Storage.
@@ -158,6 +159,22 @@ export async function saveImage(path: string, dataUrl: string, _size: number): P
   if (error) throw error;
 }
 
+/**
+ * Envia um vídeo como ele veio. Sem `upsert`: o CDN guarda cada caminho por um
+ * ano, e sobrescrever deixaria quem já viu o vídeo preso à versão antiga.
+ */
+export async function saveVideo(path: string, file: File): Promise<void> {
+  if (!isSupabaseConfigured) {
+    throw new Error("Supabase não configurado — impossível enviar vídeos.");
+  }
+
+  const { error } = await supabase.storage
+    .from(IMAGES_BUCKET)
+    .upload(path, file, { contentType: "video/mp4", upsert: false, cacheControl: "31536000" });
+
+  if (error) throw error;
+}
+
 /** Remove a imagem do bucket. */
 export async function deleteImage(path: string): Promise<void> {
   if (!isSupabaseConfigured) {
@@ -235,17 +252,21 @@ export async function listFolders(prefix = ""): Promise<string[]> {
  * Os recortes de capa ficam de fora por padrão: eles são versões derivadas de
  * outra imagem, não itens próprios, e apareciam como duplicatas na hora de
  * escolher uma imagem. Passe `includeCrops` para vê-los (limpeza, auditoria).
+ * Os vídeos também ficam de fora, porque não servem de capa nem de galeria;
+ * `includeVideos` os traz para quem os insere no texto ou faz backup.
  *
  * Traz apenas metadados; os bytes só descem quando um `<img>` aponta para a URL.
  */
 export async function listImages(
   prefix?: string,
-  options: { includeCrops?: boolean } = {}
+  options: { includeCrops?: boolean; includeVideos?: boolean } = {}
 ): Promise<StoredImage[]> {
   if (!isSupabaseConfigured) return [];
 
   const keep = (files: StoredImage[]) =>
-    options.includeCrops ? files : files.filter((f) => !isCoverCrop(f.name));
+    files.filter(
+      (f) => (options.includeCrops || !isCoverCrop(f.name)) && (options.includeVideos || !isVideoRef(f.name))
+    );
 
   if (prefix !== undefined) {
     const { files } = await listEntries(prefix);

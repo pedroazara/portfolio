@@ -1,4 +1,5 @@
 import type { ResumeData } from "../../src/types.js";
+import { videoVariantPaths } from "../../src/utils/videoVariants.js";
 
 /**
  * Referências `db:<caminho>` espalhadas pelo documento do portfólio: capas,
@@ -64,6 +65,16 @@ export function findImageUsage(doc: ResumeData): Map<string, string[]> {
     return value;
   });
   return new Map([...usage].map(([p, locations]) => [p, [...locations]]));
+}
+
+/**
+ * Lugares que usam o arquivo por outra versão do mesmo vídeo: o texto cita uma
+ * só, e o player escolhe entre todas.
+ */
+export function usageViaVideoVariants(usage: Map<string, string[]>, objectPath: string): string[] {
+  return videoVariantPaths(objectPath)
+    .filter((variant) => variant !== objectPath)
+    .flatMap((variant) => (usage.get(variant) ?? []).map((location) => `${location} (por outra versão do vídeo)`));
 }
 
 function escapeRegExp(text: string): string {

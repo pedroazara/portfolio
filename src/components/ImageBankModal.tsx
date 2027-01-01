@@ -3,6 +3,7 @@ import { useEscapeKey } from "../hooks/useEscapeKey";
 import { X, Upload, Trash2, Copy, Check, Image as ImageIcon, Sparkles, FileText, Search } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { StoredImage, listImages, saveImage, deleteImage, fileNameOf } from "../utils/imageDb";
+import { isVideoRef } from "../utils/videoVariants";
 import { optimizeImage, processImagePreservingFormat } from "../utils/imageOptimizer";
 import ConfirmModal from "./ConfirmModal";
 
@@ -69,7 +70,7 @@ export default function ImageBankModal({ isOpen, onClose }: ImageBankModalProps)
 
   const loadImages = async () => {
     try {
-      const stored = await listImages();
+      const stored = await listImages(undefined, { includeVideos: true });
       setImages(stored);
     } catch (err) {
       console.error("Erro ao carregar banco de imagens:", err);
@@ -399,11 +400,15 @@ export default function ImageBankModal({ isOpen, onClose }: ImageBankModalProps)
                     <div className="flex items-center gap-3 overflow-hidden">
                       {/* Image Preview Thumb */}
                       <div className="relative h-12 w-12 rounded-lg overflow-hidden bg-slate-950/5 border border-slate-200/60 flex items-center justify-center shrink-0">
-                        <img
-                          src={img.url}
-                          alt={img.name}
-                          className="object-cover h-full w-full"
-                        />
+                        {isVideoRef(img.name) ? (
+                          <video src={img.url} preload="metadata" muted aria-label={img.name} className="object-cover h-full w-full" />
+                        ) : (
+                          <img
+                            src={img.url}
+                            alt={img.name}
+                            className="object-cover h-full w-full"
+                          />
+                        )}
                       </div>
                       
                       <div className="overflow-hidden">

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ImagePlus, X, Loader2, Search, Columns2, Play, AlertTriangle, Workflow } from "lucide-react";
-import { StoredImage, listImages, saveImage, fileNameOf, joinPath, GENERAL_FOLDER, isPdfRef } from "../utils/imageDb";
+import { StoredImage, listImages, saveImage, saveVideo, deleteImage, fileNameOf, joinPath, GENERAL_FOLDER, isPdfRef } from "../utils/imageDb";
+import { buildVideoPath, isVideoRef, parseVideoPath, parseVideoSet, videoVariantPaths } from "../utils/videoVariants";
 import { processImagePreservingFormat } from "../utils/imageOptimizer";
 import { Language } from "../lib/translations";
 import { isDevPreview } from "../lib/devPreview";
@@ -33,6 +34,9 @@ interface ArticleContentEditorProps {
    */
   toolbar?: { start?: React.ReactNode; end?: React.ReactNode; sideBySide: boolean };
 }
+
+/** O mesmo teto do MCP (mcp/core/images.ts). */
+const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
 
 /** Imagens já referenciadas no texto, para a lista de remoção. */
 function findEmbeddedImages(markdown: string) {
@@ -188,7 +192,7 @@ export default function ArticleContentEditor({
 
   const loadImages = useCallback(async () => {
     try {
-      setImages(await listImages());
+      setImages(await listImages(undefined, { includeVideos: true }));
     } catch (err) {
       setStatus(err instanceof Error ? err.message : String(err));
     }
@@ -261,6 +265,52 @@ export default function ArticleContentEditor({
     } finally {
       setIsBusy(false);
     }
+  };
+
+  /**
+   * Envia um vídeo, ou de uma vez todas as versões dele (claro/escuro, pt/en),
+   * e insere uma única referência: o player escolhe a versão na leitura.
+   */
+  const uploadVideos = async (files: File[]) => {
+    setIsBusy(true);
+    setStatus("");
+    const sent: string[] = [];
+    try {
+      if (isDevPreview()) {
+        throw new Error(language === "en" ? "test mode does not store videos." : "o modo de teste não guarda vídeos.");
+      }
+      const parts = parseVideoSet(files.map((file) => file.name));
+      const heavy = files.find((file) => file.size > MAX_VIDEO_BYTES);
+      if (heavy) throw new Error(`"${heavy.name}" ${language === "en" ? "is over" : "passa de"} 20 MB.`);
+
+      // O carimbo vai antes do sufixo e é o mesmo para todas: é pelo nome comum
+      // que o player encontra as outras versões.
+      const stamp = Date.now().toString().slice(-6);
+      const base = joinPath(GENERAL_FOLDER, `${slugify(parts[0].base, 40) || "video"}-${stamp}`);
+      for (const [i, file] of files.entries()) {
+        const path = buildVideoPath({ ...parts[i], base });
+        await saveVideo(path, file);
+        sent.push(path);
+      }
+      insertImage(`db:${sent[0]}`, parts[0].base.replace(/[-_]/g, " "));
+      setIsPicking(false);
+    } catch (err) {
+      // Um conjunto pela metade ficaria no banco sem ninguém apontando para ele.
+      await Promise.all(sent.map((path) => deleteImage(path).catch(() => undefined)));
+      setStatus(
+        `${language === "en" ? "Upload failed" : "Falha ao enviar"}: ${
+          err instanceof Error ? err.message : String(err)
+        }`
+      );
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const uploadFiles = (list: FileList | null) => {
+    const files = Array.from(list ?? []);
+    if (files.some((file) => file.type.startsWith("video/"))) uploadVideos(files);
+    else if (files[0]) uploadAndInsert(files[0]);
   };
 
   /** Sobe uma figura gerada por um bloco Python para o banco de imagens do artigo. */
@@ -344,7 +394,16 @@ export default function ArticleContentEditor({
 
   // Um PDF não é algo que a marcação `![]()` consiga embutir no corpo do
   // artigo — este seletor é só para imagens que entram inline no texto.
-  const pickable = images.filter((img) => !isPdfRef(img.name));
+  // Das versões de um vídeo, só a primeira aparece: inserir uma já traz as outras.
+  const seenVideos = new Set<string>();
+  const pickable = images.filter((img) => {
+    if (isPdfRef(img.name)) return false;
+    if (!isVideoRef(img.name)) return true;
+    const key = videoVariantPaths(img.name)[0];
+    if (seenVideos.has(key)) return false;
+    seenVideos.add(key);
+    return true;
+  });
   const visibleImages = search
     ? pickable.filter((img) => img.name.toLowerCase().includes(search.toLowerCase()))
     : pickable;
@@ -354,11 +413,11 @@ export default function ArticleContentEditor({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/*,video/mp4"
+        multiple
         className="hidden"
         onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) uploadAndInsert(file);
+          uploadFiles(e.target.files);
           e.target.value = "";
         }}
       />
@@ -447,8 +506,7 @@ export default function ArticleContentEditor({
         onDrop={(e) => {
           e.preventDefault();
           setIsDragging(false);
-          const file = e.dataTransfer.files?.[0];
-          if (file) uploadAndInsert(file);
+          uploadFiles(e.dataTransfer.files);
         }}
         className="relative"
       >
@@ -622,13 +680,17 @@ export default function ArticleContentEditor({
                   key={img.name}
                   type="button"
                   onClick={() => {
-                    insertImage(`db:${img.name}`, fileNameOf(img.name).replace(/\.[^.]+$/, ""));
+                    insertImage(`db:${img.name}`, (parseVideoPath(fileNameOf(img.name))?.base ?? fileNameOf(img.name)).replace(/\.[^.]+$/, ""));
                     setIsPicking(false);
                   }}
                   className="overflow-hidden rounded-xl border-2 border-transparent text-left transition-all hover:border-indigo-400"
                 >
                   <div className="aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-950">
-                    <img src={img.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    {isVideoRef(img.name) ? (
+                      <video src={img.url} preload="metadata" muted className="h-full w-full object-cover" />
+                    ) : (
+                      <img src={img.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    )}
                   </div>
                   <span className="block truncate px-1.5 py-1 font-mono text-[10px] text-slate-500">
                     {fileNameOf(img.name)}
